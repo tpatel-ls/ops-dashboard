@@ -446,8 +446,11 @@ export function FoodLogRow({ log }: { log: FoodLog }) {
         {foodEstimate(log.totalCalories)} kcal
       </span>
       <div className="flex shrink-0 items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+        {/* The day files a meal type this build does not know under Snack.
+            Bound to the raw value, the picker showed Breakfast instead, and
+            choosing Breakfast fired no change, so the entry could not move. */}
         <select
-          value={log.mealType}
+          value={knownValue(log.mealType, MEAL_ORDER, 'snack')}
           onChange={(e) => void updateFoodLog(log.id, { mealType: e.target.value as MealType })}
           aria-label={`Meal type: ${log.description}`}
           className="border-border bg-card text-muted-foreground rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
