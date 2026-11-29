@@ -53,6 +53,10 @@ const RECURRENCE_OPTIONS = [
   { value: 'daily', label: 'Daily' },
   { value: 'weekly', label: 'Weekly' },
   { value: 'monthly', label: 'Monthly' },
+  // The recurrence engine, the task validator, and backup import all accept a
+  // yearly rule. Without this option a yearly task read "No repeat" here, and
+  // choosing "No repeat" fired no change, so its rule could not be cleared.
+  { value: 'yearly', label: 'Yearly' },
 ] as const;
 
 export function TaskEditDrawer() {
