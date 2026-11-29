@@ -59,6 +59,18 @@ export function projectBoardKind(kind: unknown): ProjectKind {
     : 'project';
 }
 
+/**
+ * Whether `status` is one this build has a label for.
+ *
+ * Postgres stores `status` as plain text with a default but no check
+ * constraint, and synced rows are not validated, so a status a newer version
+ * added can reach Dexie. Status chips looked the label up by the raw value and
+ * rendered empty for such a project.
+ */
+export function isProjectStatus(status: unknown): status is Project['status'] {
+  return typeof status === 'string' && PROJECT_STATUSES.has(status as Project['status']);
+}
+
 export function safeProjectMilestones(value: unknown): Milestone[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
