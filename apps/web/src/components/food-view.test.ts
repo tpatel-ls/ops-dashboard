@@ -183,4 +183,12 @@ describe('FoodLogRow', () => {
     const select = screen.getByRole('combobox', { name: 'Meal type: Two eggs' });
     expect((select as HTMLSelectElement).value).toBe('breakfast');
   });
+
+  it('shows a synced meal type it does not know as the Snack group it is filed under', () => {
+    const log = { ...foodLog, mealType: 'brunch' } as unknown as FoodLog;
+    render(createElement('ul', null, createElement(FoodLogRow, { log })));
+
+    const select = screen.getByRole('combobox', { name: 'Meal type: Two eggs' });
+    expect((select as HTMLSelectElement).value).toBe('snack');
+  });
 });
