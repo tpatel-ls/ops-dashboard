@@ -70,12 +70,15 @@ const TYPE_MAP = Object.fromEntries(CONTENT_TYPES.map((t) => [t.key, t])) as Rec
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function TypeBadge({ type }: { type: ContentType }) {
-  const meta = TYPE_MAP[type];
-  const Icon = meta.Icon;
+  // Synced rows are not validated, so `type` can be one this build does not
+  // know. Reading `.Icon` off the missing entry threw and took the whole
+  // board down to the error boundary; name the raw type instead.
+  const meta = typeof type === 'string' && Object.hasOwn(TYPE_MAP, type) ? TYPE_MAP[type] : null;
+  const Icon = meta?.Icon ?? FileText;
   return (
     <span className="bg-bg-sunken text-subtle-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] tracking-[0.14em] uppercase">
       <Icon className="size-3 shrink-0" aria-hidden />
-      {meta.label}
+      {meta?.label ?? String(type ?? 'Content')}
     </span>
   );
 }

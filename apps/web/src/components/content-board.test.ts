@@ -99,6 +99,19 @@ describe('ContentCard', () => {
     fireEvent.click(screen.getByText('YouTube'));
     expect(onToggle).toHaveBeenCalledTimes(2);
   });
+
+  it('names a synced type this build does not know instead of crashing', () => {
+    const item = {
+      id: 'c-1',
+      title: 'Pilot episode',
+      type: 'livestream',
+      status: 'idea',
+      checklist: [],
+    } as unknown as Content;
+    render(createElement(ContentCard, { item, isOpen: false, onToggle: () => {}, domains: [] }));
+
+    expect(screen.getByText('livestream')).toBeTruthy();
+  });
 });
 
 describe('ContentBoard', () => {
