@@ -29,6 +29,7 @@ import type {
 import { useOrgStore } from '@/lib/org-store';
 import {
   createProject,
+  isProjectStatus,
   projectBoardKind,
   projectTaskProgress,
   safeProjectMilestones,
@@ -333,10 +334,15 @@ function ProjectCard({
               <span
                 className={cn(
                   'rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
-                  STATUS_CLASSES[project.status],
+                  isProjectStatus(project.status)
+                    ? STATUS_CLASSES[project.status]
+                    : 'border-border bg-bg-sunken text-muted-foreground',
                 )}
               >
-                {STATUS_LABELS[project.status]}
+                {/* A synced status this build does not know left the chip empty. */}
+                {isProjectStatus(project.status)
+                  ? STATUS_LABELS[project.status]
+                  : String(project.status ?? 'Unknown')}
               </span>
             </div>
 

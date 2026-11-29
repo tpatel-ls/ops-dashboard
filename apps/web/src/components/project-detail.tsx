@@ -15,6 +15,7 @@ import type {
   Task,
 } from '@ops-dashboard/core';
 import {
+  isProjectStatus,
   projectBoardKind,
   safeProjectChecklists,
   safeProjectMilestones,
@@ -959,10 +960,15 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
                 <span
                   className={cn(
                     'rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
-                    STATUS_CLASSES[project.status],
+                    isProjectStatus(project.status)
+                      ? STATUS_CLASSES[project.status]
+                      : 'border-border bg-bg-sunken text-muted-foreground',
                   )}
                 >
-                  {STATUS_LABELS[project.status]}
+                  {/* A synced status this build does not know left the chip empty. */}
+                  {isProjectStatus(project.status)
+                    ? STATUS_LABELS[project.status]
+                    : String(project.status ?? 'Unknown')}
                 </span>
               </div>
             </div>

@@ -444,4 +444,19 @@ describe('ProjectDetail header', () => {
     const title = screen.getByRole('heading', { level: 2, name: 'Launch' });
     expect(title.nextElementSibling?.firstElementChild?.textContent).toBe('Project');
   });
+
+  it('names a synced status this build does not know instead of leaving the chip empty', () => {
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'blocked',
+      kind: 'project',
+      milestones: [],
+      checklists: [],
+    } as unknown as Project;
+    render(createElement(ProjectDetail, { project, onClose: () => {}, domains: [] }));
+
+    const title = screen.getByRole('heading', { level: 2, name: 'Launch' });
+    expect(title.nextElementSibling?.lastElementChild?.textContent).toBe('blocked');
+  });
 });

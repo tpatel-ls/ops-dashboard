@@ -57,4 +57,16 @@ describe('ProjectsBoard', () => {
     expect(screen.queryByText('Atlas')).toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('names a synced status this build does not know instead of leaving the chip empty', async () => {
+    projects = [
+      { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },
+      { id: 'p2', name: 'Borealis', kind: 'project', status: 'blocked' as Project['status'] },
+    ];
+    render(createElement(ProjectsBoard));
+    const name = await screen.findByText('Borealis');
+
+    expect(name.nextElementSibling?.textContent).toBe('blocked');
+    expect(screen.getByText('Atlas').nextElementSibling?.textContent).toBe('Active');
+  });
 });
