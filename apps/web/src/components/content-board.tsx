@@ -125,8 +125,11 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
     try {
       await updateContent(item.id, {
         title: title.trim() || item.title,
-        type,
-        status,
+        // A synced type or status this build does not know is kept unless it
+        // was changed: sending it back was rejected by the validator, so no
+        // edit to such an item could be saved.
+        ...(type !== item.type ? { type } : {}),
+        ...(status !== item.status ? { status } : {}),
         channel: channel.trim() || undefined,
         url: url.trim() || undefined,
         publishDate: publishDate || undefined,
@@ -195,6 +198,12 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
             value={type}
             onChange={(e) => setType(e.target.value as ContentType)}
           >
+            {/* Without an option for it, an unknown stored type read "Video". */}
+            {typeof item.type === 'string' && !Object.hasOwn(TYPE_MAP, item.type) ? (
+              <option value={item.type} disabled>
+                {item.type}
+              </option>
+            ) : null}
             {CONTENT_TYPES.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.label}
@@ -215,6 +224,11 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
             value={status}
             onChange={(e) => setStatus(e.target.value as ContentStatus)}
           >
+            {typeof item.status === 'string' && !STATUS_KEYS.includes(item.status) ? (
+              <option value={item.status} disabled>
+                {item.status}
+              </option>
+            ) : null}
             {STATUSES.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}
