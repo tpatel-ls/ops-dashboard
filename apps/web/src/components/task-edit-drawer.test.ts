@@ -305,6 +305,27 @@ describe('TaskEditDrawer times', () => {
   });
 });
 
+describe('TaskEditDrawer repeat', () => {
+  it('shows a yearly rule and lets it be cleared', async () => {
+    vi.mocked(updateTask).mockClear();
+    vi.mocked(updateTask).mockResolvedValue(undefined as never);
+    liveTask = {
+      id: 'task-1',
+      title: 'Renew passport',
+      status: 'todo',
+      recurrence: { freq: 'yearly', interval: 1 },
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const picker = (await screen.findByLabelText('Repeat')) as HTMLSelectElement;
+    expect(picker.selectedOptions[0]?.textContent).toBe('Yearly');
+    fireEvent.change(picker, { target: { value: 'none' } });
+
+    expect(updateTask).toHaveBeenCalledWith('task-1', { recurrence: undefined });
+  });
+});
+
 describe('TaskEditDrawer links', () => {
   it('clears the project and its org lane with values updateTask accepts', async () => {
     vi.mocked(updateTask).mockClear();
