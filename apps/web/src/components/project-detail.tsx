@@ -805,6 +805,14 @@ export function MetaSection({ project, domains }: { project: Project; domains: D
             onChange={(e) => set('status', e.target.value as ProjectStatus)}
             className="input flex-1"
           >
+            {/* With no option for a synced status this build does not know,
+                the picker showed "Active", and choosing Active fired no change,
+                so the project could not be set to it. */}
+            {typeof project.status === 'string' && !isProjectStatus(project.status) ? (
+              <option value={project.status} disabled>
+                {project.status}
+              </option>
+            ) : null}
             {Object.entries(STATUS_LABELS).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}

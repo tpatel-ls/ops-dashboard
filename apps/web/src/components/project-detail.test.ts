@@ -151,6 +151,23 @@ describe('MetaSection due date', () => {
       'Could not save this change. Project due date must not precede its start date.',
     );
   });
+
+  it('shows a synced status this build does not know and lets it be changed to Active', async () => {
+    const project = { id: 'p-1', name: 'Launch', status: 'blocked' } as unknown as Project;
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null as never);
+    try {
+      render(createElement(MetaSection, { project, domains: [] }));
+      const select = screen.getByRole('combobox', { name: 'Project status' }) as HTMLSelectElement;
+
+      expect(select.selectedOptions[0]?.textContent).toBe('blocked');
+      fireEvent.change(select, { target: { value: 'active' } });
+      await vi.waitFor(() =>
+        expect(updateProject).toHaveBeenCalledWith('p-1', { status: 'active' }),
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
 });
 
 describe('LogWorkSection', () => {
