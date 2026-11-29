@@ -28,6 +28,7 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
 }));
 
 const { ContentBoard, ContentCard, ContentEditor } = await import('./content-board');
+const contentLib = await import('@/lib/content');
 
 afterEach(() => {
   cleanup();
@@ -58,6 +59,44 @@ describe('ContentEditor domain picker', () => {
       'Old Show (archived)',
     ]);
     expect(select.value).toBe('old');
+  });
+});
+
+describe('ContentEditor synced values', () => {
+  it('saves an edit to an item whose synced type and status are unknown', async () => {
+    const updateContent = vi.spyOn(contentLib, 'updateContent');
+    liveContent = [];
+    const item = {
+      id: 'c-1',
+      title: 'Pilot episode',
+      type: 'livestream',
+      status: 'archived',
+      checklist: [],
+    } as unknown as Content;
+    const onClose = vi.fn();
+    try {
+      updateContent.mockResolvedValue(undefined as never);
+      render(createElement(ContentEditor, { item, domains: [], onClose }));
+
+      expect(
+        (screen.getByLabelText('Type') as HTMLSelectElement).selectedOptions[0]?.textContent,
+      ).toBe('livestream');
+      expect(
+        (screen.getByLabelText('Status') as HTMLSelectElement).selectedOptions[0]?.textContent,
+      ).toBe('archived');
+      fireEvent.change(screen.getByLabelText('Content title'), {
+        target: { value: 'Pilot episode, take two' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+      const patch = updateContent.mock.calls[0]![1];
+      expect(patch.title).toBe('Pilot episode, take two');
+      expect(Object.hasOwn(patch, 'type')).toBe(false);
+      expect(Object.hasOwn(patch, 'status')).toBe(false);
+    } finally {
+      updateContent.mockRestore();
+    }
   });
 });
 
