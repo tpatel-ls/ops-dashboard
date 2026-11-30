@@ -11,12 +11,15 @@ const fake = vi.hoisted(() => {
     session: session as typeof session | null,
     listeners: new Set<AuthCallback>(),
     channels: 0,
+    // Supabase reports a failed request (offline included) as `error`, not a throw.
+    pullError: null as { message: string } | null,
   };
   const emptyQuery = {
     select: () => emptyQuery,
     gte: () => emptyQuery,
     order: () => emptyQuery,
-    range: async () => ({ data: [], error: null }),
+    range: async () =>
+      state.pullError ? { data: null, error: state.pullError } : { data: [], error: null },
     upsert: async () => ({ error: null }),
   };
   const client = {
@@ -60,6 +63,7 @@ function emit(event: string, session: unknown) {
 beforeEach(() => {
   fake.state.session = fake.session;
   fake.state.channels = 0;
+  fake.state.pullError = null;
   useSyncStatus.setState({ state: 'off', pending: 0, lastSyncedAt: null, error: null });
 });
 
@@ -99,5 +103,31 @@ describe('sync engine auth events', () => {
 
     expect(fake.state.listeners.size).toBe(0);
     expect(useSyncStatus.getState().state).toBe('off');
+  });
+});
+
+describe('sync engine status', () => {
+  it('does not report a sync when the pull could not reach the server', async () => {
+    fake.state.pullError = { message: 'TypeError: Failed to fetch' };
+
+    await startSync();
+
+    expect(useSyncStatus.getState()).toMatchObject({ state: 'error', lastSyncedAt: null });
+  });
+
+  it('reports the cycle that follows a failed pull as failed, not synced', async () => {
+    vi.useFakeTimers();
+    try {
+      await startSync();
+      expect(useSyncStatus.getState().lastSyncedAt).not.toBeNull();
+      useSyncStatus.setState({ state: 'live', lastSyncedAt: null });
+
+      fake.state.pullError = { message: 'TypeError: Failed to fetch' };
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(useSyncStatus.getState()).toMatchObject({ state: 'error', lastSyncedAt: null });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
