@@ -73,15 +73,20 @@ async function updatePending(): Promise<void> {
 
 // ---- Push (outbox -> Supabase) --------------------------------------------
 
-async function drainOutbox(supabase: SupabaseClient, userId: string): Promise<void> {
-  if (draining) return;
+/**
+ * Push queued operations. Resolves `false` when any push failed: Supabase
+ * reports a failed request (offline included) as `error` instead of throwing,
+ * so the caller cannot tell otherwise.
+ */
+async function drainOutbox(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  if (draining) return true; // the drain already running reports its own failures
   draining = true;
+  const failedTables = new Set<string>();
   try {
     // A table that fails once this drain is skipped for the rest of the drain
     // (preserves per-table op ordering) WITHOUT blocking other tables. This
     // keeps e.g. a table whose prod migration is not applied yet from wedging
     // the whole outbox; its ops just retry next cycle.
-    const failedTables = new Set<string>();
     let more = true;
     while (more) {
       const ops = await db()
@@ -133,6 +138,7 @@ async function drainOutbox(supabase: SupabaseClient, userId: string): Promise<vo
     draining = false;
     await updatePending();
   }
+  return failedTables.size === 0;
 }
 
 // ---- Pull (Supabase -> local) ---------------------------------------------
@@ -149,10 +155,14 @@ function writeCursors(cursors: Record<string, string>): void {
  * Catch-up pull. Each table keeps its OWN cursor and only advances it on a
  * successful fetch of that table - a transient error on one table never moves
  * another table's cursor past unread rows.
+ *
+ * Resolves `false` when any table could not be fetched, so the caller does not
+ * report a sync that did not happen.
  */
-async function pull(supabase: SupabaseClient): Promise<void> {
+async function pull(supabase: SupabaseClient): Promise<boolean> {
   const cursors = readCursors();
   let changed = false;
+  let complete = true;
 
   for (const table of DEXIE_TABLES) {
     const dbTable = SYNC_TABLES[table];
@@ -177,7 +187,10 @@ async function pull(supabase: SupabaseClient): Promise<void> {
       },
       PULL_PAGE_SIZE,
     );
-    if (!pulled) continue; // leave THIS table's cursor untouched so the full pull retries
+    if (!pulled) {
+      complete = false;
+      continue; // leave THIS table's cursor untouched so the full pull retries
+    }
     if (maxSeen !== cursor) {
       cursors[dbTable] = maxSeen;
       changed = true;
@@ -185,6 +198,7 @@ async function pull(supabase: SupabaseClient): Promise<void> {
   }
 
   if (changed) writeCursors(cursors);
+  return complete;
 }
 
 // ---- Backfill (one-time full push of pre-existing local data) --------------
@@ -267,9 +281,12 @@ async function runCycle(): Promise<void> {
     return;
   }
   try {
-    await drainOutbox(supabase, session.user.id);
-    await pull(supabase);
+    const pushed = await drainOutbox(supabase, session.user.id);
+    const pulled = await pull(supabase);
     if (myGen !== generation) return;
+    // Every failed request comes back as `error` rather than a throw, so
+    // without this an offline cycle still read "Synced" with a fresh time.
+    if (!pushed || !pulled) throw new Error('sync cycle incomplete');
     setSyncStatus({ state: 'live', error: null, lastSyncedAt: new Date().toISOString() });
   } catch {
     if (myGen !== generation) return;
@@ -349,8 +366,9 @@ export async function startSync(): Promise<void> {
   try {
     await backfillIfNeeded(supabase, userId);
     if (myGen !== generation) return;
-    await pull(supabase);
+    const pulled = await pull(supabase);
     if (myGen !== generation) return;
+    if (!pulled) throw new Error('initial pull incomplete');
     setSyncStatus({ lastSyncedAt: new Date().toISOString() });
   } catch {
     if (myGen !== generation) return;
