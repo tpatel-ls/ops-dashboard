@@ -191,4 +191,47 @@ describe('SettingsForm workday', () => {
     expect(updateSettings.mock.calls).toEqual([[{ workdayStart: '19:00', workdayEnd: '23:00' }]]);
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('asks for both times instead of an order when a workday time is cleared', async () => {
+    render(createElement(SettingsForm));
+    const end = (await screen.findByLabelText('Workday end')) as HTMLInputElement;
+
+    fireEvent.change(end, { target: { value: '' } });
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('Enter both workday times to save.');
+  });
+});
+
+describe('SettingsForm daily review time', () => {
+  it('keeps a cleared time blank while it is retyped instead of saving the default', async () => {
+    updateSettings.mockImplementation(async (patch: object) => ({
+      ...DEFAULT_SETTINGS,
+      ...patch,
+    }));
+    render(createElement(SettingsForm));
+    const review = (await screen.findByLabelText(/Daily review at/)) as HTMLInputElement;
+    expect(review.value).toBe(DEFAULT_SETTINGS.dailyReviewAt);
+
+    fireEvent.change(review, { target: { value: '' } });
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(review.value).toBe('');
+
+    fireEvent.change(review, { target: { value: '18:45' } });
+
+    expect(updateSettings.mock.calls).toEqual([[{ dailyReviewAt: '18:45' }]]);
+    expect(await screen.findByDisplayValue('18:45')).toBe(review);
+  });
+
+  it('shows the saved time again when the field is left blank', async () => {
+    render(createElement(SettingsForm));
+    const review = (await screen.findByLabelText(/Daily review at/)) as HTMLInputElement;
+
+    fireEvent.change(review, { target: { value: '' } });
+    fireEvent.blur(review);
+
+    expect(updateSettings).not.toHaveBeenCalled();
+    expect(review.value).toBe(DEFAULT_SETTINGS.dailyReviewAt);
+  });
 });
