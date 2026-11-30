@@ -241,7 +241,7 @@ function ensureAuthListener(supabase: SupabaseClient): void {
   const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
     if (event === 'TOKEN_REFRESHED' && s) supabase.realtime.setAuth(s.access_token);
     if (event === 'SIGNED_IN') void restartSync();
-    if (event === 'SIGNED_OUT') void stopSync();
+    if (event === 'SIGNED_OUT') void pauseSignedOut();
   });
   authSub = sub.subscription;
 }
@@ -291,7 +291,7 @@ function onOnline(): void {
 }
 
 /** Tear down every installed resource. Idempotent. */
-async function teardown(): Promise<void> {
+async function teardown({ keepAuthListener = false } = {}): Promise<void> {
   cycleQueue.clearPending();
   if (typeof window !== 'undefined') {
     window.removeEventListener('ops:sync-kick', onKickEvent);
@@ -313,7 +313,7 @@ async function teardown(): Promise<void> {
     }
     channel = null;
   }
-  if (authSub) {
+  if (authSub && !keepAuthListener) {
     authSub.unsubscribe();
     authSub = null;
   }
@@ -374,6 +374,19 @@ export async function stopSync(): Promise<void> {
   generation++; // invalidate any in-flight startSync
   await teardown();
   setSyncStatus({ state: 'off' });
+}
+
+/**
+ * The session ended while sync stayed enabled: the refresh token expired or
+ * another tab signed out. Stop syncing but keep listening for auth, so the
+ * next sign-in resumes sync, and say sign-in is needed. Calling `stopSync`
+ * here showed "Device only" with the toggle still on and dropped the auth
+ * listener, so signing back in never restarted sync until a reload.
+ */
+async function pauseSignedOut(): Promise<void> {
+  generation++; // invalidate any in-flight startSync or cycle
+  await teardown({ keepAuthListener: true });
+  setSyncStatus({ state: 'signed-out' });
 }
 
 async function restartSync(): Promise<void> {
