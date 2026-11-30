@@ -84,6 +84,12 @@ export function SettingsForm() {
     }
   }
 
+  // A native time input reports '' while a segment is blank, and
+  // `normalizeSettings` turns a blank review time into the 17:30 default, so
+  // clearing the hour to retype it snapped the field back. Hold a blank as a
+  // draft and restore the saved time if the field is left blank.
+  const [reviewDraft, setReviewDraft] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     const supabase = getSupabase();
@@ -102,6 +108,7 @@ export function SettingsForm() {
 
   const workday = workdayDraft ?? settings;
   const workdayInvalid = workdayDraft !== null;
+  const workdayBlank = workdayInvalid && (!workday.workdayStart || !workday.workdayEnd);
 
   return (
     <div className="grid w-full items-start gap-4 lg:grid-cols-2">
@@ -157,7 +164,9 @@ export function SettingsForm() {
           </Field>
           {workdayInvalid ? (
             <p id="workday-error" role="alert" className="text-destructive col-span-2 text-xs">
-              The workday must end after it starts. Change the other time to save.
+              {workdayBlank
+                ? 'Enter both workday times to save.'
+                : 'The workday must end after it starts. Change the other time to save.'}
             </p>
           ) : null}
           <Field label="Week starts on">
@@ -173,8 +182,16 @@ export function SettingsForm() {
           <Field label="Daily review at" hint="Saved, but the prompt is still manual.">
             <input
               type="time"
-              value={settings.dailyReviewAt}
-              onChange={(e) => patch({ dailyReviewAt: e.target.value })}
+              value={reviewDraft ?? settings.dailyReviewAt}
+              onChange={(e) => {
+                if (!e.target.value) {
+                  setReviewDraft('');
+                  return;
+                }
+                setReviewDraft(null);
+                void patch({ dailyReviewAt: e.target.value });
+              }}
+              onBlur={() => setReviewDraft(null)}
               className="input"
             />
           </Field>
