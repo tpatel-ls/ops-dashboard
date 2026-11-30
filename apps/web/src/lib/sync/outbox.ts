@@ -13,3 +13,11 @@ export function outboundRecordPayload(value: unknown): Record<string, unknown> |
 export function canDrainOutboxTable(table: string, failedTables: ReadonlySet<string>): boolean {
   return !failedTables.has(table);
 }
+
+/**
+ * Whether two queued payloads are the same record state. Ops come back from
+ * IndexedDB as fresh objects, so compare their serialized form.
+ */
+export function samePayload(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
