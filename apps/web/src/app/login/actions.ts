@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
-import { safeNextPath } from '@/lib/auth-navigation';
+import { loginErrorPath, safeNextPath } from '@/lib/auth-navigation';
 
 /**
  * Single-user email/password sign-in. Public signups are disabled in the
@@ -18,13 +18,13 @@ export async function login(formData: FormData): Promise<void> {
 
   const supabase = await createClient();
   if (!supabase) {
-    redirect('/login?error=not-configured');
+    redirect(loginErrorPath('not-configured', next));
   }
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     // Never reflect raw provider errors.
-    redirect('/login?error=invalid');
+    redirect(loginErrorPath('invalid', next));
   }
 
   revalidatePath('/', 'layout');

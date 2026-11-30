@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_AUTH_DESTINATION, requestedAuthPath, safeNextPath } from './auth-navigation';
+import {
+  DEFAULT_AUTH_DESTINATION,
+  loginErrorPath,
+  requestedAuthPath,
+  safeNextPath,
+} from './auth-navigation';
 
 describe('safeNextPath', () => {
   it('defaults sign-in to the configured-view entry point', () => {
@@ -67,5 +72,20 @@ describe('requestedAuthPath', () => {
 
   it('ignores text that is not a URL query', () => {
     expect(requestedAuthPath('/tasks', 'https://example.com')).toBe('/tasks');
+  });
+});
+
+describe('loginErrorPath', () => {
+  it('keeps the requested page so a retry after a failed sign-in still lands there', () => {
+    const url = new URL(loginErrorPath('invalid', '/tasks?status=open'), 'https://app.test');
+    expect(url.pathname).toBe('/login');
+    expect(url.searchParams.get('error')).toBe('invalid');
+    expect(url.searchParams.get('next')).toBe('/tasks?status=open');
+  });
+
+  it('leaves next off for the default destination and for an unsafe path', () => {
+    expect(loginErrorPath('invalid', '/')).toBe('/login?error=invalid');
+    expect(loginErrorPath('invalid', '//evil.example')).toBe('/login?error=invalid');
+    expect(loginErrorPath('not-configured', undefined)).toBe('/login?error=not-configured');
   });
 });
