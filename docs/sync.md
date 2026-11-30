@@ -19,7 +19,10 @@ Mutation helpers write the record to Dexie, then coalesce an operation into the
 `syncOps` outbox even while sync is paused. This preserves local edits for the
 next time the device enables sync. The sync engine drains operations in creation
 order. A failed table is deferred for the rest of that drain so other tables can
-continue, and failed operations remain queued for a later retry.
+continue, and failed operations remain queued for a later retry. A pushed
+operation is removed only if it still holds the payload that was pushed: an edit
+made while the push was in flight is coalesced into the same operation and goes
+out on the next cycle.
 
 Deletes are synchronized as tombstones rather than hard deletes.
 

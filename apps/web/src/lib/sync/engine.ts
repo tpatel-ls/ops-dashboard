@@ -17,7 +17,12 @@ import {
 import { advanceSyncCursor, createSyncCursorCache, overlappedCursor, SYNC_EPOCH } from './cursors';
 import { shouldAcceptRemote } from './conflicts';
 import { visitPullPages } from './pagination';
-import { canDrainOutboxTable, nextRecordedAttempt, outboundRecordPayload } from './outbox';
+import {
+  canDrainOutboxTable,
+  nextRecordedAttempt,
+  outboundRecordPayload,
+  samePayload,
+} from './outbox';
 import { createSingleFlightQueue } from './single-flight';
 import { readLocalStorage, writeLocalStorage } from '../browser-storage';
 
@@ -126,7 +131,7 @@ async function drainOutbox(supabase: SupabaseClient, userId: string): Promise<bo
           failedTables.add(op.table);
           continue;
         }
-        await db().syncOps.delete(op.id);
+        await removePushedOp(op.id, op.payload);
         progressed = true;
       }
 
@@ -139,6 +144,23 @@ async function drainOutbox(supabase: SupabaseClient, userId: string): Promise<bo
     await updatePending();
   }
   return failedTables.size === 0;
+}
+
+/**
+ * Drop an op after its push succeeded, unless it changed meanwhile.
+ * `enqueueOp` folds a new edit of a record into that record's queued op, so an
+ * edit made while the push was in flight lands in the same op. Deleting by id
+ * then discarded the newer payload, and the server kept the older version
+ * until the record was edited again.
+ */
+async function removePushedOp(id: string, pushedPayload: unknown): Promise<void> {
+  const database = db();
+  await database.transaction('rw', database.syncOps, async () => {
+    const current = await database.syncOps.get(id);
+    if (current && samePayload(current.payload, pushedPayload)) {
+      await database.syncOps.delete(id);
+    }
+  });
 }
 
 // ---- Pull (Supabase -> local) ---------------------------------------------

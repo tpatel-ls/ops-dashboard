@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { canDrainOutboxTable, nextRecordedAttempt, outboundRecordPayload } from './outbox';
+import {
+  canDrainOutboxTable,
+  nextRecordedAttempt,
+  outboundRecordPayload,
+  samePayload,
+} from './outbox';
 
 describe('nextRecordedAttempt', () => {
   it('increments retry metadata without passing the display cap', () => {
@@ -33,5 +38,16 @@ describe('canDrainOutboxTable', () => {
 
     expect(canDrainOutboxTable('tasks', failed)).toBe(false);
     expect(canDrainOutboxTable('projects', failed)).toBe(true);
+  });
+});
+
+describe('samePayload', () => {
+  it('matches equal record states read back as separate objects', () => {
+    expect(samePayload({ id: 'a', version: 2 }, { id: 'a', version: 2 })).toBe(true);
+  });
+
+  it('tells a newer edit of the record apart', () => {
+    expect(samePayload({ id: 'a', version: 2 }, { id: 'a', version: 3 })).toBe(false);
+    expect(samePayload({ id: 'a', title: 'Draft' }, { id: 'a', title: 'Final' })).toBe(false);
   });
 });

@@ -13,6 +13,10 @@ const fake = vi.hoisted(() => {
     channels: 0,
     // Supabase reports a failed request (offline included) as `error`, not a throw.
     pullError: null as { message: string } | null,
+    // The outbox, keyed by op id, plus a hook that runs during a push.
+    ops: new Map<string, { id: string; table: string; createdAt: string; payload: unknown }>(),
+    pushed: [] as unknown[],
+    duringPush: null as (() => void) | null,
   };
   const emptyQuery = {
     select: () => emptyQuery,
@@ -20,7 +24,13 @@ const fake = vi.hoisted(() => {
     order: () => emptyQuery,
     range: async () =>
       state.pullError ? { data: null, error: state.pullError } : { data: [], error: null },
-    upsert: async () => ({ error: null }),
+    upsert: async (row: unknown) => {
+      state.pushed.push(row);
+      const hook = state.duringPush;
+      state.duringPush = null;
+      hook?.();
+      return { error: null };
+    },
   };
   const client = {
     auth: {
@@ -47,11 +57,35 @@ const fake = vi.hoisted(() => {
 vi.mock('@/utils/supabase/client', () => ({ createClient: () => fake.client }));
 vi.mock('@ops-dashboard/core', () => {
   const emptyTable = { toArray: async () => [] };
+  const ops = fake.state.ops;
   const syncOps = {
-    count: async () => 0,
-    orderBy: () => ({ filter: () => ({ limit: () => ({ toArray: async () => [] }) }) }),
+    count: async () => ops.size,
+    get: async (id: string) => ops.get(id),
+    delete: async (id: string) => void ops.delete(id),
+    update: async (id: string, patch: object) => {
+      const op = ops.get(id);
+      if (op) ops.set(id, { ...op, ...patch });
+    },
+    orderBy: () => ({
+      filter: (keep: (op: { table: string }) => boolean) => ({
+        limit: (n: number) => ({
+          toArray: async () =>
+            [...ops.values()]
+              .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+              .filter(keep)
+              .slice(0, n)
+              .map((op) => structuredClone(op)),
+        }),
+      }),
+    }),
   };
-  return { getDb: () => ({ syncOps, table: () => emptyTable }) };
+  return {
+    getDb: () => ({
+      syncOps,
+      table: () => emptyTable,
+      transaction: async (_mode: string, _table: unknown, run: () => Promise<void>) => run(),
+    }),
+  };
 });
 
 const { startSync, stopSync } = await import('./engine');
@@ -64,6 +98,9 @@ beforeEach(() => {
   fake.state.session = fake.session;
   fake.state.channels = 0;
   fake.state.pullError = null;
+  fake.state.ops.clear();
+  fake.state.pushed = [];
+  fake.state.duringPush = null;
   useSyncStatus.setState({ state: 'off', pending: 0, lastSyncedAt: null, error: null });
 });
 
@@ -129,5 +166,54 @@ describe('sync engine status', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('sync engine outbox', () => {
+  it('keeps an edit made while the previous version of the record was being pushed', async () => {
+    const record = (title: string, version: number) => ({
+      id: 'task-1',
+      title,
+      version,
+      createdAt: '2026-11-30T09:00:00.000Z',
+      updatedAt: `2026-11-30T09:00:0${version}.000Z`,
+      deviceId: 'device-1',
+    });
+    fake.state.ops.set('op-1', {
+      id: 'op-1',
+      table: 'tasks',
+      createdAt: '2026-11-30T09:00:00.000Z',
+      payload: record('Draft', 1),
+    });
+    // `enqueueOp` folds a new edit of the same record into its queued op.
+    fake.state.duringPush = () => {
+      fake.state.ops.set('op-1', { ...fake.state.ops.get('op-1')!, payload: record('Final', 2) });
+    };
+
+    await startSync();
+    await vi.waitFor(() => expect(fake.state.pushed).toHaveLength(1));
+    await vi.waitFor(() => expect(useSyncStatus.getState().pending).toBe(1));
+
+    expect(fake.state.ops.get('op-1')?.payload).toMatchObject({ title: 'Final', version: 2 });
+  });
+
+  it('removes an op once the version it holds has been pushed', async () => {
+    fake.state.ops.set('op-1', {
+      id: 'op-1',
+      table: 'tasks',
+      createdAt: '2026-11-30T09:00:00.000Z',
+      payload: {
+        id: 'task-1',
+        title: 'Draft',
+        version: 1,
+        createdAt: '2026-11-30T09:00:00.000Z',
+        updatedAt: '2026-11-30T09:00:01.000Z',
+        deviceId: 'device-1',
+      },
+    });
+
+    await startSync();
+    await vi.waitFor(() => expect(fake.state.ops.size).toBe(0));
+    expect(fake.state.pushed).toHaveLength(1);
   });
 });
