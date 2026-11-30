@@ -51,3 +51,16 @@ export function requestedAuthPath(pathname: string, search: string): string {
   const query = search.startsWith('?') ? search : '';
   return safeNextPath(`${pathname}${query}`);
 }
+
+/**
+ * The login page URL that reports a failed sign-in. It carries the requested
+ * page along, so the retry still lands there: redirecting to a bare
+ * `/login?error=invalid` dropped `next`, and a mistyped password sent the user
+ * to the default view instead of the page they had asked for.
+ */
+export function loginErrorPath(error: string, next: string | null | undefined): string {
+  const params = new URLSearchParams({ error });
+  const destination = safeNextPath(next);
+  if (destination !== DEFAULT_AUTH_DESTINATION) params.set('next', destination);
+  return `/login?${params.toString()}`;
+}
