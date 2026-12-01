@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DEV_AUTH_COOKIE, DEV_AUTH_VALUE, isDevAuthAvailable } from '@/lib/dev-auth';
-import { DEFAULT_AUTH_DESTINATION, requestedAuthPath } from '@/lib/auth-navigation';
+import { requestedAuthPath, safeNextPath } from '@/lib/auth-navigation';
 import { supabasePublicConfig } from './config';
 
 /**
@@ -22,12 +22,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     isDevAuthAvailable(hostname) && request.cookies.get(DEV_AUTH_COOKIE)?.value === DEV_AUTH_VALUE;
 
   if (hasDevAuth) {
-    if (pathname === '/login') {
-      const redirectUrl = request.nextUrl.clone();
-      redirectUrl.pathname = DEFAULT_AUTH_DESTINATION;
-      redirectUrl.search = '';
-      return NextResponse.redirect(redirectUrl);
-    }
+    if (pathname === '/login') return redirectPastLogin(request);
     return NextResponse.next({ request });
   }
 
@@ -71,12 +66,17 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   }
 
   // Already signed in → skip the login screen.
-  if (claims && pathname === '/login') {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = DEFAULT_AUTH_DESTINATION;
-    redirectUrl.search = '';
-    return NextResponse.redirect(redirectUrl);
-  }
+  if (claims && pathname === '/login') return redirectPastLogin(request);
 
   return supabaseResponse;
+}
+
+/**
+ * Send a signed-in visit to the login screen on to the page it asked for. It
+ * used to go to the default page, so a login tab left open while signing in
+ * elsewhere lost its `next` on reload.
+ */
+function redirectPastLogin(request: NextRequest): NextResponse {
+  const destination = safeNextPath(request.nextUrl.searchParams.get('next'));
+  return NextResponse.redirect(new URL(destination, request.nextUrl.origin));
 }
