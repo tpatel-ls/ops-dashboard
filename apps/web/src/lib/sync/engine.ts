@@ -47,6 +47,8 @@ let safetyTimer: number | null = null;
 let kickTimer: number | null = null;
 let draining = false;
 let authSub: { unsubscribe: () => void } | null = null;
+// The user the running sync belongs to; null while sync is not running.
+let syncingUserId: string | null = null;
 const cursorCache = createSyncCursorCache();
 
 function db() {
@@ -276,7 +278,11 @@ function ensureAuthListener(supabase: SupabaseClient): void {
   if (authSub) return;
   const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
     if (event === 'TOKEN_REFRESHED' && s) supabase.realtime.setAuth(s.access_token);
-    if (event === 'SIGNED_IN') void restartSync();
+    // supabase-js re-emits SIGNED_IN for the current session every time the
+    // tab becomes visible again. Restarting then flashed "Device only", tore
+    // down realtime, and re-pulled every table on each tab switch, so only a
+    // sign-in that changes who is syncing restarts.
+    if (event === 'SIGNED_IN' && s?.user.id !== syncingUserId) void restartSync();
     if (event === 'SIGNED_OUT') void pauseSignedOut();
   });
   authSub = sub.subscription;
@@ -331,6 +337,7 @@ function onOnline(): void {
 
 /** Tear down every installed resource. Idempotent. */
 async function teardown({ keepAuthListener = false } = {}): Promise<void> {
+  syncingUserId = null;
   cycleQueue.clearPending();
   if (typeof window !== 'undefined') {
     window.removeEventListener('ops:sync-kick', onKickEvent);
@@ -383,6 +390,7 @@ export async function startSync(): Promise<void> {
 
   setSyncStatus({ state: 'connecting', error: null });
   const userId = session.user.id;
+  syncingUserId = userId;
   supabase.realtime.setAuth(session.access_token); // realtime authorization
 
   try {
