@@ -49,6 +49,9 @@ let draining = false;
 let authSub: { unsubscribe: () => void } | null = null;
 // The user the running sync belongs to; null while sync is not running.
 let syncingUserId: string | null = null;
+// Whether the latest startup pull or cycle reached the server. Realtime
+// connecting on its own says nothing about that.
+let lastSyncFailed = false;
 const cursorCache = createSyncCursorCache();
 
 function db() {
@@ -265,8 +268,12 @@ function subscribeRealtime(supabase: SupabaseClient): void {
     );
   }
   channel.subscribe((status) => {
-    if (status === 'SUBSCRIBED') setSyncStatus({ state: 'live', error: null });
-    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')
+    // A failed initial pull already said "Sync needs attention". Realtime
+    // connecting a moment later used to replace that with "Synced" while the
+    // pull had never landed; the next successful cycle reports live instead.
+    if (status === 'SUBSCRIBED') {
+      if (!lastSyncFailed) setSyncStatus({ state: 'live', error: null });
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')
       setSyncStatus({ state: 'error', error: 'realtime' });
     else if (status === 'CLOSED') setSyncStatus({ state: 'offline' });
   });
@@ -319,9 +326,11 @@ async function runCycle(): Promise<void> {
     // Every failed request comes back as `error` rather than a throw, so
     // without this an offline cycle still read "Synced" with a fresh time.
     if (!pushed || !pulled) throw new Error('sync cycle incomplete');
+    lastSyncFailed = false;
     setSyncStatus({ state: 'live', error: null, lastSyncedAt: new Date().toISOString() });
   } catch {
     if (myGen !== generation) return;
+    lastSyncFailed = true;
     setSyncStatus({ state: navigator.onLine ? 'error' : 'offline' });
   }
 }
@@ -403,9 +412,11 @@ export async function startSync(): Promise<void> {
     const pulled = await pull(supabase);
     if (myGen !== generation) return;
     if (!pulled) throw new Error('initial pull incomplete');
+    lastSyncFailed = false;
     setSyncStatus({ lastSyncedAt: new Date().toISOString() });
   } catch {
     if (myGen !== generation) return;
+    lastSyncFailed = true;
     setSyncStatus({ state: navigator.onLine ? 'error' : 'offline' });
   }
 
