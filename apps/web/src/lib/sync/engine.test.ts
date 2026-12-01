@@ -49,7 +49,13 @@ const fake = vi.hoisted(() => {
     from: () => emptyQuery,
     channel: () => {
       state.channels += 1;
-      const channel = { on: () => channel, subscribe: () => channel };
+      const channel = {
+        on: () => channel,
+        subscribe: (callback?: (status: string) => void) => {
+          callback?.('SUBSCRIBED');
+          return channel;
+        },
+      };
       return channel;
     },
     removeChannel: async () => {},
@@ -181,6 +187,23 @@ describe('sync engine status', () => {
     await startSync();
 
     expect(useSyncStatus.getState()).toMatchObject({ state: 'error', lastSyncedAt: null });
+  });
+
+  it('reports Synced once a later cycle succeeds after a failed initial pull', async () => {
+    vi.useFakeTimers();
+    try {
+      fake.state.pullError = { message: 'TypeError: Failed to fetch' };
+      await startSync();
+      expect(useSyncStatus.getState().state).toBe('error');
+
+      fake.state.pullError = null;
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(useSyncStatus.getState().state).toBe('live');
+      expect(useSyncStatus.getState().lastSyncedAt).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports the cycle that follows a failed pull as failed, not synced', async () => {
