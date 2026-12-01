@@ -309,6 +309,10 @@ async function runCycle(): Promise<void> {
     return;
   }
   try {
+    // A failed backfill at startup used to wait for the next app load, so data
+    // written before sync was turned on stayed off the server until a reload.
+    // Once it has succeeded this is a single storage read.
+    await backfillIfNeeded(supabase, session.user.id);
     const pushed = await drainOutbox(supabase, session.user.id);
     const pulled = await pull(supabase);
     if (myGen !== generation) return;
