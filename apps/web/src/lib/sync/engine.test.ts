@@ -132,6 +132,31 @@ describe('sync engine auth events', () => {
     expect(fake.state.listeners.size).toBe(1);
   });
 
+  it('keeps syncing without a restart when the same user is signed in again on tab focus', async () => {
+    await startSync();
+    const states: string[] = [];
+    const unsubscribe = useSyncStatus.subscribe((s) => states.push(s.state));
+
+    // supabase-js re-emits SIGNED_IN for the current session whenever the tab
+    // becomes visible again.
+    emit('SIGNED_IN', fake.session);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    unsubscribe();
+
+    expect(fake.state.channels).toBe(1);
+    expect(states).not.toContain('off');
+  });
+
+  it('restarts sync when a different user signs in', async () => {
+    await startSync();
+    const other = { user: { id: 'user-2' }, access_token: 'token-2' };
+    fake.state.session = other as typeof fake.session;
+
+    emit('SIGNED_IN', other);
+
+    await vi.waitFor(() => expect(fake.state.channels).toBe(2));
+  });
+
   it('drops the auth listener when the user turns sync off', async () => {
     await startSync();
     expect(fake.state.listeners.size).toBe(1);
