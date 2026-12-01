@@ -17,6 +17,9 @@ const fake = vi.hoisted(() => {
     ops: new Map<string, { id: string; table: string; createdAt: string; payload: unknown }>(),
     pushed: [] as unknown[],
     duringPush: null as (() => void) | null,
+    pushError: null as { message: string } | null,
+    // Rows already in every local table before sync was first turned on.
+    localRows: [] as Array<Record<string, unknown>>,
   };
   const emptyQuery = {
     select: () => emptyQuery,
@@ -29,7 +32,7 @@ const fake = vi.hoisted(() => {
       const hook = state.duringPush;
       state.duringPush = null;
       hook?.();
-      return { error: null };
+      return { error: state.pushError };
     },
   };
   const client = {
@@ -56,7 +59,7 @@ const fake = vi.hoisted(() => {
 
 vi.mock('@/utils/supabase/client', () => ({ createClient: () => fake.client }));
 vi.mock('@ops-dashboard/core', () => {
-  const emptyTable = { toArray: async () => [] };
+  const localTable = { toArray: async () => fake.state.localRows };
   const ops = fake.state.ops;
   const syncOps = {
     count: async () => ops.size,
@@ -82,7 +85,7 @@ vi.mock('@ops-dashboard/core', () => {
   return {
     getDb: () => ({
       syncOps,
-      table: () => emptyTable,
+      table: () => localTable,
       transaction: async (_mode: string, _table: unknown, run: () => Promise<void>) => run(),
     }),
   };
@@ -101,6 +104,9 @@ beforeEach(() => {
   fake.state.ops.clear();
   fake.state.pushed = [];
   fake.state.duringPush = null;
+  fake.state.pushError = null;
+  fake.state.localRows = [];
+  localStorage.clear();
   useSyncStatus.setState({ state: 'off', pending: 0, lastSyncedAt: null, error: null });
 });
 
@@ -240,5 +246,37 @@ describe('sync engine outbox', () => {
     await startSync();
     await vi.waitFor(() => expect(fake.state.ops.size).toBe(0));
     expect(fake.state.pushed).toHaveLength(1);
+  });
+});
+
+describe('sync engine backfill', () => {
+  it('retries pushing pre-existing local data on a later cycle after the first try failed', async () => {
+    vi.useFakeTimers();
+    try {
+      fake.state.localRows = [
+        {
+          id: 'task-1',
+          title: 'Written before sync was on',
+          version: 1,
+          createdAt: '2026-11-30T09:00:00.000Z',
+          updatedAt: '2026-11-30T09:00:01.000Z',
+          deviceId: 'device-1',
+        },
+      ];
+      fake.state.pushError = { message: 'TypeError: Failed to fetch' };
+      await startSync();
+      expect(useSyncStatus.getState().state).toBe('error');
+
+      fake.state.pushError = null;
+      fake.state.pushed = [];
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(fake.state.pushed).toContainEqual([
+        expect.objectContaining({ id: 'task-1', title: 'Written before sync was on' }),
+      ]);
+      expect(localStorage.getItem('ops.sync.backfilled.user-1')).toBe('1');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
