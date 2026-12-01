@@ -29,6 +29,18 @@ function redirectTarget(response: Response): string | null {
 }
 
 describe('updateSession', () => {
+  it('sends a signed-out page visit to the login screen with only the requested page', async () => {
+    const response = await updateSession(
+      new NextRequest('https://ops.example.com/projects?view=board&error=invalid'),
+    );
+
+    // The page's own query lives inside `next`; left on /login too, a stray
+    // `error` showed a sign-in failure before any attempt.
+    expect(redirectTarget(response)).toBe(
+      '/login?next=%2Fprojects%3Fview%3Dboard%26error%3Dinvalid',
+    );
+  });
+
   it('sends an already signed-in visit to the login screen on to the requested page', async () => {
     auth.claims = { sub: 'user-1' };
 

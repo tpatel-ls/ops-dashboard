@@ -61,6 +61,9 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (!claims && !isApi && !isPublic) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
+    // The page's query is carried inside `next`. Keeping it on /login as well
+    // let a stray `error` show a sign-in failure before any attempt.
+    redirectUrl.search = '';
     redirectUrl.searchParams.set('next', requestedAuthPath(pathname, request.nextUrl.search));
     return NextResponse.redirect(redirectUrl);
   }
