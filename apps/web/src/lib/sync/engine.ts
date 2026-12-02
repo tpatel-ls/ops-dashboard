@@ -263,7 +263,11 @@ function subscribeRealtime(supabase: SupabaseClient): void {
       { event: '*', schema: 'public', table: SYNC_TABLES[table] },
       (payload) => {
         const row = (payload.new ?? payload.old) as Record<string, unknown> | undefined;
-        if (row && row.id) void mergeInbound(table, row);
+        // A failed local write (storage full, a blocked upgrade) used to be an
+        // unhandled rejection that dropped the change until the next safety
+        // cycle. Realtime never moves the pull cursor, so a prompt cycle
+        // re-fetches the row and reports a failure that persists.
+        if (row && row.id) mergeInbound(table, row).catch(scheduleKick);
       },
     );
   }
