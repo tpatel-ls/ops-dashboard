@@ -20,13 +20,19 @@ const fake = vi.hoisted(() => {
     pushError: null as { message: string } | null,
     // Rows already in every local table before sync was first turned on.
     localRows: [] as Array<Record<string, unknown>>,
+    // Realtime change handlers, the pull requests made, and a local write failure.
+    realtimeHandlers: [] as Array<(payload: { new?: unknown; old?: unknown }) => void>,
+    pulls: 0,
+    localWriteError: null as Error | null,
   };
   const emptyQuery = {
     select: () => emptyQuery,
     gte: () => emptyQuery,
     order: () => emptyQuery,
-    range: async () =>
-      state.pullError ? { data: null, error: state.pullError } : { data: [], error: null },
+    range: async () => {
+      state.pulls += 1;
+      return state.pullError ? { data: null, error: state.pullError } : { data: [], error: null };
+    },
     upsert: async (row: unknown) => {
       state.pushed.push(row);
       const hook = state.duringPush;
@@ -50,7 +56,10 @@ const fake = vi.hoisted(() => {
     channel: () => {
       state.channels += 1;
       const channel = {
-        on: () => channel,
+        on: (_type: string, _filter: unknown, handler: (payload: object) => void) => {
+          state.realtimeHandlers.push(handler);
+          return channel;
+        },
         subscribe: (callback?: (status: string) => void) => {
           callback?.('SUBSCRIBED');
           return channel;
@@ -92,7 +101,10 @@ vi.mock('@ops-dashboard/core', () => {
     getDb: () => ({
       syncOps,
       table: () => localTable,
-      transaction: async (_mode: string, _table: unknown, run: () => Promise<void>) => run(),
+      transaction: async (_mode: string, _table: unknown, run: () => Promise<void>) => {
+        if (fake.state.localWriteError) throw fake.state.localWriteError;
+        return run();
+      },
     }),
   };
 });
@@ -112,6 +124,9 @@ beforeEach(() => {
   fake.state.duringPush = null;
   fake.state.pushError = null;
   fake.state.localRows = [];
+  fake.state.realtimeHandlers = [];
+  fake.state.pulls = 0;
+  fake.state.localWriteError = null;
   localStorage.clear();
   useSyncStatus.setState({ state: 'off', pending: 0, lastSyncedAt: null, error: null });
 });
@@ -292,6 +307,34 @@ describe('sync engine outbox', () => {
     await startSync();
     await vi.waitFor(() => expect(fake.state.ops.size).toBe(0));
     expect(fake.state.pushed).toHaveLength(1);
+  });
+});
+
+describe('sync engine realtime', () => {
+  it('pulls again soon when a realtime change could not be written locally', async () => {
+    vi.useFakeTimers();
+    try {
+      await startSync();
+      const pullsAfterStart = fake.state.pulls;
+      fake.state.localWriteError = new Error('QuotaExceededError');
+
+      fake.state.realtimeHandlers[0]!({
+        new: {
+          id: 'task-1',
+          title: 'From another device',
+          version: 2,
+          created_at: '2026-11-30T09:00:00.000Z',
+          updated_at: '2026-11-30T09:00:02.000Z',
+          device_id: 'device-2',
+        },
+      });
+      fake.state.localWriteError = null;
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(fake.state.pulls).toBeGreaterThan(pullsAfterStart);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
