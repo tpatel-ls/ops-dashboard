@@ -251,6 +251,29 @@ describe('sync engine outbox', () => {
     expect(fake.state.ops.get('op-1')?.payload).toMatchObject({ title: 'Final', version: 2 });
   });
 
+  it('does not report Synced when the startup push of queued edits fails', async () => {
+    fake.state.ops.set('op-1', {
+      id: 'op-1',
+      table: 'tasks',
+      createdAt: '2026-11-30T09:00:00.000Z',
+      payload: {
+        id: 'task-1',
+        title: 'Draft',
+        version: 1,
+        createdAt: '2026-11-30T09:00:00.000Z',
+        updatedAt: '2026-11-30T09:00:01.000Z',
+        deviceId: 'device-1',
+      },
+    });
+    fake.state.pushError = { message: 'TypeError: Failed to fetch' };
+
+    await startSync();
+
+    await vi.waitFor(() => expect(fake.state.pushed).toHaveLength(1));
+    await vi.waitFor(() => expect(useSyncStatus.getState().state).toBe('error'));
+    expect(fake.state.ops.size).toBe(1);
+  });
+
   it('removes an op once the version it holds has been pushed', async () => {
     fake.state.ops.set('op-1', {
       id: 'op-1',

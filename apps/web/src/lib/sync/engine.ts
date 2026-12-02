@@ -424,7 +424,16 @@ export async function startSync(): Promise<void> {
 
   // Realtime's SUBSCRIBED callback drives the 'live' state from here.
   subscribeRealtime(supabase);
-  void drainOutbox(supabase, userId).catch(() => {});
+  // Edits queued while offline or signed out push here. Realtime has usually
+  // reported "Synced" by the time this fails, so say the push did not land
+  // instead of waiting up to a safety interval for the next cycle.
+  void drainOutbox(supabase, userId)
+    .catch(() => false)
+    .then((pushed) => {
+      if (pushed || myGen !== generation) return;
+      lastSyncFailed = true;
+      setSyncStatus({ state: navigator.onLine ? 'error' : 'offline' });
+    });
   await updatePending();
   ensureAuthListener(supabase);
 
