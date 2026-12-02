@@ -236,9 +236,15 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
-async function backfillIfNeeded(supabase: SupabaseClient, userId: string): Promise<void> {
+/**
+ * Push every local row once. Resolves `false` on failure instead of throwing:
+ * a backfill that keeps failing (say a table whose server migration is not
+ * applied yet) used to abort the whole cycle before its push and pull, so
+ * nothing synced at all until the backfill succeeded.
+ */
+async function backfillIfNeeded(supabase: SupabaseClient, userId: string): Promise<boolean> {
   const key = `ops.sync.backfilled.${userId}`;
-  if (readLocalStorage(key) === '1') return;
+  if (readLocalStorage(key) === '1') return true;
 
   for (const table of DEXIE_TABLES) {
     const rows = (await db().table(table).toArray()) as Array<Record<string, unknown>>;
@@ -246,10 +252,11 @@ async function backfillIfNeeded(supabase: SupabaseClient, userId: string): Promi
     for (const batch of chunk(rows, BACKFILL_CHUNK)) {
       const mapped = batch.map((r) => toRow(r, userId));
       const { error } = await supabase.from(SYNC_TABLES[table]).upsert(mapped);
-      if (error) throw error; // leave the flag unset so we retry next start
+      if (error) return false; // leave the flag unset so a later cycle retries
     }
   }
   writeLocalStorage(key, '1');
+  return true;
 }
 
 // ---- Realtime --------------------------------------------------------------
@@ -323,13 +330,13 @@ async function runCycle(): Promise<void> {
     // A failed backfill at startup used to wait for the next app load, so data
     // written before sync was turned on stayed off the server until a reload.
     // Once it has succeeded this is a single storage read.
-    await backfillIfNeeded(supabase, session.user.id);
+    const backfilled = await backfillIfNeeded(supabase, session.user.id);
     const pushed = await drainOutbox(supabase, session.user.id);
     const pulled = await pull(supabase);
     if (myGen !== generation) return;
     // Every failed request comes back as `error` rather than a throw, so
     // without this an offline cycle still read "Synced" with a fresh time.
-    if (!pushed || !pulled) throw new Error('sync cycle incomplete');
+    if (!backfilled || !pushed || !pulled) throw new Error('sync cycle incomplete');
     lastSyncFailed = false;
     setSyncStatus({ state: 'live', error: null, lastSyncedAt: new Date().toISOString() });
   } catch {
@@ -411,11 +418,11 @@ export async function startSync(): Promise<void> {
   supabase.realtime.setAuth(session.access_token); // realtime authorization
 
   try {
-    await backfillIfNeeded(supabase, userId);
+    const backfilled = await backfillIfNeeded(supabase, userId);
     if (myGen !== generation) return;
     const pulled = await pull(supabase);
     if (myGen !== generation) return;
-    if (!pulled) throw new Error('initial pull incomplete');
+    if (!backfilled || !pulled) throw new Error('initial sync incomplete');
     lastSyncFailed = false;
     setSyncStatus({ lastSyncedAt: new Date().toISOString() });
   } catch {

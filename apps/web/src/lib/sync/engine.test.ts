@@ -18,6 +18,8 @@ const fake = vi.hoisted(() => {
     pushed: [] as unknown[],
     duringPush: null as (() => void) | null,
     pushError: null as { message: string } | null,
+    // Fails only the bulk upserts of the one-time backfill.
+    backfillError: null as { message: string } | null,
     // Rows already in every local table before sync was first turned on.
     localRows: [] as Array<Record<string, unknown>>,
     // Realtime change handlers, the pull requests made, and a local write failure.
@@ -38,6 +40,7 @@ const fake = vi.hoisted(() => {
       const hook = state.duringPush;
       state.duringPush = null;
       hook?.();
+      if (Array.isArray(row) && state.backfillError) return { error: state.backfillError };
       return { error: state.pushError };
     },
   };
@@ -123,6 +126,7 @@ beforeEach(() => {
   fake.state.pushed = [];
   fake.state.duringPush = null;
   fake.state.pushError = null;
+  fake.state.backfillError = null;
   fake.state.localRows = [];
   fake.state.realtimeHandlers = [];
   fake.state.pulls = 0;
@@ -339,6 +343,47 @@ describe('sync engine realtime', () => {
 });
 
 describe('sync engine backfill', () => {
+  it('keeps pushing and pulling edits while the backfill keeps failing', async () => {
+    vi.useFakeTimers();
+    try {
+      fake.state.localRows = [
+        {
+          id: 'task-1',
+          title: 'Written before sync was on',
+          version: 1,
+          createdAt: '2026-11-30T09:00:00.000Z',
+          updatedAt: '2026-11-30T09:00:01.000Z',
+          deviceId: 'device-1',
+        },
+      ];
+      // For example a table whose server migration has not been applied yet.
+      fake.state.backfillError = { message: 'relation does not exist' };
+      await startSync();
+      const pullsAfterStart = fake.state.pulls;
+      fake.state.ops.set('op-1', {
+        id: 'op-1',
+        table: 'tasks',
+        createdAt: '2026-11-30T09:00:00.000Z',
+        payload: {
+          id: 'task-2',
+          title: 'Edited after sync started',
+          version: 1,
+          createdAt: '2026-11-30T09:00:00.000Z',
+          updatedAt: '2026-11-30T09:00:01.000Z',
+          deviceId: 'device-1',
+        },
+      });
+
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(fake.state.ops.size).toBe(0);
+      expect(fake.state.pulls).toBeGreaterThan(pullsAfterStart);
+      expect(useSyncStatus.getState().state).toBe('error');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('retries pushing pre-existing local data on a later cycle after the first try failed', async () => {
     vi.useFakeTimers();
     try {
