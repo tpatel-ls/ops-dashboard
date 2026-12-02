@@ -31,15 +31,20 @@ Deletes are synchronized as tombstones rather than hard deletes.
 On startup, the engine:
 
 1. Verifies Supabase configuration and the current session.
-2. Backfills existing local records once per signed-in user.
+2. Backfills existing local records once per signed-in user. Each table is
+   marked done on its own, so a table that fails does not hold back the others.
 3. Pulls every synchronized table from its saved cursor.
 4. Opens Supabase Realtime subscriptions.
 5. Drains the local outbox.
 
 After startup, an online event, a local mutation, or the 20-second safety timer
-starts a cycle. Each cycle pushes the outbox first and then performs a catch-up
-pull. Pulls are paginated and keep a separate cursor for every table. A two-minute
-overlap protects against modest clock skew and makes replayed rows harmless.
+starts a cycle. Each cycle retries any table the backfill has not finished,
+pushes the outbox, and then performs a catch-up pull. A backfill that keeps
+failing is reported as a sync error but never stops the push or the pull.
+A Realtime row that cannot be written locally starts a prompt cycle, whose pull
+fetches it again. Pulls are paginated and keep a separate cursor for every
+table. A two-minute overlap protects against modest clock skew and makes
+replayed rows harmless.
 
 ## Conflict resolution
 
