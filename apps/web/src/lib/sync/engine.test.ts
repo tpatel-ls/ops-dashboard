@@ -20,6 +20,9 @@ const fake = vi.hoisted(() => {
     pushError: null as { message: string } | null,
     // Fails only the bulk upserts of the one-time backfill.
     backfillError: null as { message: string } | null,
+    // The server tables each backfill upsert went to, and one table that fails.
+    backfilledTables: [] as string[],
+    backfillFailTable: null as string | null,
     // Rows already in every local table before sync was first turned on.
     localRows: [] as Array<Record<string, unknown>>,
     // Realtime change handlers, the pull requests made, and a local write failure.
@@ -35,8 +38,12 @@ const fake = vi.hoisted(() => {
       state.pulls += 1;
       return state.pullError ? { data: null, error: state.pullError } : { data: [], error: null };
     },
-    upsert: async (row: unknown) => {
+    upsert: async (row: unknown, table?: string) => {
       state.pushed.push(row);
+      if (Array.isArray(row) && table) {
+        if (table === state.backfillFailTable) return { error: { message: 'relation missing' } };
+        state.backfilledTables.push(table);
+      }
       const hook = state.duringPush;
       state.duringPush = null;
       hook?.();
@@ -55,7 +62,10 @@ const fake = vi.hoisted(() => {
       },
     },
     realtime: { setAuth: () => {} },
-    from: () => emptyQuery,
+    from: (table: string) => ({
+      ...emptyQuery,
+      upsert: (row: unknown) => emptyQuery.upsert(row, table),
+    }),
     channel: () => {
       state.channels += 1;
       const channel = {
@@ -127,6 +137,8 @@ beforeEach(() => {
   fake.state.duringPush = null;
   fake.state.pushError = null;
   fake.state.backfillError = null;
+  fake.state.backfilledTables = [];
+  fake.state.backfillFailTable = null;
   fake.state.localRows = [];
   fake.state.realtimeHandlers = [];
   fake.state.pulls = 0;
@@ -343,6 +355,37 @@ describe('sync engine realtime', () => {
 });
 
 describe('sync engine backfill', () => {
+  it('backfills the tables after one that fails, and only retries that one', async () => {
+    vi.useFakeTimers();
+    try {
+      fake.state.localRows = [
+        {
+          id: 'row-1',
+          title: 'Written before sync was on',
+          version: 1,
+          createdAt: '2026-11-30T09:00:00.000Z',
+          updatedAt: '2026-11-30T09:00:01.000Z',
+          deviceId: 'device-1',
+        },
+      ];
+      fake.state.backfillFailTable = 'projects';
+      await startSync();
+
+      expect(fake.state.backfilledTables).toContain('tasks');
+      expect(fake.state.backfilledTables).toContain('food_logs');
+      expect(localStorage.getItem('ops.sync.backfilled.user-1')).toBeNull();
+
+      fake.state.backfilledTables = [];
+      fake.state.backfillFailTable = null;
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(fake.state.backfilledTables).toEqual(['projects']);
+      expect(localStorage.getItem('ops.sync.backfilled.user-1')).toBe('1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps pushing and pulling edits while the backfill keeps failing', async () => {
     vi.useFakeTimers();
     try {
