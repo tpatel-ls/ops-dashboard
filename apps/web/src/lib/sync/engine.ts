@@ -24,7 +24,7 @@ import {
   samePayload,
 } from './outbox';
 import { createSingleFlightQueue } from './single-flight';
-import { readLocalStorage, writeLocalStorage } from '../browser-storage';
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../browser-storage';
 
 const CURSORS_KEY = 'ops.sync.cursors'; // JSON map: dbTable -> max updated_at pulled
 const MAX_ATTEMPTS = 12;
@@ -241,21 +241,43 @@ function chunk<T>(arr: T[], size: number): T[][] {
  * a backfill that keeps failing (say a table whose server migration is not
  * applied yet) used to abort the whole cycle before its push and pull, so
  * nothing synced at all until the backfill succeeded.
+ *
+ * Each table is marked done on its own. Stopping at the first failing table
+ * left every table after it un-uploaded, and re-sent every table before it on
+ * each retry.
  */
 async function backfillIfNeeded(supabase: SupabaseClient, userId: string): Promise<boolean> {
   const key = `ops.sync.backfilled.${userId}`;
   if (readLocalStorage(key) === '1') return true;
 
+  let complete = true;
   for (const table of DEXIE_TABLES) {
-    const rows = (await db().table(table).toArray()) as Array<Record<string, unknown>>;
-    if (!rows.length) continue;
-    for (const batch of chunk(rows, BACKFILL_CHUNK)) {
-      const mapped = batch.map((r) => toRow(r, userId));
-      const { error } = await supabase.from(SYNC_TABLES[table]).upsert(mapped);
-      if (error) return false; // leave the flag unset so a later cycle retries
+    const dbTable = SYNC_TABLES[table];
+    const tableKey = `${key}.${dbTable}`;
+    if (readLocalStorage(tableKey) === '1') continue;
+    if (!(await backfillTable(supabase, userId, table))) {
+      complete = false; // leave the flag unset so a later cycle retries
+      continue;
     }
+    writeLocalStorage(tableKey, '1');
   }
+  if (!complete) return false;
   writeLocalStorage(key, '1');
+  for (const table of DEXIE_TABLES) removeLocalStorage(`${key}.${SYNC_TABLES[table]}`);
+  return true;
+}
+
+async function backfillTable(
+  supabase: SupabaseClient,
+  userId: string,
+  table: DexieTableName,
+): Promise<boolean> {
+  const rows = (await db().table(table).toArray()) as Array<Record<string, unknown>>;
+  for (const batch of chunk(rows, BACKFILL_CHUNK)) {
+    const mapped = batch.map((r) => toRow(r, userId));
+    const { error } = await supabase.from(SYNC_TABLES[table]).upsert(mapped);
+    if (error) return false;
+  }
   return true;
 }
 
