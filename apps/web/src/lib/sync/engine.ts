@@ -84,9 +84,19 @@ async function mergeInbound(table: DexieTableName, row: Record<string, unknown>)
   });
 }
 
+/**
+ * Refresh the pending-edit count. A failed IndexedDB read keeps the last count:
+ * startup awaited this before installing the auth listener, the online and
+ * kick listeners, and the safety timer, so one failed count left sync with no
+ * further cycles until the app was reloaded.
+ */
 async function updatePending(): Promise<void> {
-  const pending = await db().syncOps.count();
-  setSyncStatus({ pending });
+  try {
+    const pending = await db().syncOps.count();
+    setSyncStatus({ pending });
+  } catch {
+    // The next drain or cycle counts again.
+  }
 }
 
 // ---- Push (outbox -> Supabase) --------------------------------------------
