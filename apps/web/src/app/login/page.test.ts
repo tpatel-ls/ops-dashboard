@@ -25,6 +25,15 @@ describe('LoginPage', () => {
     }
   });
 
+  it('does not mark the fields invalid when the sign-in service could not be reached', async () => {
+    await renderLogin({ error: 'unavailable' });
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not reach the sign-in service. Check your connection and try again.',
+    );
+    expect(screen.getByLabelText('Password').hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('marks no field invalid before a sign-in attempt', async () => {
     await renderLogin({});
 

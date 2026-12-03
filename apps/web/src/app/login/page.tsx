@@ -7,6 +7,8 @@ export const metadata = { title: 'Sign in · Taskify' };
 const ERRORS: Record<string, string> = {
   invalid: 'Incorrect email or password.',
   'not-configured': 'Sync is not configured on this deployment yet.',
+  'rate-limited': 'Too many sign-in attempts. Wait a minute, then try again.',
+  unavailable: 'Could not reach the sign-in service. Check your connection and try again.',
 };
 
 export default async function LoginPage({
@@ -16,6 +18,8 @@ export default async function LoginPage({
 }) {
   const { error, next: rawNext } = await searchParams;
   const message = error ? (ERRORS[error] ?? 'Sign-in failed.') : null;
+  // Only wrong credentials are a problem with what was typed in the fields.
+  const fieldsInvalid = error === 'invalid' ? true : undefined;
   const localDevLogin = process.env.NODE_ENV !== 'production';
   const next = safeNextPath(rawNext);
 
@@ -39,7 +43,7 @@ export default async function LoginPage({
             <input
               type="email"
               name="email"
-              aria-invalid={message ? true : undefined}
+              aria-invalid={fieldsInvalid}
               aria-describedby={message ? 'login-error' : undefined}
               autoComplete="username"
               required
@@ -52,7 +56,7 @@ export default async function LoginPage({
             <input
               type="password"
               name="password"
-              aria-invalid={message ? true : undefined}
+              aria-invalid={fieldsInvalid}
               aria-describedby={message ? 'login-error' : undefined}
               autoComplete="current-password"
               required
