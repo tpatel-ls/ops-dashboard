@@ -43,9 +43,10 @@ export function projectsForDestination(
 export function syncSaveMessage(state: SyncState, pending: number): string {
   if (state === 'live' && pending === 0) return 'Saved and synced';
   if (state === 'live' || state === 'connecting') return 'Saved - syncing now';
-  if (state === 'signed-out' || state === 'unconfigured' || state === 'off') {
-    return 'Saved on this device - sign in to sync';
-  }
+  if (state === 'signed-out') return 'Saved on this device - sign in to sync';
+  // Sync is turned off or not set up on this deployment, so signing in would
+  // not sync anything. The entry stays on this device, as the user chose.
+  if (state === 'unconfigured' || state === 'off') return 'Saved on this device';
   if (state === 'error') return 'Saved on this device - sync needs attention';
   return 'Saved offline - sync queued';
 }
