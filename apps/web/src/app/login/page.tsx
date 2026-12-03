@@ -17,7 +17,9 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   const { error, next: rawNext } = await searchParams;
-  const message = error ? (ERRORS[error] ?? 'Sign-in failed.') : null;
+  // `error` comes straight from the URL, so only own keys count: `constructor`
+  // resolved to Object and the alert rendered empty.
+  const message = error ? (Object.hasOwn(ERRORS, error) ? ERRORS[error] : 'Sign-in failed.') : null;
   // Only wrong credentials are a problem with what was typed in the fields.
   const fieldsInvalid = error === 'invalid' ? true : undefined;
   const localDevLogin = process.env.NODE_ENV !== 'production';
