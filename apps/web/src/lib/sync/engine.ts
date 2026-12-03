@@ -26,7 +26,13 @@ import {
 import { createSingleFlightQueue } from './single-flight';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../browser-storage';
 
-const CURSORS_KEY = 'ops.sync.cursors'; // JSON map: dbTable -> max updated_at pulled
+// JSON map per user: dbTable -> max updated_at pulled. The key used to be one
+// device-wide `ops.sync.cursors`, so after signing in as someone else the pull
+// resumed from the previous user's cursors and skipped every older row of the
+// new account. That legacy key is removed rather than migrated: it cannot say
+// whose cursors it holds, and dropping it only costs one full, idempotent pull.
+const CURSORS_KEY_PREFIX = 'ops.sync.cursors.';
+const LEGACY_CURSORS_KEY = 'ops.sync.cursors';
 const MAX_ATTEMPTS = 12;
 const DRAIN_BATCH = 100;
 const BACKFILL_CHUNK = 200;
@@ -52,7 +58,9 @@ let syncingUserId: string | null = null;
 // Whether the latest startup pull or cycle reached the server. Realtime
 // connecting on its own says nothing about that.
 let lastSyncFailed = false;
-const cursorCache = createSyncCursorCache();
+// In-memory high-water marks per user, so a failed storage write cannot move a
+// cursor backwards within the session.
+const cursorCaches = new Map<string, ReturnType<typeof createSyncCursorCache>>();
 
 function db() {
   return getDb();
@@ -170,12 +178,22 @@ async function removePushedOp(id: string, pushedPayload: unknown): Promise<void>
 
 // ---- Pull (Supabase -> local) ---------------------------------------------
 
-function readCursors(): Record<string, string> {
-  return cursorCache.read(readLocalStorage(CURSORS_KEY));
+function cursorCacheFor(userId: string) {
+  let cache = cursorCaches.get(userId);
+  if (!cache) {
+    cache = createSyncCursorCache();
+    cursorCaches.set(userId, cache);
+  }
+  return cache;
 }
 
-function writeCursors(cursors: Record<string, string>): void {
-  writeLocalStorage(CURSORS_KEY, cursorCache.store(cursors));
+function readCursors(userId: string): Record<string, string> {
+  removeLocalStorage(LEGACY_CURSORS_KEY);
+  return cursorCacheFor(userId).read(readLocalStorage(CURSORS_KEY_PREFIX + userId));
+}
+
+function writeCursors(userId: string, cursors: Record<string, string>): void {
+  writeLocalStorage(CURSORS_KEY_PREFIX + userId, cursorCacheFor(userId).store(cursors));
 }
 
 /**
@@ -186,8 +204,8 @@ function writeCursors(cursors: Record<string, string>): void {
  * Resolves `false` when any table could not be fetched, so the caller does not
  * report a sync that did not happen.
  */
-async function pull(supabase: SupabaseClient): Promise<boolean> {
-  const cursors = readCursors();
+async function pull(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const cursors = readCursors(userId);
   let changed = false;
   let complete = true;
 
@@ -224,7 +242,7 @@ async function pull(supabase: SupabaseClient): Promise<boolean> {
     }
   }
 
-  if (changed) writeCursors(cursors);
+  if (changed) writeCursors(userId, cursors);
   return complete;
 }
 
@@ -354,7 +372,7 @@ async function runCycle(): Promise<void> {
     // Once it has succeeded this is a single storage read.
     const backfilled = await backfillIfNeeded(supabase, session.user.id);
     const pushed = await drainOutbox(supabase, session.user.id);
-    const pulled = await pull(supabase);
+    const pulled = await pull(supabase, session.user.id);
     if (myGen !== generation) return;
     // Every failed request comes back as `error` rather than a throw, so
     // without this an offline cycle still read "Synced" with a fresh time.
@@ -442,7 +460,7 @@ export async function startSync(): Promise<void> {
   try {
     const backfilled = await backfillIfNeeded(supabase, userId);
     if (myGen !== generation) return;
-    const pulled = await pull(supabase);
+    const pulled = await pull(supabase, userId);
     if (myGen !== generation) return;
     if (!backfilled || !pulled) throw new Error('initial sync incomplete');
     lastSyncFailed = false;
