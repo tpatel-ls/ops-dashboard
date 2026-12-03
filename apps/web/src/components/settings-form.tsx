@@ -19,7 +19,7 @@ import {
   type OpsExport,
 } from '@/lib/export';
 import { isSupabaseConfigured, getSupabase } from '@/lib/supabase';
-import { SyncStatus } from '@/components/sync-status';
+import { LastSynced, SyncStatus } from '@/components/sync-status';
 import { OrganizationsManager } from '@/components/organizations-manager';
 import { DEFAULT_VIEWS, getSettings, updateSettings } from '@/lib/settings';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
@@ -337,7 +337,10 @@ export function SettingsForm() {
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <SyncStatus />
+                  <span className="flex flex-wrap items-center gap-2">
+                    <SyncStatus />
+                    <LastSynced />
+                  </span>
                   {userEmail ? (
                     <span className="text-muted-foreground min-w-0 truncate text-xs">
                       Signed in as {userEmail}
