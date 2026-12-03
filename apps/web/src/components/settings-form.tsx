@@ -94,9 +94,16 @@ export function SettingsForm() {
     let cancelled = false;
     const supabase = getSupabase();
     if (!supabase) return;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (!cancelled) setUserEmail(data.user?.email ?? null);
-    });
+    // Read the stored session rather than `getUser`, which asks the server: an
+    // offline visit got no user back, so Settings offered "Sign in" and hid
+    // "Sign out" from someone who was signed in. This only labels the account;
+    // the server still verifies every request.
+    void supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!cancelled) setUserEmail(data.session?.user.email ?? null);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
