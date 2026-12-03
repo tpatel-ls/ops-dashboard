@@ -34,6 +34,40 @@ describe('login', () => {
     ).rejects.toThrow('redirect:/login?error=invalid&next=%2Fprojects');
   });
 
+  it('says the auth server could not be reached instead of blaming the password', async () => {
+    signInWithPassword.mockResolvedValue({
+      error: { name: 'AuthRetryableFetchError', status: 0, message: 'fetch failed' },
+    });
+
+    await expect(login(form({ email: 'me@example.com', password: 'right' }))).rejects.toThrow(
+      'redirect:/login?error=unavailable',
+    );
+  });
+
+  it('says sign-in is rate limited instead of blaming the password', async () => {
+    signInWithPassword.mockResolvedValue({
+      error: {
+        status: 429,
+        code: 'over_request_rate_limit',
+        message: 'Request rate limit reached',
+      },
+    });
+
+    await expect(login(form({ email: 'me@example.com', password: 'right' }))).rejects.toThrow(
+      'redirect:/login?error=rate-limited',
+    );
+  });
+
+  it('still reports wrong credentials as such', async () => {
+    signInWithPassword.mockResolvedValue({
+      error: { status: 400, code: 'invalid_credentials', message: 'Invalid login credentials' },
+    });
+
+    await expect(login(form({ email: 'me@example.com', password: 'wrong' }))).rejects.toThrow(
+      'redirect:/login?error=invalid',
+    );
+  });
+
   it('goes to the requested page once sign-in succeeds', async () => {
     signInWithPassword.mockResolvedValue({ error: null });
 
