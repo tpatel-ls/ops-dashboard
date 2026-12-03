@@ -60,6 +60,25 @@ Records use whole-record last-write-wins resolution:
 The Postgres sync guard rejects older updates. Incoming Realtime and catch-up
 rows use the same client-side winner selection before writing to Dexie.
 
+## Status in Settings
+
+While sync is enabled and Supabase is configured, Settings shows the engine's
+state as a status pill. (With the Supabase environment variables missing it
+shows a setup warning instead.)
+
+| Label                | Meaning                                                        |
+| -------------------- | -------------------------------------------------------------- |
+| Sign in to sync      | Sync is on but there is no session.                            |
+| Connecting           | Startup is running its backfill and first pull.                |
+| Synced               | The last startup or cycle pushed and pulled successfully.      |
+| Offline              | A push or pull failed with no network, or Realtime closed.     |
+| Sync needs attention | A push, pull, backfill, or the Realtime channel failed online. |
+
+A badge counts operations still queued in the outbox. Beside the pill,
+"Last synced 5 minutes ago" gives the time of the last successful startup pull
+or cycle. It is not stamped by a cycle that failed, and it is cleared when a
+different user signs in, so it always describes the signed-in account.
+
 ## Storage and failure behavior
 
 - Network or provider failure leaves operations queued and reports an offline or
