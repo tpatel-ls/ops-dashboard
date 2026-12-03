@@ -231,6 +231,30 @@ describe('sync engine auth events', () => {
     await vi.waitFor(() => expect(fake.state.channels).toBe(2));
   });
 
+  it('does not show the previous user last sync time after a different user signs in', async () => {
+    await startSync();
+    expect(useSyncStatus.getState().lastSyncedAt).not.toBeNull();
+    fake.state.pullError = { message: 'TypeError: Failed to fetch' };
+    const other = { user: { id: 'user-2' }, access_token: 'token-2' };
+    fake.state.session = other as typeof fake.session;
+
+    emit('SIGNED_IN', other);
+
+    await vi.waitFor(() => expect(useSyncStatus.getState().state).toBe('error'));
+    expect(useSyncStatus.getState().lastSyncedAt).toBeNull();
+  });
+
+  it('keeps the last sync time when the same user turns sync off and on', async () => {
+    await startSync();
+    const synced = useSyncStatus.getState().lastSyncedAt;
+    await stopSync();
+    fake.state.pullError = { message: 'TypeError: Failed to fetch' };
+
+    await startSync();
+
+    expect(useSyncStatus.getState().lastSyncedAt).toBe(synced);
+  });
+
   it('drops the auth listener when the user turns sync off', async () => {
     await startSync();
     expect(fake.state.listeners.size).toBe(1);
