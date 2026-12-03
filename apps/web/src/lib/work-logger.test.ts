@@ -96,6 +96,11 @@ describe('syncSaveMessage', () => {
     expect(syncSaveMessage('offline', 1)).toBe('Saved offline - sync queued');
     expect(syncSaveMessage('signed-out', 0)).toBe('Saved on this device - sign in to sync');
   });
+
+  it('does not ask to sign in when sync is turned off or unavailable', () => {
+    expect(syncSaveMessage('off', 1)).toBe('Saved on this device');
+    expect(syncSaveMessage('unconfigured', 1)).toBe('Saved on this device');
+  });
 });
 
 describe('validWorkMinutes', () => {
