@@ -22,13 +22,23 @@ vi.mock('@/lib/export', () => ({
   importAll,
   tasksToMarkdown: vi.fn(),
 }));
-vi.mock('@/lib/supabase', () => ({ isSupabaseConfigured: () => false, getSupabase: () => null }));
-vi.mock('@/components/sync-status', () => ({ SyncStatus: () => null }));
+// Unconfigured unless a test supplies a client.
+const supabase = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock('@/lib/supabase', () => ({
+  isSupabaseConfigured: () => supabase.client !== null,
+  getSupabase: () => supabase.client,
+}));
+vi.mock('@/components/sync-status', () => ({ SyncStatus: () => null, LastSynced: () => null }));
 vi.mock('@/components/organizations-manager', () => ({ OrganizationsManager: () => null }));
 const updateSettings = vi.hoisted(() => vi.fn());
+const settingsPatch = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/lib/settings', () => ({
   DEFAULT_VIEWS: ['today'],
-  getSettings: async () => ({ ...DEFAULT_SETTINGS, updatedAt: '2026-10-28T00:00:00.000Z' }),
+  getSettings: async () => ({
+    ...DEFAULT_SETTINGS,
+    ...settingsPatch.value,
+    updatedAt: '2026-10-28T00:00:00.000Z',
+  }),
   updateSettings,
 }));
 
@@ -41,6 +51,8 @@ afterEach(() => {
   downloadJson.mockReset();
   requestNotifications.mockReset();
   updateSettings.mockReset();
+  supabase.client = null;
+  settingsPatch.value = {};
 });
 
 async function chooseBackup(contents: string) {
@@ -233,5 +245,26 @@ describe('SettingsForm daily review time', () => {
 
     expect(updateSettings).not.toHaveBeenCalled();
     expect(review.value).toBe(DEFAULT_SETTINGS.dailyReviewAt);
+  });
+});
+
+describe('SettingsForm account', () => {
+  it('still offers Sign out to a signed-in user while offline', async () => {
+    settingsPatch.value = { syncEnabled: true };
+    // Offline: getUser asks the server and fails, the stored session is intact.
+    supabase.client = {
+      auth: {
+        getUser: async () => ({ data: { user: null }, error: new Error('Failed to fetch') }),
+        getSession: async () => ({
+          data: { session: { user: { id: 'user-1', email: 'me@example.com' } } },
+          error: null,
+        }),
+      },
+    };
+    render(createElement(SettingsForm));
+
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(screen.getByText('Signed in as me@example.com')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
   });
 });
