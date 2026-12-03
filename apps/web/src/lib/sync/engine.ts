@@ -58,6 +58,9 @@ let syncingUserId: string | null = null;
 // Whether the latest startup pull or cycle reached the server. Realtime
 // connecting on its own says nothing about that.
 let lastSyncFailed = false;
+// The user whose sync `lastSyncedAt` describes. Unlike `syncingUserId` it
+// survives a stop, so turning sync off and on keeps the time.
+let lastSyncedUserId: string | null = null;
 // In-memory high-water marks per user, so a failed storage write cannot move a
 // cursor backwards within the session.
 const cursorCaches = new Map<string, ReturnType<typeof createSyncCursorCache>>();
@@ -462,8 +465,12 @@ export async function startSync(): Promise<void> {
     return;
   }
 
-  setSyncStatus({ state: 'connecting', error: null });
   const userId = session.user.id;
+  // Settings shows lastSyncedAt. After signing in as someone else it described
+  // the previous account until the new one finished its first sync.
+  if (userId !== lastSyncedUserId) setSyncStatus({ lastSyncedAt: null });
+  lastSyncedUserId = userId;
+  setSyncStatus({ state: 'connecting', error: null });
   syncingUserId = userId;
   supabase.realtime.setAuth(session.access_token); // realtime authorization
 
