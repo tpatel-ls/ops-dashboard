@@ -1,6 +1,8 @@
 'use client';
 
+import { relativeTimeLabel } from '@/lib/relative-time';
 import { useSyncStatus, type SyncState } from '@/lib/sync/status';
+import { useNow } from '@/lib/use-now';
 
 const META: Record<SyncState, { label: string; color: string }> = {
   off: { label: 'Device only', color: 'var(--color-muted-foreground)' },
@@ -39,4 +41,18 @@ export function SyncStatus({ showPending = true }: { showPending?: boolean }) {
       ) : null}
     </span>
   );
+}
+
+/**
+ * When this device last finished a full push and pull. The engine records it
+ * on every successful cycle, but nothing showed it, so "Sync needs attention"
+ * or "Offline" never said how stale this device was. Kept outside the
+ * `role="status"` pill so the minute-by-minute refresh is not announced.
+ */
+export function LastSynced() {
+  const lastSyncedAt = useSyncStatus((s) => s.lastSyncedAt);
+  const now = useNow();
+  const label = relativeTimeLabel(lastSyncedAt, now);
+  if (!label) return null;
+  return <span className="text-muted-foreground text-xs">Last synced {label}</span>;
 }
