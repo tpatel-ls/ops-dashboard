@@ -104,8 +104,15 @@ export function SettingsForm() {
         if (!cancelled) setUserEmail(data.session?.user.email ?? null);
       })
       .catch(() => {});
+    // The session can end while Settings is open (it expired, or another tab
+    // signed out). The status pill then asked to sign in while this still
+    // said "Signed in as" and offered Sign out.
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!cancelled) setUserEmail(session?.user.email ?? null);
+    });
     return () => {
       cancelled = true;
+      data.subscription.unsubscribe();
     };
   }, []);
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_SETTINGS } from '@ops-dashboard/core';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -259,6 +259,7 @@ describe('SettingsForm account', () => {
           data: { session: { user: { id: 'user-1', email: 'me@example.com' } } },
           error: null,
         }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       },
     };
     render(createElement(SettingsForm));
@@ -266,5 +267,32 @@ describe('SettingsForm account', () => {
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(screen.getByText('Signed in as me@example.com')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /sign in/i })).toBeNull();
+  });
+
+  it('offers Sign in again once the session ends in another tab', async () => {
+    settingsPatch.value = { syncEnabled: true };
+    let onAuth: ((event: string, session: unknown) => void) | undefined;
+    const unsubscribe = vi.fn();
+    supabase.client = {
+      auth: {
+        getSession: async () => ({
+          data: { session: { user: { id: 'user-1', email: 'me@example.com' } } },
+          error: null,
+        }),
+        onAuthStateChange: (callback: typeof onAuth) => {
+          onAuth = callback;
+          return { data: { subscription: { unsubscribe } } };
+        },
+      },
+    };
+    const { unmount } = render(createElement(SettingsForm));
+    await screen.findByRole('button', { name: 'Sign out' });
+
+    act(() => onAuth?.('SIGNED_OUT', null));
+
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in to sync' })).toBeTruthy();
+    unmount();
+    expect(unsubscribe).toHaveBeenCalled();
   });
 });
