@@ -43,7 +43,8 @@ pushes the outbox, and then performs a catch-up pull. A backfill that keeps
 failing is reported as a sync error but never stops the push or the pull.
 A Realtime row that cannot be written locally starts a prompt cycle, whose pull
 fetches it again. Pulls are paginated and keep a separate cursor for every
-table. A two-minute overlap protects against modest clock skew and makes
+table and signed-in user, so signing in as a different account pulls that
+account from the beginning. A two-minute overlap protects against modest clock skew and makes
 replayed rows harmless.
 
 ## Conflict resolution

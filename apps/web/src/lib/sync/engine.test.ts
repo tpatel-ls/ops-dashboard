@@ -29,6 +29,9 @@ const fake = vi.hoisted(() => {
     realtimeHandlers: [] as Array<(payload: { new?: unknown; old?: unknown }) => void>,
     pulls: 0,
     localWriteError: null as Error | null,
+    // Rows the server returns per table, and the `updated_at` floor of each pull.
+    pullRows: {} as Record<string, Array<Record<string, unknown>>>,
+    pullSince: [] as Array<{ table: string; since: string }>,
   };
   const emptyQuery = {
     select: () => emptyQuery,
@@ -62,10 +65,24 @@ const fake = vi.hoisted(() => {
       },
     },
     realtime: { setAuth: () => {} },
-    from: (table: string) => ({
-      ...emptyQuery,
-      upsert: (row: unknown) => emptyQuery.upsert(row, table),
-    }),
+    from: (table: string) => {
+      const query = {
+        ...emptyQuery,
+        select: () => query,
+        order: () => query,
+        gte: (_column: string, since: string) => {
+          state.pullSince.push({ table, since });
+          return query;
+        },
+        range: async (from: number) => {
+          const result = await emptyQuery.range();
+          if (result.error || from > 0) return result;
+          return { data: state.pullRows[table] ?? [], error: null };
+        },
+        upsert: (row: unknown) => emptyQuery.upsert(row, table),
+      };
+      return query;
+    },
     channel: () => {
       state.channels += 1;
       const channel = {
@@ -86,8 +103,13 @@ const fake = vi.hoisted(() => {
 });
 
 vi.mock('@/utils/supabase/client', () => ({ createClient: () => fake.client }));
-vi.mock('@ops-dashboard/core', () => {
-  const localTable = { toArray: async () => fake.state.localRows };
+vi.mock('@ops-dashboard/core', async (importOriginal) => {
+  const { pickWinner } = await importOriginal<typeof import('@ops-dashboard/core')>();
+  const localTable = {
+    toArray: async () => fake.state.localRows,
+    get: async () => undefined,
+    put: async () => {},
+  };
   const ops = fake.state.ops;
   const syncOps = {
     count: async () => ops.size,
@@ -111,6 +133,7 @@ vi.mock('@ops-dashboard/core', () => {
     }),
   };
   return {
+    pickWinner,
     getDb: () => ({
       syncOps,
       table: () => localTable,
@@ -143,6 +166,8 @@ beforeEach(() => {
   fake.state.realtimeHandlers = [];
   fake.state.pulls = 0;
   fake.state.localWriteError = null;
+  fake.state.pullRows = {};
+  fake.state.pullSince = [];
   localStorage.clear();
   useSyncStatus.setState({ state: 'off', pending: 0, lastSyncedAt: null, error: null });
 });
@@ -351,6 +376,39 @@ describe('sync engine realtime', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('sync engine pull cursors', () => {
+  it('pulls every row for a different user instead of resuming the last user cursor', async () => {
+    fake.state.pullRows = {
+      tasks: [
+        {
+          id: 'task-1',
+          title: 'Owned by user-1',
+          version: 1,
+          created_at: '2026-11-30T09:00:00.000Z',
+          updated_at: '2026-11-30T09:00:00.000Z',
+          device_id: 'device-1',
+        },
+      ],
+    };
+    // The device-wide key from before cursors were per user.
+    localStorage.setItem('ops.sync.cursors', '{"tasks":"2026-11-30T09:00:00.000Z"}');
+    await startSync();
+    expect(localStorage.getItem('ops.sync.cursors')).toBeNull();
+    fake.state.pullRows = {};
+    fake.state.pullSince = [];
+
+    const other = { user: { id: 'user-2' }, access_token: 'token-2' };
+    fake.state.session = other as typeof fake.session;
+    emit('SIGNED_IN', other);
+
+    await vi.waitFor(() => expect(fake.state.channels).toBe(2));
+    expect(fake.state.pullSince).toContainEqual({
+      table: 'tasks',
+      since: '1970-01-01T00:00:00.000Z',
+    });
   });
 });
 
