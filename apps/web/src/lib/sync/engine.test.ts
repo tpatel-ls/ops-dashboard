@@ -32,6 +32,8 @@ const fake = vi.hoisted(() => {
     // Rows the server returns per table, and the `updated_at` floor of each pull.
     pullRows: {} as Record<string, Array<Record<string, unknown>>>,
     pullSince: [] as Array<{ table: string; since: string }>,
+    // Counting the outbox fails, as an IndexedDB read can.
+    countError: null as Error | null,
   };
   const emptyQuery = {
     select: () => emptyQuery,
@@ -112,7 +114,10 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => {
   };
   const ops = fake.state.ops;
   const syncOps = {
-    count: async () => ops.size,
+    count: async () => {
+      if (fake.state.countError) throw fake.state.countError;
+      return ops.size;
+    },
     get: async (id: string) => ops.get(id),
     delete: async (id: string) => void ops.delete(id),
     update: async (id: string, patch: object) => {
@@ -168,6 +173,7 @@ beforeEach(() => {
   fake.state.localWriteError = null;
   fake.state.pullRows = {};
   fake.state.pullSince = [];
+  fake.state.countError = null;
   localStorage.clear();
   useSyncStatus.setState({ state: 'off', pending: 0, lastSyncedAt: null, error: null });
 });
@@ -371,6 +377,25 @@ describe('sync engine realtime', () => {
       });
       fake.state.localWriteError = null;
       await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(fake.state.pulls).toBeGreaterThan(pullsAfterStart);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('sync engine startup', () => {
+  it('still listens for auth and runs cycles when the outbox count cannot be read', async () => {
+    vi.useFakeTimers();
+    try {
+      fake.state.countError = new Error('UnknownError: database unavailable');
+      await startSync();
+      expect(fake.state.listeners.size).toBe(1);
+
+      fake.state.countError = null;
+      const pullsAfterStart = fake.state.pulls;
+      await vi.advanceTimersByTimeAsync(20_000);
 
       expect(fake.state.pulls).toBeGreaterThan(pullsAfterStart);
     } finally {
