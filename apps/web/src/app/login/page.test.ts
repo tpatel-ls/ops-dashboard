@@ -34,6 +34,13 @@ describe('LoginPage', () => {
     expect(screen.getByLabelText('Password').hasAttribute('aria-invalid')).toBe(false);
   });
 
+  it('shows the generic failure for an error name the page does not know', async () => {
+    // `constructor` resolves on any plain object, so a map lookup found a function.
+    await renderLogin({ error: 'constructor' });
+
+    expect(screen.getByRole('alert').textContent).toBe('Sign-in failed.');
+  });
+
   it('marks no field invalid before a sign-in attempt', async () => {
     await renderLogin({});
 
