@@ -181,6 +181,7 @@ function WorkLoggerPanel({
   const [minutes, setMinutes] = useState(30);
   const [progressNote, setProgressNote] = useState('');
   const [creatingOrg, setCreatingOrg] = useState(false);
+  const addOrgToggleRef = useRef<HTMLButtonElement>(null);
   const [newOrgName, setNewOrgName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -491,6 +492,7 @@ function WorkLoggerPanel({
                   </p>
                 </div>
                 <button
+                  ref={addOrgToggleRef}
                   type="button"
                   onClick={() => setCreatingOrg((value) => !value)}
                   aria-expanded={creatingOrg}
@@ -545,6 +547,13 @@ function WorkLoggerPanel({
                       if (event.key === 'Enter') {
                         event.preventDefault();
                         void addOrganization();
+                      } else if (event.key === 'Escape') {
+                        // Close just this form and return to its toggle. The
+                        // dialog closes on any Escape that reaches document,
+                        // which dropped the task being logged as well.
+                        event.stopPropagation();
+                        setCreatingOrg(false);
+                        addOrgToggleRef.current?.focus();
                       }
                     }}
                   />
