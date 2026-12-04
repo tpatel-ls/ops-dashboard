@@ -158,9 +158,12 @@ export default function HabitsPage() {
     // Without a native share sheet (most desktops) the score goes to the
     // clipboard, and the button gave no sign that anything happened.
     setShareOutcome(null);
+    // `bestStreak` is the longest streak still running across routines, the
+    // same number the "Current streak" card shows. Calling it a best streak in
+    // the shared text claimed it was the user's record.
     const outcome = await shareOrCopy({
       title: 'Identity Calendar',
-      text: `Identity score: ${identityScore}/100 (${band}). Active on ${weeklyActiveDays} of the last 7 days, ${bestStreak}-day best streak.`,
+      text: `Identity score: ${identityScore}/100 (${band}). Active on ${weeklyActiveDays} of the last 7 days, ${bestStreak}-day current streak.`,
       url: typeof window !== 'undefined' ? window.location.href : undefined,
     });
     setShareOutcome(outcome);
