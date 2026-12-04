@@ -124,4 +124,17 @@ describe('HabitsPage weekly active days', () => {
       expect.objectContaining({ text: expect.stringContaining('Active on 0 of the last 7 days') }),
     );
   });
+
+  it('shares the running streak under the name its card uses', async () => {
+    shareOrCopy.mockResolvedValue('shared');
+    render(createElement(HabitsPage));
+    expect(screen.getByText('Current streak')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share score' }));
+    await act(async () => {});
+
+    const [{ text }] = shareOrCopy.mock.calls[0] as unknown as [{ text: string }];
+    expect(text).toContain('0-day current streak');
+    expect(text).not.toContain('best streak');
+  });
 });
