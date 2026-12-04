@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Project } from '@ops-dashboard/core';
@@ -36,6 +36,7 @@ const { ProjectsBoard } = await import('./projects-board');
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   projects = [];
 });
 
@@ -68,5 +69,29 @@ describe('ProjectsBoard', () => {
 
     expect(name.nextElementSibling?.textContent).toBe('blocked');
     expect(screen.getByText('Atlas').nextElementSibling?.textContent).toBe('Active');
+  });
+
+  it('keeps the last-worked age current on a board left open', async () => {
+    const workedAt = Date.now() - 10_000;
+    projects = [
+      {
+        id: 'p1',
+        name: 'Atlas',
+        kind: 'project',
+        status: 'active',
+        lastWorkedAt: new Date(workedAt).toISOString(),
+      },
+    ];
+    render(createElement(ProjectsBoard));
+    expect(await screen.findByText(/Worked less than a minute ago/)).toBeTruthy();
+
+    // useNow also ticks when the page becomes visible again.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(workedAt + 11 * 60_000);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(screen.getByText(/Worked 11 minutes ago/)).toBeTruthy();
   });
 });

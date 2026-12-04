@@ -17,7 +17,7 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { formatDistanceToNow, isValid, parseISO } from 'date-fns';
+import { formatDistance, isValid, parseISO } from 'date-fns';
 import { getDb, matchesOrgContext, PERSONAL_COLOR } from '@ops-dashboard/core';
 import type {
   Domain,
@@ -40,6 +40,7 @@ import { destinationOrgId, resolveWorkDestination, type WorkDestination } from '
 import { useAppStore } from '@/lib/app-store';
 import { useLiveSettings } from '@/lib/use-settings';
 import { useToday } from '@/lib/use-today';
+import { useNow } from '@/lib/use-now';
 import { shortDayLabel } from '@/lib/calendar-label';
 import { ProjectDetail } from '@/components/project-detail';
 import { cn } from '@ops-dashboard/ui';
@@ -282,6 +283,12 @@ interface ProjectCardProps {
   slippingDays: number;
   /** The current local day, from the board's `useToday()`. */
   today: string;
+  /**
+   * The current time, from the board's `useNow()`. Computed at render, "Worked
+   * less than a minute ago" stayed on a card until the board re-rendered for
+   * some other reason.
+   */
+  now: Date;
 }
 
 function ProjectCard({
@@ -292,6 +299,7 @@ function ProjectCard({
   showOrganization,
   slippingDays,
   today,
+  now,
 }: ProjectCardProps) {
   const { project, domain, organization, hoursLogged, taskProgress } = data;
 
@@ -302,7 +310,7 @@ function ProjectCard({
 
   const parsedLastWorked = project.lastWorkedAt ? parseISO(project.lastWorkedAt) : null;
   const lastWorked = parsedLastWorked && isValid(parsedLastWorked) ? parsedLastWorked : null;
-  const isSlipping = projectIsSlipping(project.lastWorkedAt, slippingDays);
+  const isSlipping = projectIsSlipping(project.lastWorkedAt, slippingDays, now);
   const parsedDueDate = project.dueDate ? parseISO(project.dueDate) : null;
   const dueLabel =
     project.dueDate && parsedDueDate && isValid(parsedDueDate)
@@ -440,7 +448,7 @@ function ProjectCard({
           {lastWorked ? (
             <span className="inline-flex items-center gap-1">
               <Clock className="size-3" aria-hidden />
-              Worked {formatDistanceToNow(lastWorked, { addSuffix: true })}
+              Worked {formatDistance(lastWorked, now, { addSuffix: true })}
             </span>
           ) : null}
 
@@ -485,6 +493,7 @@ function KindGroup({
   showOrganization,
   slippingDays,
   today,
+  now,
 }: {
   kind: ProjectKind;
   items: ProjectCardData[];
@@ -494,6 +503,7 @@ function KindGroup({
   showOrganization: boolean;
   slippingDays: number;
   today: string;
+  now: Date;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const Icon = KIND_ICONS[kind];
@@ -540,6 +550,7 @@ function KindGroup({
               showOrganization={showOrganization}
               slippingDays={slippingDays}
               today={today}
+              now={now}
             />
           ))}
         </div>
@@ -558,6 +569,7 @@ export function ProjectsBoard() {
   const [projectSort, setProjectSort] = useState<ProjectSort>('name');
   const searchRef = useRef<HTMLInputElement>(null);
   const today = useToday();
+  const now = useNow();
   const ctx = useOrgStore((s) => s.ctx);
   const openWorkLogger = useAppStore((state) => state.openWorkLogger);
   const slippingDays = useLiveSettings().slippingDays;
@@ -802,6 +814,7 @@ export function ProjectsBoard() {
                 showOrganization={ctx === 'all'}
                 slippingDays={slippingDays}
                 today={today}
+                now={now}
               />
             ))}
           </div>
