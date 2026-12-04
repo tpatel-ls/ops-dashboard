@@ -54,10 +54,12 @@ export function NotificationsFeed() {
             type="button"
             onClick={() => markAllNotificationsRead()}
             className="text-muted-foreground hover:bg-accent hover:text-foreground ml-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] transition-colors"
-            aria-label="Mark all as read"
           >
             <CheckCheck className="size-3" aria-hidden />
-            All read
+            {/* The visible text is the name. An aria-label of "Mark all as
+                read" did not contain the "All read" on screen, so a voice
+                control user saying what they saw matched nothing. */}
+            Mark all read
           </button>
         ) : null}
       </div>
