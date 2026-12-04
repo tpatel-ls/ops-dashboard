@@ -42,6 +42,17 @@ describe('PowerDialerCommandCenter launch plan sync', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('says when the launch plan has synced', async () => {
+    syncLsgLaunchPlan.mockResolvedValue(undefined);
+    render(createElement(PowerDialerCommandCenter));
+    expect(screen.getByRole('status').textContent).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync launch plan' }));
+
+    await screen.findByRole('button', { name: 'Sync launch plan' });
+    expect(screen.getByRole('status').textContent).toBe('Launch plan synced.');
+  });
+
   it('reports a failed import instead of leaving an unhandled rejection', async () => {
     syncLsgLaunchPlan.mockRejectedValue(new Error('Project name must be 200 characters or fewer.'));
     render(createElement(PowerDialerCommandCenter));
@@ -52,6 +63,7 @@ describe('PowerDialerCommandCenter launch plan sync', () => {
       'Could not finish syncing the launch plan. Try again.',
     );
     expect(await screen.findByRole('button', { name: 'Sync launch plan' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 });
 

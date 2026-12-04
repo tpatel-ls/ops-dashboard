@@ -195,6 +195,7 @@ export function PowerDialerCommandCenter() {
   const [syncing, startSync] = useTransition();
   const syncingRef = useRef(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [synced, setSynced] = useState(false);
 
   const data = useLiveQuery(async () => {
     const db = getDb();
@@ -243,9 +244,11 @@ export function PowerDialerCommandCenter() {
     if (syncingRef.current) return;
     syncingRef.current = true;
     setSyncError(null);
+    setSynced(false);
     startSync(async () => {
       try {
         await syncLsgLaunchPlan();
+        setSynced(true);
       } catch {
         setSyncError('Could not finish syncing the launch plan. Try again.');
       } finally {
@@ -268,6 +271,12 @@ export function PowerDialerCommandCenter() {
               {syncError}
             </p>
           ) : null}
+          {/* Rendered empty up front so screen readers announce the change.
+              The button only went from "Syncing" back to "Sync launch plan",
+              which looked the same as a sync that never ran. */}
+          <p role="status" className="text-muted-foreground text-xs">
+            {synced ? 'Launch plan synced.' : ''}
+          </p>
           <button
             type="button"
             onClick={handleSync}
