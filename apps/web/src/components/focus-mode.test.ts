@@ -84,6 +84,16 @@ describe('FocusMode countdown', () => {
     );
   });
 
+  it('announces the switch to the break when a focus session ends', async () => {
+    render(createElement(FocusMode));
+    expect(screen.getByRole('status').textContent).toBe('Focus session');
+    fireEvent.click(screen.getByRole('button', { name: /Start/ }));
+
+    await act(async () => vi.advanceTimersByTime(FOCUS_MS));
+
+    expect(screen.getByRole('status').textContent).toBe('Break session');
+  });
+
   it('offers the tasks scheduled for the new day after midnight', async () => {
     liveQuery.impl = useDepsAwareLiveQuery;
     vi.setSystemTime(new Date(2026, 10, 5, 23, 59, 30));

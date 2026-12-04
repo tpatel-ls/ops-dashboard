@@ -201,7 +201,11 @@ export function FocusMode() {
         <X className="size-4" />
       </button>
       <div className="m-auto flex min-h-full w-full max-w-xl flex-col items-center justify-center gap-5 py-12 sm:gap-8 sm:px-6">
+        {/* A status, so the switch from focus to break (and back) is
+            announced. The timer itself is not live, and the phase change was
+            otherwise shown only by this pill's text and color. */}
         <div
+          role="status"
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] tracking-[0.22em] uppercase',
             phase === 'focus'
