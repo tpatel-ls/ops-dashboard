@@ -115,6 +115,19 @@ describe('WorkLoggerDialog add org toggle', () => {
 
     expect(document.activeElement).toBe(screen.getByLabelText('Organization name'));
   });
+
+  it('closes only the organization form on Escape, keeping the dialog open', () => {
+    useAppStore.getState().openWorkLogger('project');
+    render(createElement(WorkLoggerDialog));
+    const toggle = screen.getByRole('button', { name: 'Add org' });
+    fireEvent.click(toggle);
+
+    fireEvent.keyDown(screen.getByLabelText('Organization name'), { key: 'Escape' });
+
+    expect(useAppStore.getState().workLoggerOpen).toBe(true);
+    expect(screen.queryByLabelText('Organization name')).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+  });
 });
 
 describe('WorkLoggerDialog custom minutes', () => {
