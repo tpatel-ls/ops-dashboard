@@ -51,6 +51,26 @@ export function activityTimestampWithin(value: unknown, start: Date, end: Date):
   );
 }
 
+/**
+ * Points for display. A work log scores half a point per 30 minutes, so 25
+ * minutes adds 0.41666666666666663 and a day or year total is rarely whole;
+ * printed raw, the heatmap read "12.416666666666666 activity points".
+ */
+export function activityPointsSummary(data: readonly Pick<ActivityDay, 'count'>[]): {
+  /** Whole points, rounded the way the habits page's Activity pts card is. */
+  total: number;
+  /** The busiest day, to one decimal so a lone short work log does not read as 0. */
+  peak: number;
+} {
+  let total = 0;
+  let peak = 0;
+  for (const day of data) {
+    total += day.count;
+    peak = Math.max(peak, day.count);
+  }
+  return { total: Math.round(total), peak: Math.round(peak * 10) / 10 };
+}
+
 /** Derive bucket level 0..4 from a count. */
 function toLevel(count: number): number {
   if (count === 0) return 0;
