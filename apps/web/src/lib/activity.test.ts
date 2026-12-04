@@ -32,6 +32,7 @@ vi.mock('@ops-dashboard/core', async () => {
 });
 
 import {
+  activityPointsSummary,
   activityScores,
   activityTimestampOnOrAfter,
   activityTimestampWithin,
@@ -80,6 +81,29 @@ describe('aggregateActivity', () => {
     );
 
     expect(result).toEqual([{ date: '2026-07-29', count: 2.5, level: 1 }]);
+  });
+});
+
+describe('activityPointsSummary', () => {
+  it('rounds the fractional points work logs add for display', () => {
+    const days = [
+      { count: workLogActivityContribution(25) },
+      { count: 1 + workLogActivityContribution(25) },
+      { count: 0 },
+    ];
+
+    expect(activityPointsSummary(days)).toEqual({ total: 2, peak: 1.4 });
+  });
+
+  it('keeps a lone short work log visible as the peak', () => {
+    expect(activityPointsSummary([{ count: workLogActivityContribution(15) }])).toEqual({
+      total: 0,
+      peak: 0.3,
+    });
+  });
+
+  it('is zero for no activity', () => {
+    expect(activityPointsSummary([])).toEqual({ total: 0, peak: 0 });
   });
 });
 
