@@ -85,6 +85,17 @@ describe('Notepad draft', () => {
 
     expect(screen.getByLabelText('Work intake')).toHaveProperty('value', 'Shared note');
   });
+
+  it('takes the shared text out of the address once it is in the draft', () => {
+    window.history.replaceState(null, '', '/notepad?text=Shared+note&keep=1#top');
+    searchParams = new URLSearchParams({ text: 'Shared note' });
+    render(createElement(Notepad));
+
+    expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe(
+      '/notepad?keep=1#top',
+    );
+    window.history.replaceState(null, '', '/');
+  });
 });
 
 describe('Notepad capture', () => {

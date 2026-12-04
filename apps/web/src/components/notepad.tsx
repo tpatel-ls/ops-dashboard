@@ -66,6 +66,9 @@ function destinationLabel(r: RoutedResult): string {
 // shared text alone replaced an unfinished draft, and the draft autosave then
 // made the loss permanent. Append it instead, and skip it when the draft
 // already holds it, since the query string survives a reload.
+/** The share_target params in app/manifest.ts. */
+const SHARE_PARAMS = ['title', 'text', 'url'] as const;
+
 function withSharedText(draft: string, shared: string): string {
   if (!shared) return draft;
   if (!draft.trim()) return shared;
@@ -76,10 +79,24 @@ function withSharedText(draft: string, shared: string): string {
 export function Notepad() {
   const searchParams = useSearchParams();
   const { draft, setDraft, saveDraft } = useLocalDraft('ops:notepad-draft');
-  const sharedValue = [searchParams.get('title'), searchParams.get('text'), searchParams.get('url')]
+  const sharedValue = SHARE_PARAMS.map((key) => searchParams.get(key))
     .filter(Boolean)
     .join('\n');
   const [value, setValue] = useState(() => withSharedText(draft, sharedValue));
+
+  // Once the shared text is in the draft, take it out of the address. Left
+  // there, routing the share cleared the draft but a reload put the same text
+  // back into the empty field, ready to be captured a second time.
+  useEffect(() => {
+    if (!sharedValue) return;
+    const url = new URL(window.location.href);
+    for (const key of SHARE_PARAMS) url.searchParams.delete(key);
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [sharedValue]);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [nothingSaved, setNothingSaved] = useState(false);
   const [undoError, setUndoError] = useState<string | null>(null);
