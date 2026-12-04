@@ -131,20 +131,21 @@ function PersonCard({ person, domain, now, onClick }: PersonCardProps) {
       className="surface-flat group hover:border-border-strong w-full cursor-pointer px-4 py-3 text-left transition-all hover:shadow-[0_4px_18px_-12px_rgba(0,0,0,0.45)]"
     >
       <div className="flex items-start gap-3">
-        {/* Avatar */}
+        {/* Avatar. Decorative: the name is printed right beside it, and an alt
+            or initials of their own made the card read "Ada Ada" or "AL Ada". */}
         <div className="bg-primary-soft text-primary flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold">
           {person.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={person.avatarUrl}
-              alt={person.name}
+              alt=""
               referrerPolicy="no-referrer"
               loading="lazy"
               decoding="async"
               className="size-9 rounded-full object-cover"
             />
           ) : (
-            initials
+            <span aria-hidden>{initials}</span>
           )}
         </div>
 
