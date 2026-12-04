@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useLayoutEffect } from 'react';
 import { Send, Bot, User, Loader2, KeyRound } from 'lucide-react';
 import { cn } from '@ops-dashboard/ui';
 import { MAX_CHAT_QUESTION_LENGTH } from '@/lib/ask-context';
@@ -38,6 +38,17 @@ export function ChatPanel({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // Size the input from its value rather than in onChange alone. Sending a
+  // question clears the value from the parent, and a suggested prompt fills
+  // it there too; neither fires onChange, so the field stayed tall after a
+  // multi-line question was sent.
+  useLayoutEffect(() => {
+    const field = textareaRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${Math.min(field.scrollHeight, 120)}px`;
+  }, [input]);
 
   // The input and the send button are disabled while an answer loads, and
   // disabling the focused element drops its focus, so every question left the
@@ -185,12 +196,7 @@ export function ChatPanel({
           rows={1}
           placeholder="Ask about your work"
           value={input}
-          onChange={(e) => {
-            onInputChange(e.target.value);
-            // Auto-grow
-            e.target.style.height = 'auto';
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
-          }}
+          onChange={(e) => onInputChange(e.target.value)}
           onKeyDown={handleKeyDown}
           disabled={loading}
           maxLength={MAX_CHAT_QUESTION_LENGTH}

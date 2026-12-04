@@ -84,3 +84,26 @@ describe('ChatPanel', () => {
     elsewhere.remove();
   });
 });
+
+describe('ChatPanel input height', () => {
+  function heightProps(input: string) {
+    return { messages: [], input, onInputChange: vi.fn(), onSubmit: vi.fn(), loading: false };
+  }
+
+  it('shrinks back once a multi-line question is sent and the input clears', () => {
+    // jsdom has no layout, so report a height that follows the line count.
+    const scrollHeight = vi
+      .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLTextAreaElement) {
+        return 24 * Math.max(1, this.value.split('\n').length);
+      });
+    const view = render(createElement(ChatPanel, heightProps('one\ntwo\nthree')));
+    const field = screen.getByPlaceholderText('Ask about your work');
+    expect(field.style.height).toBe('72px');
+
+    view.rerender(createElement(ChatPanel, heightProps('')));
+
+    expect(field.style.height).toBe('24px');
+    scrollHeight.mockRestore();
+  });
+});
