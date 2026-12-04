@@ -107,3 +107,26 @@ describe('ChatPanel input height', () => {
     scrollHeight.mockRestore();
   });
 });
+
+describe('ChatPanel messages', () => {
+  it('says who wrote each message, since the avatars are decorative', () => {
+    // jsdom has no layout, so the auto-scroll to the newest message is a stub.
+    Element.prototype.scrollIntoView = vi.fn();
+    render(
+      createElement(ChatPanel, {
+        messages: [
+          { id: 'q', role: 'user', text: 'What is overdue?' },
+          { id: 'a', role: 'assistant', text: 'Nothing is overdue.' },
+        ],
+        input: '',
+        onInputChange: vi.fn(),
+        onSubmit: vi.fn(),
+        loading: false,
+      }),
+    );
+
+    const log = screen.getByRole('log');
+    expect(log.textContent).toContain('You: What is overdue?');
+    expect(log.textContent).toContain('Assistant: Nothing is overdue.');
+  });
+});

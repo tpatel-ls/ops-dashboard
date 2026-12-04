@@ -158,6 +158,9 @@ export function ChatPanel({
                     msg.error && 'border-destructive/30 text-destructive',
                   )}
                 >
+                  {/* The avatars are decorative, so without this the log read
+                      questions and answers with no sign of who said which. */}
+                  <span className="sr-only">{msg.role === 'user' ? 'You: ' : 'Assistant: '}</span>
                   {msg.loading ? (
                     <span className="text-muted-foreground flex items-center gap-2">
                       <Loader2 className="size-3.5 animate-spin" aria-hidden />
