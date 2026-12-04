@@ -618,10 +618,15 @@ function WorkLoggerPanel({
               {error}
             </p>
           ) : null}
+          {/* Mounted before any save, so the confirmation is announced: the
+              visible message below only replaces the button once there is one,
+              and a status region inserted with its text is often missed. */}
+          <p role="status" className="sr-only">
+            {savedMessage ?? ''}
+          </p>
           {savedMessage ? (
             <div
-              role="status"
-              aria-live="polite"
+              aria-hidden
               className="text-success flex min-h-11 items-center justify-center gap-2 text-sm font-medium"
             >
               <Check className="size-4" aria-hidden />
@@ -752,15 +757,21 @@ function TaskTitleField({
       <p id="work-task-shortcut" className="text-subtle-foreground text-[11px]">
         Type the task, or use the microphone. Press Enter to add.
       </p>
-      {listening ? (
-        <p role="status" className="text-destructive text-xs font-medium">
-          Listening... tap the microphone to stop.
-        </p>
-      ) : transcribing ? (
-        <p role="status" className="text-primary text-xs font-medium">
-          Transcribing...
-        </p>
-      ) : null}
+      {/* One region, mounted while idle, so starting to listen and moving on
+          to the transcript are announced rather than inserted with the text. */}
+      <p
+        role="status"
+        className={cn(
+          'text-xs font-medium empty:sr-only',
+          listening ? 'text-destructive' : 'text-primary',
+        )}
+      >
+        {listening
+          ? 'Listening... tap the microphone to stop.'
+          : transcribing
+            ? 'Transcribing...'
+            : ''}
+      </p>
       {error ? (
         <p role="alert" className="text-destructive text-xs">
           {error}

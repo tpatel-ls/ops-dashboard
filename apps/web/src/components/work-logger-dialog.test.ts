@@ -71,6 +71,24 @@ describe('WorkLoggerDialog task priority', () => {
   });
 });
 
+describe('WorkLoggerDialog status messages', () => {
+  it('announces the save in a status region that was already mounted', async () => {
+    addTask.mockResolvedValue({ id: 't1', title: 'Fix bug' });
+    useAppStore.getState().openWorkLogger('task');
+    render(createElement(WorkLoggerDialog));
+    const before = screen.getAllByRole('status');
+    expect(before.map((region) => region.textContent)).toEqual(['', '']);
+
+    fireEvent.change(screen.getByLabelText('Task'), { target: { value: 'Fix bug' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    });
+
+    const saved = before.find((region) => /^Saved/.test(region.textContent ?? ''));
+    expect(saved?.isConnected).toBe(true);
+  });
+});
+
 describe('WorkLoggerDialog new organization', () => {
   it('creates one organization when Enter is pressed again while the first save runs', async () => {
     let finish!: (org: { id: string; name: string }) => void;
