@@ -533,6 +533,10 @@ function WorkLoggerPanel({
                     value={newOrgName}
                     onChange={(event) => setNewOrgName(event.target.value)}
                     placeholder="Organization name"
+                    // The field renders after every organization button, so
+                    // without this, Add org left the keyboard user tabbing
+                    // through the whole list to reach it.
+                    autoFocus
                     aria-invalid={Boolean(error) || undefined}
                     aria-errormessage={error ? 'work-logger-error' : undefined}
                     className="input min-h-11 flex-1"
