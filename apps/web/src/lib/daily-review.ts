@@ -18,7 +18,14 @@ export function rollForwardPatch(task: Task, currentDay: string, targetDay: stri
   if (localDay(currentDay) !== currentDay || localDay(targetDay) !== targetDay) {
     throw new Error('Review dates must be valid calendar days.');
   }
-  const patch: Partial<Task> = { scheduledFor: targetDay, ...timeBlockOnDay(task, targetDay) };
+  // A task can slip on its deadline alone while it is planned for a later
+  // day. Rolling it forward moved that plan back to tomorrow, so a task
+  // scheduled for Friday but due today jumped from Friday to tomorrow.
+  const scheduledDay = localDay(task.scheduledFor);
+  const patch: Partial<Task> =
+    scheduledDay && scheduledDay > currentDay
+      ? {}
+      : { scheduledFor: targetDay, ...timeBlockOnDay(task, targetDay) };
   const dueDay = localDay(task.dueAt);
   if (!task.dueAt || !dueDay || dueDay > currentDay) return patch;
   if (/^\d{4}-\d{2}-\d{2}$/.test(task.dueAt)) {
