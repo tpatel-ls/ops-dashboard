@@ -582,19 +582,19 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
         {/* Header */}
         <div className="hairline flex items-start justify-between border-b px-5 py-4">
           <div className="flex items-center gap-3">
-            {/* Avatar */}
+            {/* Avatar. Decorative: the name heading sits right beside it. */}
             <div className="bg-primary-soft text-primary flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
               {person.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={person.avatarUrl}
-                  alt={person.name}
+                  alt=""
                   referrerPolicy="no-referrer"
                   decoding="async"
                   className="size-10 rounded-full object-cover"
                 />
               ) : (
-                initials
+                <span aria-hidden>{initials}</span>
               )}
             </div>
             <div>

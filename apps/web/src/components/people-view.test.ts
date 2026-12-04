@@ -40,6 +40,24 @@ describe('CreatePersonForm', () => {
 });
 
 describe('PeopleView', () => {
+  it('names each card once, not again through its avatar', () => {
+    people = [
+      { id: 'p1', name: 'Ada Lovelace', facts: [], interactions: [] },
+      {
+        id: 'p2',
+        name: 'Grace Hopper',
+        avatarUrl: 'https://example.com/grace.png',
+        facts: [],
+        interactions: [],
+      },
+    ] as unknown as Person[];
+    render(createElement(PeopleView));
+
+    expect(screen.getByRole('button', { name: /^Ada Lovelace\b/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Grace Hopper\b/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Grace Hopper Grace Hopper/ })).toBeNull();
+  });
+
   it('moves a last interaction from today to yesterday at midnight on a page left open', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 28, 23, 59, 30));
