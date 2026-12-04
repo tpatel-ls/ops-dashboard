@@ -106,6 +106,15 @@ describe('WorkLoggerDialog add org toggle', () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('moves focus to the new organization name when the form opens', () => {
+    useAppStore.getState().openWorkLogger('project');
+    render(createElement(WorkLoggerDialog));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add org' }));
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Organization name'));
+  });
 });
 
 describe('WorkLoggerDialog custom minutes', () => {
