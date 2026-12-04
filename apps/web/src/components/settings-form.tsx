@@ -443,7 +443,7 @@ export function SettingsForm() {
             }}
           />
         </div>
-        <p role="status" className="text-muted-foreground mt-2 text-xs empty:hidden">
+        <p role="status" className="text-muted-foreground mt-2 text-xs empty:sr-only">
           {dataMessage?.ok ? dataMessage.text : null}
         </p>
         {dataMessage && !dataMessage.ok ? (
