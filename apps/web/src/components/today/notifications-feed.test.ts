@@ -53,6 +53,17 @@ describe('NotificationsFeed', () => {
     expect(screen.getByRole('button', { name: 'Mark as read: Pay rent' })).toBeTruthy();
   });
 
+  it('names the mark-all button by the text it shows', async () => {
+    notifications = [
+      { id: 'n1', kind: 'reminder', title: 'Pay rent', createdAt: '2026-11-08T09:00:00.000Z' },
+    ];
+    render(createElement(NotificationsFeed));
+    await act(async () => {});
+
+    const button = screen.getByRole('button', { name: 'Mark all read' });
+    expect(button.textContent?.trim()).toBe('Mark all read');
+  });
+
   it('keeps a notification age current on a page left open', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-19T09:00:10.000Z'));
