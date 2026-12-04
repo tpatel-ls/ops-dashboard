@@ -107,6 +107,19 @@ describe('daily review task dates', () => {
     ).toEqual({ scheduledFor: '2026-08-04' });
   });
 
+  it('keeps a later schedule when only the deadline slipped', () => {
+    const startAt = new Date(2026, 7, 7, 9).toISOString();
+    const endAt = new Date(2026, 7, 7, 10).toISOString();
+
+    expect(
+      rollForwardPatch(
+        task({ scheduledFor: '2026-08-07', startAt, endAt, dueAt: '2026-08-03' }),
+        '2026-08-03',
+        '2026-08-04',
+      ),
+    ).toEqual({ dueAt: '2026-08-04' });
+  });
+
   it('preserves date-only deadlines while rolling them forward', () => {
     expect(
       rollForwardPatch(
