@@ -222,7 +222,7 @@ describe('SettingsForm daily review time', () => {
       ...patch,
     }));
     render(createElement(SettingsForm));
-    const review = (await screen.findByLabelText(/Daily review at/)) as HTMLInputElement;
+    const review = (await screen.findByLabelText('Daily review at')) as HTMLInputElement;
     expect(review.value).toBe(DEFAULT_SETTINGS.dailyReviewAt);
 
     fireEvent.change(review, { target: { value: '' } });
@@ -238,13 +238,34 @@ describe('SettingsForm daily review time', () => {
 
   it('shows the saved time again when the field is left blank', async () => {
     render(createElement(SettingsForm));
-    const review = (await screen.findByLabelText(/Daily review at/)) as HTMLInputElement;
+    const review = (await screen.findByLabelText('Daily review at')) as HTMLInputElement;
 
     fireEvent.change(review, { target: { value: '' } });
     fireEvent.blur(review);
 
     expect(updateSettings).not.toHaveBeenCalled();
     expect(review.value).toBe(DEFAULT_SETTINGS.dailyReviewAt);
+  });
+});
+
+describe('SettingsForm field descriptions', () => {
+  it('describes a field with its hint instead of folding the hint into its name', async () => {
+    render(createElement(SettingsForm));
+    // An exact match: the hint is no longer part of the name.
+    const review = await screen.findByLabelText('Daily review at');
+    const describedBy = review.getAttribute('aria-describedby')!;
+    expect(document.getElementById(describedBy)?.textContent).toBe(
+      'Saved, but the prompt is still manual.',
+    );
+  });
+
+  it('names each toggle by its label and describes it with its description', async () => {
+    render(createElement(SettingsForm));
+    const lefty = await screen.findByRole('checkbox', { name: 'Lefty mode' });
+    expect(lefty.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(lefty.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Saved, but the whiteboard toolbar does not move yet.',
+    );
   });
 });
 

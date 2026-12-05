@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { useTheme } from './theme-provider';
 import { todayIso } from '@ops-dashboard/core';
 import type { Settings } from '@ops-dashboard/core';
@@ -544,6 +544,12 @@ function Section({
   );
 }
 
+/**
+ * A labelled setting. A hint is the field's description, not part of its
+ * name: inside the <label> it was read as one name, "Daily review at Saved,
+ * but the prompt is still manual.", so it now sits after the label and is
+ * attached with aria-describedby.
+ */
 function Field({
   label,
   hint,
@@ -551,14 +557,24 @@ function Field({
 }: {
   label: string;
   hint?: string;
-  children: React.ReactNode;
+  children: React.ReactElement<{ 'aria-describedby'?: string }>;
 }) {
+  const hintId = useId();
+  const describedBy = [children.props['aria-describedby'], hint ? hintId : undefined]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <label className="text-muted-foreground flex flex-col gap-1 text-xs">
-      <span>{label}</span>
-      {children}
-      {hint ? <span className="text-subtle-foreground text-[11px]">{hint}</span> : null}
-    </label>
+    <div className="text-muted-foreground flex flex-col gap-1 text-xs">
+      <label className="flex flex-col gap-1">
+        <span>{label}</span>
+        {hint ? cloneElement(children, { 'aria-describedby': describedBy }) : children}
+      </label>
+      {hint ? (
+        <span id={hintId} className="text-subtle-foreground text-[11px]">
+          {hint}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -573,11 +589,20 @@ function Toggle({
   checked: boolean;
   onChange: (v: boolean) => void;
 }) {
+  // The whole row stays one click target, but the checkbox is named by the
+  // label alone and described by the description. Named by the wrapping
+  // <label>, it read both sentences as its name.
+  const labelId = useId();
+  const descriptionId = useId();
   return (
     <label className="border-border/70 flex cursor-pointer items-start justify-between gap-3 border-t py-3 first:border-t-0">
       <div>
-        <div className="text-sm">{label}</div>
-        <div className="text-muted-foreground text-xs">{description}</div>
+        <div id={labelId} className="text-sm">
+          {label}
+        </div>
+        <div id={descriptionId} className="text-muted-foreground text-xs">
+          {description}
+        </div>
       </div>
       <span
         className={cn(
@@ -593,6 +618,8 @@ function Toggle({
         />
         <input
           type="checkbox"
+          aria-labelledby={labelId}
+          aria-describedby={descriptionId}
           className="sr-only"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
