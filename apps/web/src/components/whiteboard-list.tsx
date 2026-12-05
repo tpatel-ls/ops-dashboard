@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { cn } from '@ops-dashboard/ui';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -13,6 +13,12 @@ import { saveErrorMessage } from '@/lib/save-error';
 export function WhiteboardList() {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Every other create form ignores a submit while one is saving. Without it a
+  // double-click on Create, or Enter pressed twice, made two boards before the
+  // first save cleared the field. The ref blocks a second submit that arrives
+  // before the disabled button renders.
+  const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const boards = useLiveQuery(async () => {
     const all = await getDb().whiteboards.toArray();
     return all.filter((w) => !w.deletedAt).sort(compareWhiteboardUpdates);
@@ -24,7 +30,9 @@ export function WhiteboardList() {
         onSubmit={async (e) => {
           e.preventDefault();
           const text = name.trim();
-          if (!text) return;
+          if (!text || creatingRef.current) return;
+          creatingRef.current = true;
+          setCreating(true);
           setError(null);
           // Names over 200 characters are rejected; keep the text so it can be shortened.
           try {
@@ -34,6 +42,9 @@ export function WhiteboardList() {
             setError(
               saveErrorMessage('Could not create this whiteboard. Your name is still here.', err),
             );
+          } finally {
+            creatingRef.current = false;
+            setCreating(false);
           }
         }}
         className="surface flex min-w-0 items-center gap-2 px-3 py-2"
@@ -48,7 +59,7 @@ export function WhiteboardList() {
         />
         <button
           type="submit"
-          disabled={!name.trim()}
+          disabled={creating || !name.trim()}
           className="bg-primary text-primary-foreground h-10 rounded-md px-3 text-xs font-medium disabled:opacity-50"
         >
           Create
