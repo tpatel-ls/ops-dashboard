@@ -11,6 +11,7 @@ import { wrapTabFocus } from '@/lib/focus-trap';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { rollForwardTasks, taskCompletedOn, taskNeedsRollForward } from '@/lib/daily-review';
 import { saveErrorMessage } from '@/lib/save-error';
+import { taskDateLabel } from '@/lib/task-presentation';
 import { updateTask } from '@/lib/tasks';
 
 export function DailyReviewDialog() {
@@ -135,7 +136,7 @@ function DailyReview({ onClose }: { onClose: () => void }) {
               </h3>
               <ul className="flex flex-col gap-1">
                 {summary.slipped.slice(0, 8).map((t) => (
-                  <SlipRow key={t.id} task={t} />
+                  <SlipRow key={t.id} task={t} today={today} />
                 ))}
               </ul>
               {summary.slipped.length > 8 ? (
@@ -199,14 +200,16 @@ function Stat({
   );
 }
 
-function SlipRow({ task }: { task: Task }) {
+function SlipRow({ task, today }: { task: Task; today: string }) {
   return (
     <li className="surface-flat flex items-center gap-2 px-3 py-1.5 text-sm">
       <span className="bg-priority-urgent size-1.5 rounded-full" aria-hidden />
       <span className="truncate">{task.title}</span>
       {task.scheduledFor ? (
-        <span className="text-subtle-foreground ml-auto font-mono text-[11px]">
-          {task.scheduledFor}
+        // The same day label as the task lists ("Yesterday", "Overdue · Dec 3"),
+        // not the stored ISO day, which read "2026-12-03" here and nowhere else.
+        <span className="text-subtle-foreground ml-auto shrink-0 font-mono text-[11px]">
+          {taskDateLabel(task.scheduledFor, today, false)}
         </span>
       ) : null}
     </li>

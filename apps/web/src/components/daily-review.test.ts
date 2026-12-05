@@ -69,6 +69,25 @@ describe('DailyReviewDialog', () => {
     expect(updateTask).toHaveBeenCalledWith('t1', { scheduledFor: '2026-11-06' });
   });
 
+  it('labels each slipped task with a readable day, not the stored ISO date', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 5, 18, 0));
+    tasks = [
+      { id: 't1', title: 'Send invoice', status: 'todo', scheduledFor: '2026-11-05' },
+      { id: 't2', title: 'Call bank', status: 'todo', scheduledFor: '2026-11-04' },
+      { id: 't3', title: 'File receipts', status: 'todo', scheduledFor: '2026-11-02' },
+    ];
+    useAppStore.setState({ reviewOpen: true });
+
+    render(createElement(DailyReviewDialog));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+
+    const dayOf = (title: string) => screen.getByText(title).nextElementSibling?.textContent;
+    expect(dayOf('Send invoice')).toBe('Today');
+    expect(dayOf('Call bank')).toBe('Yesterday');
+    expect(dayOf('File receipts')).toBe('Overdue · Nov 2');
+  });
+
   it('rolls the other tasks and names the one whose recurrence ends today', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 5, 18, 0));
