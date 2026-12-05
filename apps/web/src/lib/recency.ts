@@ -1,15 +1,6 @@
-/**
- * Newest-first ordering for the record lists the app sorts by timestamp.
- *
- * Six modules had each grown a byte-identical copy of this comparator, which
- * is more subtle than it looks: an unparseable timestamp must sort after
- * every valid one rather than poisoning the comparison with NaN, and equal
- * timestamps must fall back to the id so the order is stable across renders.
- * Fixing either rule meant finding all six copies.
- *
- * Records reach Dexie through `fromRow`, which casts without validating, so
- * the unparseable case is reachable rather than theoretical.
- */
+import { localDay } from '@ops-dashboard/core';
+import { compareText } from './compare-text';
+
 /**
  * Milliseconds a recency comparison uses for `value`, or NaN.
  *
@@ -32,6 +23,18 @@ export function recencyTimestamp(value: unknown): number {
   return Date.parse(value);
 }
 
+/**
+ * Newest-first ordering for the record lists the app sorts by timestamp.
+ *
+ * Six modules had each grown a byte-identical copy of this comparator, which
+ * is more subtle than it looks: an unparseable timestamp must sort after
+ * every valid one rather than poisoning the comparison with NaN, and equal
+ * timestamps must fall back to the id so the order is stable across renders.
+ * Fixing either rule meant finding all six copies.
+ *
+ * Records reach Dexie through `fromRow`, which casts without validating, so
+ * the unparseable case is reachable rather than theoretical.
+ */
 export function newestFirstBy<K extends string>(key: K) {
   return <T extends { id: string } & Record<K, string>>(left: T, right: T): number => {
     const leftTimestamp = recencyTimestamp(left[key]);
@@ -48,5 +51,3 @@ export function newestFirstBy<K extends string>(key: K) {
 
 /** Newest first by `createdAt`, the shape most record lists use. */
 export const compareCreatedAtRecency = newestFirstBy('createdAt');
-import { localDay } from '@ops-dashboard/core';
-import { compareText } from './compare-text';
