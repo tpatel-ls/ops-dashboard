@@ -452,6 +452,9 @@ export function TasksView() {
         </div>
 
         {hasActiveFilters ? (
+          // Each chip's name starts with its visible text ("Domain: Health"), so
+          // a voice user can say what they see. "Remove domain filter Health"
+          // did not contain it.
           <div role="group" aria-label="Active filters" className="flex flex-wrap gap-1.5">
             {searchQuery.trim() ? (
               <button
@@ -460,7 +463,7 @@ export function TasksView() {
                   setSearchQuery('');
                   searchRef.current?.focus();
                 }}
-                aria-label={`Remove search filter ${searchQuery.trim()}`}
+                aria-label={`Search: ${searchQuery.trim()}, remove filter`}
                 className="bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full px-3 text-xs font-medium"
               >
                 <span className="max-w-48 truncate">Search: {searchQuery.trim()}</span>
@@ -471,7 +474,7 @@ export function TasksView() {
               <button
                 type="button"
                 onClick={() => setProjectFilter('')}
-                aria-label={`Remove project filter ${activeProjectName}`}
+                aria-label={`Project: ${activeProjectName}, remove filter`}
                 className="bg-bg-sunken text-muted-foreground hover:text-foreground inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
               >
                 <span className="max-w-48 truncate">Project: {activeProjectName}</span>
@@ -482,7 +485,7 @@ export function TasksView() {
               <button
                 type="button"
                 onClick={() => setDomainFilter('')}
-                aria-label={`Remove domain filter ${activeDomainName}`}
+                aria-label={`Domain: ${activeDomainName}, remove filter`}
                 className="bg-bg-sunken text-muted-foreground hover:text-foreground inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
               >
                 <span className="max-w-48 truncate">Domain: {activeDomainName}</span>
