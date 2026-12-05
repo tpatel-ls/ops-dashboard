@@ -531,8 +531,11 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
           <input
             ref={fileRef}
             type="file"
+            // No `capture`: on a phone it opens the camera directly with no
+            // way to pick a page photographed earlier, which "Upload photo"
+            // and "Tap to choose a photo" promise. Without it the system sheet
+            // still offers the camera alongside the photo library.
             accept={JOURNAL_IMAGE_TYPES.join(',')}
-            capture="environment"
             className="sr-only"
             onChange={handleFileChange}
             aria-label="Journal image"

@@ -199,6 +199,12 @@ describe('JournalUpload photo checks', () => {
     );
   });
 
+  it('lets a phone choose an existing photo instead of forcing the camera', () => {
+    render(createElement(JournalUpload));
+    fireEvent.click(screen.getByRole('button', { name: /Upload photo/ }));
+    expect(screen.getByLabelText('Journal image').hasAttribute('capture')).toBe(false);
+  });
+
   it('refuses a photo over the size limit before uploading it', () => {
     const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' });
     Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
