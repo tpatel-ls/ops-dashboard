@@ -1,8 +1,10 @@
-export const MAX_JOURNAL_IMAGE_BYTES = 5 * 1024 * 1024;
+import {
+  isJournalImageType,
+  MAX_JOURNAL_IMAGE_BYTES,
+  type JournalImageMediaType,
+} from '@/lib/journal-image-rules';
 
-const JOURNAL_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'] as const;
-
-export type JournalImageMediaType = (typeof JOURNAL_IMAGE_TYPES)[number];
+export { MAX_JOURNAL_IMAGE_BYTES, type JournalImageMediaType };
 
 type JournalImageValidation =
   | { ok: true; data: string; mediaType: JournalImageMediaType }
@@ -39,7 +41,7 @@ export function validateJournalImage(
   if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) {
     return { ok: false, reason: 'invalid-image' };
   }
-  if (!JOURNAL_IMAGE_TYPES.includes(mediaType as JournalImageMediaType)) {
+  if (!isJournalImageType(mediaType)) {
     return { ok: false, reason: 'invalid-image-type' };
   }
 
