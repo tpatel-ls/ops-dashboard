@@ -28,13 +28,16 @@ const PRESET_COLORS = [
 
 function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    // The selected swatch was marked only by a ring, so a screen reader heard
+    // eight identical "Select ..." buttons with no hint which one was chosen.
+    <div role="group" aria-label="Domain color" className="flex flex-wrap gap-2">
       {PRESET_COLORS.map((c) => (
         <button
           key={c.value}
           type="button"
           title={c.label}
           aria-label={`Select ${c.label}`}
+          aria-pressed={value === c.value}
           onClick={() => onChange(c.value)}
           className={cn(
             'ring-offset-background size-8 rounded-full ring-2 ring-offset-2 transition-all',
