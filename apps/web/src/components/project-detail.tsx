@@ -33,6 +33,8 @@ import { useAppStore } from '@/lib/app-store';
 import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { saveErrorMessage } from '@/lib/save-error';
+import { taskDateLabel } from '@/lib/task-presentation';
+import { useToday } from '@/lib/use-today';
 
 // ─── Status + kind labels ────────────────────────────────────────────────────
 
@@ -63,6 +65,7 @@ export function MilestonesSection({ project }: { project: Project }) {
   const [newTitle, setNewTitle] = useState('');
   const [newDue, setNewDue] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const today = useToday();
 
   const milestones = safeProjectMilestones(project.milestones);
   const done = milestones.filter((m) => m.done).length;
@@ -221,7 +224,14 @@ export function MilestonesSection({ project }: { project: Project }) {
                 {m.title}
               </span>
               {m.dueAt ? (
-                <span className="text-subtle-foreground font-mono text-[10px]">{m.dueAt}</span>
+                // Read like a task's day ("Tomorrow", "Overdue · Dec 3"), not
+                // the stored "2026-12-03".
+                <time
+                  dateTime={m.dueAt}
+                  className="text-subtle-foreground shrink-0 font-mono text-[10px]"
+                >
+                  {taskDateLabel(m.dueAt, today, m.done)}
+                </time>
               ) : null}
             </li>
           ))}

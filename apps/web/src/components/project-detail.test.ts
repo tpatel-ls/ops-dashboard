@@ -305,6 +305,34 @@ describe('MilestonesSection', () => {
   });
 });
 
+describe('MilestonesSection due dates', () => {
+  it('labels a due date like a task day instead of the stored ISO day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 5, 9, 0));
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      milestones: [
+        { id: 'm1', title: 'Beta', done: false, dueAt: '2026-12-06' },
+        { id: 'm2', title: 'Spec', done: false, dueAt: '2026-12-01' },
+        { id: 'm3', title: 'Kickoff', done: true, dueAt: '2026-11-20' },
+      ],
+    } as unknown as Project;
+    try {
+      render(createElement(MilestonesSection, { project }));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const dueOf = (title: string) => screen.getByText(title).nextElementSibling;
+    expect(dueOf('Beta')?.textContent).toBe('Tomorrow');
+    expect(dueOf('Spec')?.textContent).toBe('Overdue · Dec 1');
+    expect(dueOf('Kickoff')?.textContent).toBe('Nov 20');
+    expect(dueOf('Kickoff')?.getAttribute('datetime')).toBe('2026-11-20');
+  });
+});
+
 describe('ChecklistsSection', () => {
   it('names the item each check button toggles', () => {
     const project = {
