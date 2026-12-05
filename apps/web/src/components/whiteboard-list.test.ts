@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const softDeleteWhiteboard = vi.fn();
-vi.mock('@/lib/whiteboards', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/whiteboards')>()),
-  softDeleteWhiteboard,
-}));
+const createWhiteboard = vi.fn();
+vi.mock('@/lib/whiteboards', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/whiteboards')>();
+  createWhiteboard.mockImplementation(actual.createWhiteboard);
+  return { ...actual, createWhiteboard, softDeleteWhiteboard };
+});
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }));
 
 const { DeleteWhiteboardButton, WhiteboardList } = await import('./whiteboard-list');
@@ -16,6 +18,7 @@ const { DeleteWhiteboardButton, WhiteboardList } = await import('./whiteboard-li
 afterEach(() => {
   cleanup();
   softDeleteWhiteboard.mockReset();
+  createWhiteboard.mockClear();
 });
 
 describe('WhiteboardList', () => {
@@ -30,6 +33,28 @@ describe('WhiteboardList', () => {
       'Could not create this whiteboard. Your name is still here. Whiteboard name must contain at most 200 characters.',
     );
     expect((screen.getByLabelText('Whiteboard name') as HTMLInputElement).value).toBe(name);
+  });
+});
+
+describe('WhiteboardList create', () => {
+  it('creates one board when the form is submitted twice while saving', async () => {
+    let finish: () => void = () => {};
+    createWhiteboard.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    render(createElement(WhiteboardList));
+    const input = screen.getByLabelText('Whiteboard name') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'Launch map' } });
+
+    fireEvent.submit(input.form!);
+    fireEvent.submit(input.form!);
+    expect(createWhiteboard).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+
+    await act(async () => finish());
+    expect(input.value).toBe('');
   });
 });
 
