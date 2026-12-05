@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, ArrowRight, Inbox, Layers3, Radar } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
+import { countLabel } from '@/lib/count-label';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import {
   findCaptureRoutingIssues,
@@ -104,7 +105,7 @@ export function BriefingIntelligence() {
           href="/domains"
           empty="No stale domains. The board is warm."
           more={briefing.summary.staleDomains - briefing.staleDomains.length}
-          moreLabel="stale domains"
+          moreNoun="stale domain"
         >
           {briefing.staleDomains.map((domain) => (
             <StaleDomainRow key={domain.domainId} domain={domain} now={now} />
@@ -117,7 +118,7 @@ export function BriefingIntelligence() {
           href="/inbox"
           empty="No capture needs routing."
           more={briefing.summary.routingIssues - briefing.routingIssues.length}
-          moreLabel="routing issues"
+          moreNoun="routing issue"
         >
           {briefing.routingIssues.map((issue) => (
             <CaptureIssueRow key={issue.captureId} issue={issue} now={now} />
@@ -160,7 +161,7 @@ function BriefingPanel({
   href,
   empty,
   more = 0,
-  moreLabel,
+  moreNoun,
   children,
 }: {
   icon: typeof AlertTriangle;
@@ -169,7 +170,8 @@ function BriefingPanel({
   href: string;
   empty: string;
   more?: number;
-  moreLabel: string;
+  /** Singular; a fixed plural read "And 1 more stale domains." */
+  moreNoun: string;
   children: React.ReactNode[];
 }) {
   const hasChildren = children.length > 0;
@@ -196,7 +198,7 @@ function BriefingPanel({
           <ul className="space-y-2">{children}</ul>
           {more > 0 ? (
             <p className="text-muted-foreground mt-2 text-xs">
-              And {more} more {moreLabel}.
+              And {countLabel(more, `more ${moreNoun}`, `more ${moreNoun}s`)}.
             </p>
           ) : null}
         </>
