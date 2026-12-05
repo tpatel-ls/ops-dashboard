@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { format } from 'date-fns';
 import { getDb } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
-import { usePageVisibility } from '@/lib/use-page-visibility';
+import { useNow } from '@/lib/use-now';
 import { useLiveSettings } from '@/lib/use-settings';
 import { useToday } from '@/lib/use-today';
 import {
@@ -19,20 +18,10 @@ import {
 const HOUR_HEIGHT = 44;
 
 export function TodayRail() {
-  const [now, setNow] = useState(() => new Date());
-  const visibility = usePageVisibility();
+  // The shared clock: a minute tick plus a catch-up when the page is shown
+  // again, which this rail used to re-implement with its own two effects.
+  const now = useNow();
   const settings = useLiveSettings();
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    if (visibility !== 'visible') return;
-    const id = window.setTimeout(() => setNow(new Date()), 0);
-    return () => window.clearTimeout(id);
-  }, [visibility]);
 
   const today = useToday();
   const blocks = useLiveQuery(async () => {

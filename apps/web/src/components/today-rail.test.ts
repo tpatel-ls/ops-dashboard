@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@ops-dashboard/core';
@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({ blocks: undefined as Task[] | undefined }));
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => mocks.blocks }));
 vi.mock('@/lib/use-settings', () => ({ useLiveSettings: () => DEFAULT_SETTINGS }));
 vi.mock('@/lib/use-today', () => ({ useToday: () => '2026-09-21' }));
-vi.mock('@/lib/use-page-visibility', () => ({ usePageVisibility: () => 'visible' }));
 
 const { TodayRail } = await import('./today-rail');
 
@@ -38,6 +37,25 @@ describe('TodayRail', () => {
     expect(doneTitle.className).toContain('line-through');
     expect(doneTitle.nextElementSibling?.textContent).toBe('13:00 to 14:00 · done');
     expect(screen.getByText('Call vendor').nextElementSibling?.textContent).toBe('15:00 to 16:00');
+    expect(screen.getByText('Next block').nextElementSibling?.textContent).toBe(
+      '15:00 · Call vendor',
+    );
+  });
+
+  it('keeps its clock and next block current on a page left open', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 8, 21, 12, 59, 0));
+    mocks.blocks = [block('Write report', 13), block('Call vendor', 15)];
+    render(createElement(TodayRail));
+    expect(screen.getByText('12:59')).toBeTruthy();
+    expect(screen.getByText('Next block').nextElementSibling?.textContent).toBe(
+      '13:00 · Write report',
+    );
+
+    act(() => vi.advanceTimersByTime(60_000));
+    act(() => vi.advanceTimersByTime(60_000));
+
+    expect(screen.getByText('13:01')).toBeTruthy();
     expect(screen.getByText('Next block').nextElementSibling?.textContent).toBe(
       '15:00 · Call vendor',
     );
