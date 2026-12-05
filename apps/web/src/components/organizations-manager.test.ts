@@ -40,16 +40,13 @@ describe('OrgForm', () => {
   it('preselects the color it is given for a new organization', async () => {
     const onSave = vi.fn(async () => {});
     render(createElement(OrgForm, { defaultColor: nextOrgColor(1), onSave, onCancel: () => {} }));
-    expect(
-      screen
-        .getByRole('button', { name: 'Select organization color 2' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(
-      screen
-        .getByRole('button', { name: 'Select organization color 1' })
-        .getAttribute('aria-pressed'),
-    ).toBe('false');
+    expect(screen.getByRole('group', { name: 'Organization color' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Select Sage' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Select Indigo' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
 
     fireEvent.change(screen.getByLabelText('Organization name'), { target: { value: 'Beta' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));

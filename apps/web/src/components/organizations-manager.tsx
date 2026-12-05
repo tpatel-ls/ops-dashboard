@@ -15,31 +15,38 @@ import {
 import { compareOrganizations } from '@/lib/org-lanes';
 import { saveErrorMessage } from '@/lib/save-error';
 
+// Named like the domain swatches. "Select organization color 3" told a
+// screen reader user nothing about the color, and there was no hover title.
 const PRESET_COLORS = [
-  'oklch(0.6 0.13 265)',
-  'oklch(0.7 0.16 150)',
-  'oklch(0.72 0.16 60)',
-  'oklch(0.65 0.18 280)',
-  'oklch(0.7 0.18 30)',
-  'oklch(0.68 0.18 350)',
-  'oklch(0.62 0.16 200)',
+  { label: 'Indigo', value: 'oklch(0.6 0.13 265)' },
+  { label: 'Sage', value: 'oklch(0.7 0.16 150)' },
+  { label: 'Amber', value: 'oklch(0.72 0.16 60)' },
+  { label: 'Violet', value: 'oklch(0.65 0.18 280)' },
+  { label: 'Coral', value: 'oklch(0.7 0.18 30)' },
+  { label: 'Rose', value: 'oklch(0.68 0.18 350)' },
+  { label: 'Sky', value: 'oklch(0.62 0.16 200)' },
 ];
 
 function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {PRESET_COLORS.map((c, index) => (
+    <div
+      role="group"
+      aria-label="Organization color"
+      className="flex flex-wrap items-center gap-1.5"
+    >
+      {PRESET_COLORS.map((c) => (
         <button
-          key={c}
+          key={c.value}
           type="button"
-          onClick={() => onChange(c)}
-          aria-label={`Select organization color ${index + 1}`}
-          aria-pressed={value === c}
+          onClick={() => onChange(c.value)}
+          title={c.label}
+          aria-label={`Select ${c.label}`}
+          aria-pressed={value === c.value}
           className={cn(
             'size-8 rounded-full transition-transform hover:scale-105',
-            value === c && 'ring-primary ring-offset-card ring-2 ring-offset-2',
+            value === c.value && 'ring-primary ring-offset-card ring-2 ring-offset-2',
           )}
-          style={{ background: c }}
+          style={{ background: c.value }}
         />
       ))}
     </div>
@@ -59,7 +66,7 @@ export function OrgForm({
   onCancel: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [color, setColor] = useState(initial?.color ?? defaultColor ?? PRESET_COLORS[0]!);
+  const [color, setColor] = useState(initial?.color ?? defaultColor ?? PRESET_COLORS[0]!.value);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
