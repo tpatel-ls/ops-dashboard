@@ -24,6 +24,11 @@ import {
   MAX_JOURNAL_EXTRACT_TEXT_LENGTH,
   journalTextTooLongForExtract,
 } from '@/lib/journal-extract-error';
+import {
+  JOURNAL_IMAGE_TYPES,
+  journalImageProblem,
+  MAX_JOURNAL_IMAGE_BYTES,
+} from '@/lib/journal-image-rules';
 
 type Mode = 'idle' | 'text' | 'photo';
 type Stage = 'input' | 'processing' | 'confirm' | 'done' | 'manual-fallback';
@@ -51,6 +56,12 @@ const MOOD_LABEL: Record<string, string> = {
   low: 'Low',
   rough: 'Rough',
 };
+
+const JOURNAL_IMAGE_PROBLEM_MESSAGE = {
+  'image-too-large': `That photo is too large to read (the limit is ${MAX_JOURNAL_IMAGE_BYTES / 1024 / 1024} MB). Choose a smaller photo.`,
+  'invalid-image-type':
+    'That photo format is not supported. Choose a JPEG, PNG, GIF, or WebP image.',
+} as const;
 
 export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   const reviewId = useId();
@@ -95,6 +106,13 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const problem = journalImageProblem(file);
+    if (problem) {
+      setError(JOURNAL_IMAGE_PROBLEM_MESSAGE[problem]);
+      e.target.value = '';
+      return;
+    }
+    setError(null);
     setMediaType(file.type || 'image/jpeg');
     clearImagePreview();
     const previewUrl = URL.createObjectURL(file);
@@ -513,7 +531,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={JOURNAL_IMAGE_TYPES.join(',')}
             capture="environment"
             className="sr-only"
             onChange={handleFileChange}

@@ -181,3 +181,45 @@ describe('JournalUpload long text', () => {
     ).toBe(long);
   });
 });
+
+describe('JournalUpload photo checks', () => {
+  function choose(file: File) {
+    render(createElement(JournalUpload));
+    fireEvent.click(screen.getByRole('button', { name: /Upload photo/ }));
+    const input = screen.getByLabelText('Journal image') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    return input;
+  }
+
+  it('offers only the image types the extract route reads', () => {
+    render(createElement(JournalUpload));
+    fireEvent.click(screen.getByRole('button', { name: /Upload photo/ }));
+    expect(screen.getByLabelText('Journal image').getAttribute('accept')).toBe(
+      'image/jpeg,image/png,image/gif,image/webp',
+    );
+  });
+
+  it('refuses a photo over the size limit before uploading it', () => {
+    const big = new File(['x'], 'big.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+    const input = choose(big);
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'That photo is too large to read (the limit is 5 MB). Choose a smaller photo.',
+    );
+    expect(input.value).toBe('');
+    expect(screen.queryByAltText('Journal page preview')).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: /Analyse with AI/ }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it('refuses a format the route cannot read', () => {
+    choose(new File(['x'], 'page.heic', { type: 'image/heic' }));
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'That photo format is not supported. Choose a JPEG, PNG, GIF, or WebP image.',
+    );
+    expect(fetchWithTimeout).not.toHaveBeenCalled();
+  });
+});
