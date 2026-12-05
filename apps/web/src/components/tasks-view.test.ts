@@ -53,7 +53,7 @@ describe('TasksView domain filter', () => {
     fireEvent.change(picker, { target: { value: 'health' } });
 
     expect(screen.queryByText('Other task')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Remove domain filter Health' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Domain: Health, remove filter' })).toBeTruthy();
 
     // The domain is deleted on another device and drops out of the live query.
     mocks.data = viewData([]);
@@ -74,5 +74,20 @@ describe('TasksView empty state', () => {
     render(createElement(TasksView));
 
     expect(screen.getByRole('heading', { level: 2, name: 'No open tasks.' })).toBeTruthy();
+  });
+});
+
+describe('TasksView active filter chips', () => {
+  it('names the search and domain chips starting with their visible text', () => {
+    mocks.data = viewData([health]);
+    render(createElement(TasksView));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' gym ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByLabelText('Domain'), { target: { value: 'health' } });
+
+    for (const visible of ['Search: gym', 'Domain: Health']) {
+      const chip = screen.getByText(visible).closest('button')!;
+      expect(chip.getAttribute('aria-label')?.startsWith(visible)).toBe(true);
+    }
   });
 });
