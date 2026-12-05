@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getDb } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
+import { isPendingBadgeCapture } from '@/lib/app-badge';
 import { navPathActive } from '@/lib/nav-active';
 
 interface NavItem {
@@ -54,8 +55,11 @@ function isActive(pathname: string, item: NavItem): boolean {
 
 export function Sidebar() {
   const pathname = usePathname();
+  // Deleting a capture keeps its status and sets deletedAt, so counting by
+  // status alone kept a deleted capture in the badge. Count what the Inbox and
+  // the app icon badge count.
   const inboxCount = useLiveQuery(
-    () => getDb().captures.where('status').equals('pending').count(),
+    () => getDb().captures.where('status').equals('pending').filter(isPendingBadgeCapture).count(),
     [],
     0,
   );

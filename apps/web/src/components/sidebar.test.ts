@@ -4,15 +4,44 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const live = vi.hoisted(() => ({ inboxCount: 0, pathname: '/dashboard' }));
+type FakeCapture = { status: string; deletedAt?: string };
+const live = vi.hoisted(() => ({ captures: [] as FakeCapture[], pathname: '/dashboard' }));
 vi.mock('next/navigation', () => ({ usePathname: () => live.pathname }));
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => live.inboxCount }));
+vi.mock('dexie-react-hooks', async () => {
+  const { useEffect, useState } = await import('react');
+  return {
+    useLiveQuery: (query: () => Promise<unknown>, _deps: unknown[], initial: unknown) => {
+      const [value, setValue] = useState<unknown>(initial);
+      useEffect(() => {
+        void query().then(setValue);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return value;
+    },
+  };
+});
+vi.mock('@ops-dashboard/core', async (importOriginal) => {
+  const rows = (list: FakeCapture[]) => ({
+    filter: (keep: (capture: FakeCapture) => boolean) => rows(list.filter(keep)),
+    count: async () => list.length,
+  });
+  return {
+    ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
+    getDb: () => ({
+      captures: {
+        where: () => ({
+          equals: (status: string) => rows(live.captures.filter((c) => c.status === status)),
+        }),
+      },
+    }),
+  };
+});
 
 const { Sidebar } = await import('./sidebar');
 
 afterEach(() => {
   cleanup();
-  live.inboxCount = 0;
+  live.captures = [];
   live.pathname = '/dashboard';
 });
 
@@ -35,13 +64,25 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: /g h/ })).toBeNull();
   });
 
-  it('says what the inbox badge counts', () => {
-    live.inboxCount = 3;
+  it('says what the inbox badge counts', async () => {
+    live.captures = [{ status: 'pending' }, { status: 'pending' }, { status: 'pending' }];
     // On /inbox the More section is open, so its links are exposed.
     live.pathname = '/inbox';
     render(createElement(Sidebar));
 
-    expect(screen.getByRole('link', { name: 'Inbox, 3 pending' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Inbox, 3 pending' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Notepad' })).toBeTruthy();
+  });
+
+  it('leaves a deleted pending capture out of the inbox badge', async () => {
+    live.captures = [
+      { status: 'pending' },
+      { status: 'pending', deletedAt: '2026-12-05T10:00:00.000Z' },
+      { status: 'triaged' },
+    ];
+    live.pathname = '/inbox';
+    render(createElement(Sidebar));
+
+    expect(await screen.findByRole('link', { name: 'Inbox, 1 pending' })).toBeTruthy();
   });
 });
