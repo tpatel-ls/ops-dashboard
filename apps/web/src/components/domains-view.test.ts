@@ -40,6 +40,21 @@ describe('DomainForm', () => {
   });
 });
 
+describe('DomainForm color picker', () => {
+  it('marks which color swatch is selected, not just with a ring', () => {
+    render(createElement(DomainForm, { onSave: async () => {}, onCancel: () => {} }));
+    const group = screen.getByRole('group', { name: 'Domain color' });
+    const swatches = Array.from(group.querySelectorAll('button'));
+    const pressed = () => swatches.filter((b) => b.getAttribute('aria-pressed') === 'true');
+
+    expect(pressed()).toHaveLength(1);
+    const other = swatches.find((b) => b.getAttribute('aria-pressed') === 'false')!;
+    fireEvent.click(other);
+
+    expect(pressed()).toEqual([other]);
+  });
+});
+
 describe('DomainsView', () => {
   it('reports whether the archived domains are shown', () => {
     mocks.domains = [{ id: 'd1', name: 'Old lane', color: '#888888', archivedAt: '2026-11-01' }];
