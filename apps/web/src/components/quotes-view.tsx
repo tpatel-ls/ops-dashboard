@@ -312,6 +312,8 @@ export function QuoteCard({ quote }: { quote: Quote }) {
               <span className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
                 Thoughts ({thoughts.length})
               </span>
+              {/* Every card has these controls, so name the quote they act on. */}
+              <span className="sr-only"> on {quoteName}</span>
               {thoughtsExpanded ? (
                 <ChevronUp className="text-subtle-foreground size-3" aria-hidden />
               ) : (
@@ -376,10 +378,12 @@ export function QuoteCard({ quote }: { quote: Quote }) {
             setAddingThought((v) => !v);
             if (!thoughtsExpanded && !addingThought) setThoughtsExpanded(true);
           }}
+          aria-expanded={addingThought}
           className="text-subtle-foreground hover:text-primary inline-flex items-center gap-1.5 text-[12px] transition-colors"
         >
-          <MessageSquarePlus className="size-3.5" />
+          <MessageSquarePlus className="size-3.5" aria-hidden />
           {hasThoughts && !thoughtsExpanded ? 'See thoughts' : 'Add thought'}
+          <span className="sr-only"> on {quoteName}</span>
         </button>
 
         <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">

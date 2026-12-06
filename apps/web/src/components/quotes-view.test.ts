@@ -136,3 +136,30 @@ describe('QuoteForm focus', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Quote text'));
   });
 });
+
+describe('QuoteCard thought controls', () => {
+  it('name the quote they belong to and report whether the thought form is open', () => {
+    const quote = {
+      id: 'q-1',
+      text: 'Keep going.',
+      tags: [],
+      thoughts: [{ id: 't-1', text: 'Good advice', at: '2026-12-01T00:00:00.000Z' }],
+    } as unknown as Quote;
+    render(createElement(QuoteCard, { quote }));
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Thoughts (1) on Keep going.' })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+    const add = screen.getByRole('button', { name: 'See thoughts on Keep going.' });
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(add);
+    expect(
+      screen
+        .getByRole('button', { name: 'Add thought on Keep going.' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(screen.getByLabelText('Quote thought')).toBeTruthy();
+  });
+});
