@@ -460,6 +460,7 @@ function ProjectCard({
           ) : null}
         </div>
       </button>
+      {/* Every card has these two actions, so name the project they act on. */}
       <div className="hairline grid grid-cols-2 border-t p-1.5">
         <button
           type="button"
@@ -468,6 +469,7 @@ function ProjectCard({
         >
           <Plus className="size-3.5" aria-hidden />
           Add task
+          <span className="sr-only"> for {project.name}</span>
         </button>
         <button
           type="button"
@@ -476,6 +478,7 @@ function ProjectCard({
         >
           <Timer className="size-3.5" aria-hidden />
           Log progress
+          <span className="sr-only"> for {project.name}</span>
         </button>
       </div>
     </article>
