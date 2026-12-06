@@ -85,3 +85,15 @@ describe('DomainsView', () => {
     expect(mocks.archiveDomain).toHaveBeenCalledWith('d1');
   });
 });
+
+describe('DomainsView edit focus', () => {
+  it('returns focus to the Edit button when the edit form is cancelled', () => {
+    mocks.domains = [{ id: 'd1', name: 'Health', color: '#888888' }];
+    render(createElement(DomainsView));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Health' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Health' }));
+  });
+});

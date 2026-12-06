@@ -73,3 +73,15 @@ describe('OrgRow', () => {
     expect(archiveOrganization).toHaveBeenCalledWith('org-1');
   });
 });
+
+describe('OrgRow rename focus', () => {
+  it('returns focus to the Rename button when the rename form is cancelled', () => {
+    const org = { id: 'org-1', name: 'Acme', color: '#f00', order: 1 } as Organization;
+    render(createElement(OrgRow, { org, projectCount: 2 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Acme' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Acme' }));
+  });
+});
