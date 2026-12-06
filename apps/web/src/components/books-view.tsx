@@ -16,6 +16,7 @@ import {
 import { cn } from '@ops-dashboard/ui';
 import { knownValue } from '@/lib/known-value';
 import { saveErrorMessage } from '@/lib/save-error';
+import { LoadingStatus } from '@/components/loading-status';
 
 /* ─── Constants ────────────────────────────────────────────────── */
 
@@ -407,7 +408,11 @@ export function BooksView() {
   });
 
   if (data === undefined) {
-    return <BooksSkeleton />;
+    return (
+      <LoadingStatus label="Loading books">
+        <BooksSkeleton />
+      </LoadingStatus>
+    );
   }
 
   const { books, quotes } = data;

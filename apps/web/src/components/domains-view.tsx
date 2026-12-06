@@ -15,6 +15,7 @@ import {
 } from '@/lib/domains';
 import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
+import { LoadingStatus } from '@/components/loading-status';
 
 const PRESET_COLORS = [
   { label: 'Amber', value: 'oklch(0.65 0.18 38)' },
@@ -292,16 +293,17 @@ export function DomainsView() {
       ) : null}
 
       {domains === undefined ? (
-        <ul className="flex flex-col gap-1.5">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <li
-              key={i}
-              aria-hidden
-              className="surface-flat h-16 animate-pulse"
-              style={{ animationDelay: `${i * 80}ms` }}
-            />
-          ))}
-        </ul>
+        <LoadingStatus label="Loading domains">
+          <ul className="flex flex-col gap-1.5">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <li
+                key={i}
+                className="surface-flat h-16 animate-pulse"
+                style={{ animationDelay: `${i * 80}ms` }}
+              />
+            ))}
+          </ul>
+        </LoadingStatus>
       ) : active.length === 0 && !creating ? (
         <div className="surface flex h-60 flex-col items-center justify-center gap-2 text-center">
           <div className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">

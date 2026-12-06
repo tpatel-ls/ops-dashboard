@@ -20,6 +20,7 @@ import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
+import { LoadingStatus } from '@/components/loading-status';
 
 /* ─── Constants ────────────────────────────────────────────────── */
 
@@ -445,7 +446,11 @@ export function QuotesView() {
   });
 
   if (quotes === undefined) {
-    return <QuotesSkeleton />;
+    return (
+      <LoadingStatus label="Loading quotes">
+        <QuotesSkeleton />
+      </LoadingStatus>
+    );
   }
 
   return (

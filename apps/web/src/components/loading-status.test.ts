@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import { createElement, type ComponentType } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// Every view below shows its skeleton while its live query is still pending.
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
+vi.mock('@/lib/use-settings', () => ({ useLiveSettings: () => ({ slippingDays: 14 }) }));
+
+afterEach(cleanup);
+
+const views: Array<[string, () => Promise<ComponentType>, string]> = [
+  ['NotesView', async () => (await import('./notes-view')).NotesView, 'Loading notes'],
+  ['QuotesView', async () => (await import('./quotes-view')).QuotesView, 'Loading quotes'],
+  ['BooksView', async () => (await import('./books-view')).BooksView, 'Loading books'],
+  [
+    'JournalList',
+    async () => (await import('./journal-list')).JournalList,
+    'Loading journal entries',
+  ],
+  ['DomainsView', async () => (await import('./domains-view')).DomainsView, 'Loading domains'],
+  ['RoutinesView', async () => (await import('./routines-view')).RoutinesView, 'Loading routines'],
+  ['TasksView', async () => (await import('./tasks-view')).TasksView, 'Loading tasks'],
+  [
+    'ProjectsBoard',
+    async () => (await import('./projects-board')).ProjectsBoard,
+    'Loading projects',
+  ],
+];
+
+describe('view loading skeletons', () => {
+  it.each(views)(
+    '%s announces what is loading',
+    async (_name, load, label) => {
+      render(createElement(await load()));
+      // Some views have other status regions (a result count), so pick by text.
+      const status = screen.getAllByRole('status').find((region) => region.textContent === label);
+      expect(status?.getAttribute('aria-busy')).toBe('true');
+    },
+    30_000,
+  );
+
+  it('hides the decorative skeleton from assistive technology', async () => {
+    const { NotesView } = await import('./notes-view');
+    render(createElement(NotesView));
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+});

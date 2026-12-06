@@ -11,6 +11,7 @@ import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
+import { LoadingStatus } from '@/components/loading-status';
 
 /* ─── Create Form ──────────────────────────────────────────────── */
 
@@ -221,7 +222,11 @@ export function NotesView() {
   });
 
   if (notes === undefined) {
-    return <NotesSkeleton />;
+    return (
+      <LoadingStatus label="Loading notes">
+        <NotesSkeleton />
+      </LoadingStatus>
+    );
   }
 
   return (
