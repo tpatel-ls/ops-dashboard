@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { Check, CheckSquare, ChevronRight, Layers, ListChecks, Plus, Timer, X } from 'lucide-react';
 import { getDb, newId } from '@ops-dashboard/core';
 import type {
@@ -62,6 +63,7 @@ const STATUS_CLASSES: Record<ProjectStatus, string> = {
 
 export function MilestonesSection({ project }: { project: Project }) {
   const [adding, setAdding] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(adding);
   const [newTitle, setNewTitle] = useState('');
   const [newDue, setNewDue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +117,7 @@ export function MilestonesSection({ project }: { project: Project }) {
             </span>
           ) : null}
           <button
+            ref={addButtonRef}
             type="button"
             onClick={() => setAdding(true)}
             className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex min-h-9 items-center gap-1 rounded-md px-2 py-1 text-[11px]"
@@ -245,6 +248,7 @@ export function MilestonesSection({ project }: { project: Project }) {
 
 export function ChecklistsSection({ project }: { project: Project }) {
   const [addingList, setAddingList] = useState(false);
+  const addListButtonRef = useReturnFocus<HTMLButtonElement>(addingList);
   const [newListName, setNewListName] = useState('');
   const [expandedList, setExpandedList] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -304,6 +308,7 @@ export function ChecklistsSection({ project }: { project: Project }) {
           </h3>
         </div>
         <button
+          ref={addListButtonRef}
           type="button"
           onClick={() => setAddingList(true)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
@@ -391,6 +396,7 @@ function ChecklistGroup({
   onAddItem: (text: string) => Promise<boolean>;
 }) {
   const [addingItem, setAddingItem] = useState(false);
+  const addItemButtonRef = useReturnFocus<HTMLButtonElement>(addingItem);
   const [itemText, setItemText] = useState('');
   const done = checklist.items.filter((it) => it.done).length;
 
@@ -492,6 +498,7 @@ function ChecklistGroup({
             </div>
           ) : (
             <button
+              ref={addItemButtonRef}
               type="button"
               onClick={() => setAddingItem(true)}
               className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center gap-1 text-[11px]"

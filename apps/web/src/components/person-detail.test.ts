@@ -230,3 +230,18 @@ describe('PersonDetail interaction dates', () => {
     expect(screen.getByText('yesterday')).toBeTruthy();
   });
 });
+
+describe('PersonDetail add form focus', () => {
+  it('returns focus to Add and Log when their forms close inside the dialog', () => {
+    render(
+      createElement(PersonDetail, { person, domains: [], onClose: () => {}, onDeleted: () => {} }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.keyDown(screen.getByLabelText('Fact label'), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
+    fireEvent.keyDown(screen.getByLabelText('Interaction notes'), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Log' }));
+  });
+});
