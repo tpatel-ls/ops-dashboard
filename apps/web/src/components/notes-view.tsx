@@ -9,6 +9,7 @@ import { compareNoteRecency, createNote, deleteNote, safeNoteTags, updateNote } 
 import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
+import { parseTagInput } from '@/lib/string-list';
 
 /* ─── Create Form ──────────────────────────────────────────────── */
 
@@ -32,10 +33,7 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
     setSaving(true);
     setError(null);
     try {
-      const tags = tagsRaw
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
+      const tags = parseTagInput(tagsRaw);
       await createNote({
         ...(title.trim() ? { title: title.trim() } : {}),
         body: body.trim(),

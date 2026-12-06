@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeStringList } from './string-list';
+import { normalizeStringList, parseTagInput } from './string-list';
 
 describe('normalizeStringList', () => {
   it('counts trimmed Unicode values against the configured limit', () => {
@@ -69,5 +69,24 @@ describe('normalizeStringList', () => {
 
   it('uses the caller error message for invalid item types', () => {
     expect(() => normalizeStringList([null], 'custom error')).toThrow('custom error');
+  });
+});
+
+describe('parseTagInput', () => {
+  it('splits on commas and drops blank entries', () => {
+    expect(parseTagInput(' work, , ideas ,')).toEqual(['work', 'ideas']);
+  });
+
+  it('strips the leading hash that the tag chips already draw', () => {
+    expect(parseTagInput('#idea, ##book, # reading, c#')).toEqual([
+      'idea',
+      'book',
+      'reading',
+      'c#',
+    ]);
+  });
+
+  it('drops an entry that was only hashes', () => {
+    expect(parseTagInput('#, ##')).toEqual([]);
   });
 });

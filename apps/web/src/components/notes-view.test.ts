@@ -5,6 +5,13 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Note } from '@ops-dashboard/core';
 
+const createNote = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/notes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/notes')>();
+  createNote.mockImplementation(actual.createNote);
+  return { ...actual, createNote };
+});
+
 const { NoteCard, NoteForm } = await import('./notes-view');
 
 afterEach(cleanup);
@@ -24,6 +31,22 @@ describe('NoteForm', () => {
     expect(onSaved).not.toHaveBeenCalled();
     expect((screen.getByLabelText('Note body') as HTMLTextAreaElement).value).toBe('Keep this');
     expect(screen.getByRole('button', { name: 'Save Note' }).hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('NoteForm tags', () => {
+  it('saves a typed #tag without the hash the chip already draws', async () => {
+    createNote.mockResolvedValueOnce({});
+    const onSaved = vi.fn();
+    render(createElement(NoteForm, { onSaved, onCancel: () => {} }));
+    fireEvent.change(screen.getByLabelText('Note body'), { target: { value: 'Tagged note' } });
+    fireEvent.change(screen.getByLabelText('Note tags'), { target: { value: '#idea, reading' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Note' }));
+
+    await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(createNote).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: 'Tagged note', tags: ['idea', 'reading'] }),
+    );
   });
 });
 
