@@ -9,6 +9,7 @@ import { computeStreak, isRoutineActiveOn, toggleRoutineCheck } from '@/lib/rout
 import { hapticSuccess, hapticTap } from '@/lib/haptics';
 import { knownValue } from '@/lib/known-value';
 import { cn } from '@ops-dashboard/ui';
+import { countLabel } from '@/lib/count-label';
 
 const TIME_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
 const TIME_LABEL: Record<TimeOfDay, string> = {
@@ -128,7 +129,12 @@ export function RoutineChecklist() {
                       {TIME_LABEL[tod]}
                     </h3>
                     <span className="text-subtle-foreground font-mono text-[10px] tabular-nums">
-                      {groupDone}/{routines.length}
+                      <span aria-hidden>
+                        {groupDone}/{routines.length}
+                      </span>
+                      <span className="sr-only">
+                        {groupDone} of {countLabel(routines.length, 'routine')} done
+                      </span>
                     </span>
                   </div>
                   <ul className="flex flex-col gap-1">

@@ -17,6 +17,7 @@ import { cn } from '@ops-dashboard/ui';
 import { knownValue } from '@/lib/known-value';
 import { saveErrorMessage } from '@/lib/save-error';
 import { LoadingStatus } from '@/components/loading-status';
+import { countLabel } from '@/lib/count-label';
 
 /* ─── Constants ────────────────────────────────────────────────── */
 
@@ -381,7 +382,8 @@ function StatusGroup({ status, books, quotes }: StatusGroupProps) {
         </h2>
         <div className="hairline flex-1 border-t" aria-hidden />
         <div className="text-subtle-foreground font-mono text-[10px] tabular-nums">
-          {books.length}
+          <span aria-hidden>{books.length}</span>
+          <span className="sr-only">{countLabel(books.length, 'book')}</span>
         </div>
       </div>
       <ul className="flex flex-col gap-2">

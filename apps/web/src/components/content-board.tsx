@@ -27,6 +27,7 @@ import { knownValue } from '@/lib/known-value';
 import { linkOptions } from '@/lib/link-options';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useToday } from '@/lib/use-today';
+import { countLabel } from '@/lib/count-label';
 
 // ── constants ────────────────────────────────────────────────────────────────
 
@@ -538,7 +539,8 @@ function Column({ status, label, items, domains, openId, onToggle }: ColumnProps
           {label}
         </h2>
         <span className="text-subtle-foreground ml-auto font-mono text-[10px] tabular-nums">
-          {items.length}
+          <span aria-hidden>{items.length}</span>
+          <span className="sr-only">{countLabel(items.length, 'item')}</span>
         </span>
       </div>
 

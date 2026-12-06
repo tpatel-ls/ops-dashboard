@@ -56,3 +56,12 @@ describe('TopThree', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Daily mission' })).toBeTruthy();
   });
 });
+
+describe('TopThree slot count', () => {
+  it('reads the slot ratio as filled out of total', async () => {
+    tasks = [{ id: 't1', title: 'Pay invoice', status: 'todo', starred: true }];
+    render(createElement(TopThree));
+
+    expect(await screen.findByText('1 of 3 slots filled')).toBeTruthy();
+  });
+});

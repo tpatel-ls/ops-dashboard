@@ -19,6 +19,7 @@ import { knownValue } from '@/lib/known-value';
 import { useToday } from '@/lib/use-today';
 import { RoutineForm } from '@/components/routine-form';
 import { LoadingStatus } from '@/components/loading-status';
+import { countLabel } from '@/lib/count-label';
 
 /* ─── helpers ─────────────────────────────────────────────────── */
 
@@ -219,7 +220,12 @@ function TimeOfDaySection({ label, routines, checks, domains, today }: TimeOfDay
         </h2>
         <div className="hairline flex-1 border-t" aria-hidden />
         <div className="text-subtle-foreground font-mono text-[10px] tabular-nums">
-          {doneCount}/{routines.length}
+          <span aria-hidden>
+            {doneCount}/{routines.length}
+          </span>
+          <span className="sr-only">
+            {doneCount} of {countLabel(routines.length, 'routine')} done today
+          </span>
         </div>
       </div>
       <ul className="grid gap-1.5">
