@@ -78,3 +78,10 @@ describe('NoteCard', () => {
     expect(screen.getByRole('button', { name: 'Delete note: Call the bank' })).toBeTruthy();
   });
 });
+
+describe('NoteForm focus', () => {
+  it('takes focus on open, because the add button it replaces unmounts', () => {
+    render(createElement(NoteForm, { onSaved: () => {}, onCancel: () => {} }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Note title'));
+  });
+});

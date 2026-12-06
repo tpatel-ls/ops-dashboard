@@ -129,3 +129,10 @@ describe('QuoteCard thoughts', () => {
     }
   });
 });
+
+describe('QuoteForm focus', () => {
+  it('takes focus on open, because the add button it replaces unmounts', () => {
+    render(createElement(QuoteForm, { onSaved: () => {}, onCancel: () => {} }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Quote text'));
+  });
+});
