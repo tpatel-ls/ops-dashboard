@@ -25,3 +25,16 @@ export function normalizeStringList(
   }
   return normalized;
 }
+
+/**
+ * Splits a comma-separated tag field typed by the user. Tags render as
+ * `#tag`, so a typed `#idea` would otherwise be stored with its hash and shown
+ * as `##idea`. The task drawer already strips one leading `#`; this strips any
+ * run of them so the note and quote forms store the same bare tag.
+ */
+export function parseTagInput(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((tag) => tag.trim().replace(/^#+/, '').trim())
+    .filter(Boolean);
+}

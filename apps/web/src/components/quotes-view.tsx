@@ -18,6 +18,7 @@ import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
+import { parseTagInput } from '@/lib/string-list';
 
 /* ─── Constants ────────────────────────────────────────────────── */
 
@@ -54,10 +55,7 @@ export function QuoteForm({ onSaved, onCancel }: QuoteFormProps) {
     setSaving(true);
     setError(null);
     try {
-      const tags = tagsRaw
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
+      const tags = parseTagInput(tagsRaw);
       await createQuote({
         text: text.trim(),
         ...(author.trim() ? { author: author.trim() } : {}),
