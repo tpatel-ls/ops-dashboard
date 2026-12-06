@@ -27,3 +27,14 @@ describe('RoutineForm', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(name);
   });
 });
+
+describe('RoutineForm focus', () => {
+  it('returns focus to New Routine when the form is closed', () => {
+    render(createElement(RoutineForm, {}));
+    fireEvent.click(screen.getByRole('button', { name: 'New Routine' }));
+    const close = screen.getByRole('button', { name: 'Close' });
+    close.focus();
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New Routine' }));
+  });
+});
