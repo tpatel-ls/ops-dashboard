@@ -505,3 +505,30 @@ describe('ProjectDetail header', () => {
     expect(title.nextElementSibling?.lastElementChild?.textContent).toBe('blocked');
   });
 });
+
+describe('add forms inside the project panel focus', () => {
+  it('return focus to their add button so it does not leave the dialog', () => {
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      milestones: [],
+      checklists: [{ id: 'cl-1', name: 'Prep', items: [] }],
+    } as unknown as Project;
+    render(createElement(MilestonesSection, { project }));
+    render(createElement(ChecklistsSection, { project }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add milestone' }));
+    fireEvent.keyDown(screen.getByLabelText('Milestone title'), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add milestone' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add checklist' }));
+    fireEvent.keyDown(screen.getByLabelText('Checklist name'), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add checklist' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    fireEvent.keyDown(screen.getByLabelText('New item for Prep'), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add item' }));
+  });
+});

@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { Calendar, Lightbulb, MessageSquare, Plus, Trash2, X } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Domain, Interaction, Person, PersonFact } from '@ops-dashboard/core';
@@ -28,6 +29,7 @@ import { cn } from '@ops-dashboard/ui';
 
 function FactsSection({ person }: { person: Person }) {
   const [adding, setAdding] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(adding);
   const [label, setLabel] = useState('');
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +68,7 @@ function FactsSection({ person }: { person: Person }) {
           ) : null}
         </div>
         <button
+          ref={addButtonRef}
           type="button"
           onClick={() => setAdding(true)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
@@ -195,6 +198,7 @@ function FactRow({ fact, onRemove }: { fact: PersonFact; onRemove: () => void })
 
 function InteractionsSection({ person }: { person: Person }) {
   const [adding, setAdding] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(adding);
   const [note, setNote] = useState('');
   const [date, setDate] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -243,6 +247,7 @@ function InteractionsSection({ person }: { person: Person }) {
           ) : null}
         </div>
         <button
+          ref={addButtonRef}
           type="button"
           onClick={() => setAdding(true)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
