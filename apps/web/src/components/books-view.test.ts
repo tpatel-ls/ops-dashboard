@@ -105,6 +105,14 @@ describe('BookCard', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(/Fear is the mind-killer/)).toBeTruthy();
   });
+
+  it('names the highlights toggle after its book', () => {
+    const book = { id: 'b-1', title: 'Dune', status: 'reading', tags: [] } as unknown as Book;
+    const quotes = [{ id: 'q-1', bookId: 'b-1', text: 'Fear is the mind-killer.' }] as Quote[];
+    render(createElement(BookCard, { book, quotes }));
+
+    expect(screen.getByRole('button', { name: '1 highlight from Dune' })).toBeTruthy();
+  });
 });
 
 describe('BooksView', () => {
