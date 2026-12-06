@@ -71,6 +71,12 @@ export function JournalCard({ entry }: { entry: JournalEntry }) {
   const tags = safeJournalTags(entry.tags);
 
   const formattedDate = journalDateLabel(entry.date, 'EEEE, d MMM yyyy');
+  // Several entries can share a day (each manual save or upload is its own
+  // entry), so the date alone gave their delete buttons the same name.
+  const entryName = `${formattedDate}: ${excerpt(
+    (typeof entry.title === 'string' && entry.title.trim()) || entry.body,
+    60,
+  )}`;
 
   function handleDelete() {
     if (!confirming) {
@@ -122,8 +128,8 @@ export function JournalCard({ entry }: { entry: JournalEntry }) {
           )}
           aria-label={
             confirming
-              ? `Delete entry from ${formattedDate}. Activate again to confirm`
-              : `Delete entry from ${formattedDate}`
+              ? `Delete entry from ${entryName}. Activate again to confirm`
+              : `Delete entry from ${entryName}`
           }
         >
           <Trash2 className="size-3.5" aria-hidden />

@@ -34,7 +34,7 @@ const entry = {
 describe('JournalCard', () => {
   it('deletes an entry only on a second activation', () => {
     render(createElement(JournalCard, { entry }));
-    const name = 'Delete entry from Friday, 30 Oct 2026';
+    const name = 'Delete entry from Friday, 30 Oct 2026: Shipped the launch plan.';
 
     fireEvent.click(screen.getByRole('button', { name }));
     expect(deleteJournalEntry).not.toHaveBeenCalled();
@@ -45,12 +45,34 @@ describe('JournalCard', () => {
 
   it('cancels the pending delete when focus leaves the button', () => {
     render(createElement(JournalCard, { entry }));
-    const button = screen.getByRole('button', { name: 'Delete entry from Friday, 30 Oct 2026' });
+    const button = screen.getByRole('button', {
+      name: 'Delete entry from Friday, 30 Oct 2026: Shipped the launch plan.',
+    });
 
     fireEvent.click(button);
     fireEvent.blur(button);
     fireEvent.click(button);
 
     expect(deleteJournalEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe('JournalCard names', () => {
+  it('tells apart two entries from the same day', () => {
+    render(createElement(JournalCard, { entry }));
+    render(
+      createElement(JournalCard, {
+        entry: { ...entry, id: 'j-2', title: 'Evening', body: 'Walked the dog.' },
+      }),
+    );
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Delete entry from Friday, 30 Oct 2026: Shipped the launch plan.',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Delete entry from Friday, 30 Oct 2026: Evening' }),
+    ).toBeTruthy();
   });
 });
