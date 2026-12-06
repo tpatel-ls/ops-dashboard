@@ -133,3 +133,14 @@ describe('BookForm focus', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Book title'));
   });
 });
+
+describe('BooksView create form focus', () => {
+  it('returns focus to the add button when the form is cancelled', async () => {
+    render(createElement(BooksView));
+    fireEvent.click(await screen.findByRole('button', { name: /Add a book/ }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Add a book/ }));
+  });
+});

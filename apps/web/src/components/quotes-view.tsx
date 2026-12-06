@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, ChevronUp, MessageSquarePlus, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -424,6 +425,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
 
 export function QuotesView() {
   const [formOpen, setFormOpen] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(formOpen);
 
   const quotes = useLiveQuery(async () => {
     const db = getDb();
@@ -450,6 +452,7 @@ export function QuotesView() {
       ) : (
         <button
           type="button"
+          ref={addButtonRef}
           onClick={() => setFormOpen(true)}
           className={cn(
             'border-border text-muted-foreground flex items-center gap-2 rounded-[14px] border border-dashed px-4 py-4 text-sm transition-colors',
