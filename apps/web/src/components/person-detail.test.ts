@@ -245,3 +245,20 @@ describe('PersonDetail add form focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Log' }));
   });
 });
+
+describe('PersonDetail add buttons', () => {
+  it('report whether the fact and interaction forms are open', () => {
+    render(
+      createElement(PersonDetail, { person, domains: [], onClose: () => {}, onDeleted: () => {} }),
+    );
+    const add = screen.getByRole('button', { name: 'Add' });
+    const log = screen.getByRole('button', { name: 'Log' });
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+    expect(log.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(add);
+    expect(add.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(log);
+    expect(log.getAttribute('aria-expanded')).toBe('true');
+  });
+});

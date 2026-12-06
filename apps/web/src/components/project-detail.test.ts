@@ -532,3 +532,24 @@ describe('add forms inside the project panel focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add item' }));
   });
 });
+
+describe('project panel add buttons', () => {
+  it('report whether the milestone and checklist forms are open', () => {
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      milestones: [],
+      checklists: [],
+    } as unknown as Project;
+    render(createElement(MilestonesSection, { project }));
+    render(createElement(ChecklistsSection, { project }));
+
+    for (const name of ['Add milestone', 'Add checklist']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(button);
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+    }
+  });
+});
