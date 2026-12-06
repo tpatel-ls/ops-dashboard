@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useId, useState } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { Archive, Boxes, ChevronRight, ListTodo, Pencil, Plus, X } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Domain } from '@ops-dashboard/core';
@@ -137,6 +138,7 @@ export function DomainForm({ initial, onSave, onCancel }: DomainFormProps) {
 
 function DomainCard({ domain }: { domain: Domain }) {
   const [editing, setEditing] = useState(false);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
 
   const counts = useLiveQuery(async () => {
     const db = getDb();
@@ -208,6 +210,7 @@ function DomainCard({ domain }: { domain: Domain }) {
       {!domain.archivedAt ? (
         <div className="flex items-center gap-1 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
           <button
+            ref={editButtonRef}
             type="button"
             onClick={() => setEditing(true)}
             className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-9 items-center justify-center rounded-md"

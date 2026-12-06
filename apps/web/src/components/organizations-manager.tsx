@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Archive, Building2, Pencil, Plus } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -125,6 +126,7 @@ export function OrgForm({
 
 export function OrgRow({ org, projectCount }: { org: Organization; projectCount: number }) {
   const [editing, setEditing] = useState(false);
+  const renameButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   // Archiving takes the lane out of every switcher and nothing in the app
   // restores it, so ask for a second activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
@@ -163,6 +165,7 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
         {projectCount} project{projectCount === 1 ? '' : 's'}
       </span>
       <button
+        ref={renameButtonRef}
         type="button"
         onClick={() => setEditing(true)}
         aria-label={`Rename ${org.name}`}
@@ -200,6 +203,7 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
  */
 export function OrganizationsManager() {
   const [creating, setCreating] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(creating);
 
   const data = useLiveQuery(async () => {
     const db = getDb();
@@ -238,6 +242,7 @@ export function OrganizationsManager() {
         />
       ) : (
         <button
+          ref={addButtonRef}
           type="button"
           onClick={() => setCreating(true)}
           className="hairline bg-card text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-10 w-fit items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
