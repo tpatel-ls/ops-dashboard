@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -385,6 +386,7 @@ function StatusGroup({ status, books, quotes }: StatusGroupProps) {
 
 export function BooksView() {
   const [formOpen, setFormOpen] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(formOpen);
 
   const data = useLiveQuery(async () => {
     const db = getDb();
@@ -416,6 +418,7 @@ export function BooksView() {
       ) : (
         <button
           type="button"
+          ref={addButtonRef}
           onClick={() => setFormOpen(true)}
           className={cn(
             'border-border text-muted-foreground flex min-h-12 items-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors',

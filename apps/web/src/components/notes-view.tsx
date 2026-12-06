@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Flag, Plus, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -211,6 +212,7 @@ export function NoteCard({ note }: { note: Note }) {
 
 export function NotesView() {
   const [formOpen, setFormOpen] = useState(false);
+  const addButtonRef = useReturnFocus<HTMLButtonElement>(formOpen);
 
   const notes = useLiveQuery(async () => {
     const db = getDb();
@@ -230,6 +232,7 @@ export function NotesView() {
       ) : (
         <button
           type="button"
+          ref={addButtonRef}
           onClick={() => setFormOpen(true)}
           className={cn(
             'border-border text-muted-foreground flex min-h-12 items-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors',
