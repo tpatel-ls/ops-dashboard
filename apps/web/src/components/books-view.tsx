@@ -177,7 +177,15 @@ function StarRating({
 
 /* ─── BookHighlights ────────────────────────────────────────────── */
 
-function BookHighlights({ bookId, quotes }: { bookId: string; quotes: Quote[] }) {
+function BookHighlights({
+  bookId,
+  bookTitle,
+  quotes,
+}: {
+  bookId: string;
+  bookTitle: string;
+  quotes: Quote[];
+}) {
   const [expanded, setExpanded] = useState(false);
   const bookQuotes = quotes.filter((q) => q.bookId === bookId);
 
@@ -194,6 +202,8 @@ function BookHighlights({ bookId, quotes }: { bookId: string; quotes: Quote[] })
         <span className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
           {bookQuotes.length} highlight{bookQuotes.length !== 1 ? 's' : ''}
         </span>
+        {/* Every book card has this toggle, so name the book it expands. */}
+        <span className="sr-only"> from {bookTitle}</span>
         {expanded ? (
           <ChevronUp className="text-subtle-foreground size-3" aria-hidden />
         ) : (
@@ -344,7 +354,7 @@ export function BookCard({ book, quotes }: BookCardProps) {
 
         {/* Highlights */}
         <div className="mt-2">
-          <BookHighlights bookId={book.id} quotes={quotes} />
+          <BookHighlights bookId={book.id} bookTitle={book.title} quotes={quotes} />
         </div>
       </div>
     </li>
