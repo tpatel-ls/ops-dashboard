@@ -140,3 +140,16 @@ describe('RoutineChecklist', () => {
     ).toEqual(['Morning', 'Anytime']);
   });
 });
+
+describe('RoutineChecklist group counts', () => {
+  it('reads a group ratio as done out of total', async () => {
+    routines = [
+      { id: 'r1', startDate: '2026-01-01', name: 'Stretch', timeOfDay: 'morning' },
+      { id: 'r2', startDate: '2026-01-01', name: 'Journal', timeOfDay: 'morning' },
+    ];
+    checks = [{ id: 'c1', routineId: 'r1', date: todayIso(), done: true }];
+    render(createElement(RoutineChecklist));
+
+    expect(await screen.findByText('1 of 2 routines done')).toBeTruthy();
+  });
+});

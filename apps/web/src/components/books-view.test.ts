@@ -152,3 +152,17 @@ describe('BooksView create form focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Add a book/ }));
   });
 });
+
+describe('BooksView status group counts', () => {
+  it('say what each group count counts', async () => {
+    liveBooks = [
+      { id: 'b-1', title: 'Dune', status: 'reading', tags: [] },
+      { id: 'b-2', title: 'Emma', status: 'want', tags: [] },
+      { id: 'b-3', title: 'Ulysses', status: 'want', tags: [] },
+    ];
+    render(createElement(BooksView));
+
+    expect(await screen.findByText('1 book')).toBeTruthy();
+    expect(screen.getByText('2 books')).toBeTruthy();
+  });
+});

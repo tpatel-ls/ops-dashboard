@@ -32,7 +32,12 @@ export function TopThree() {
         <Star className="text-primary size-3" fill="currentColor" aria-hidden />
         {tasks !== undefined ? (
           <span className="bg-card text-muted-foreground ml-auto rounded-full border px-2 py-0.5 font-mono text-[10px] tabular-nums">
-            {tasks.length}/{DAILY_MISSION_SLOTS} slots
+            <span aria-hidden>
+              {tasks.length}/{DAILY_MISSION_SLOTS} slots
+            </span>
+            <span className="sr-only">
+              {tasks.length} of {DAILY_MISSION_SLOTS} slots filled
+            </span>
           </span>
         ) : null}
       </div>

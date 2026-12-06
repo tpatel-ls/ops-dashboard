@@ -43,6 +43,7 @@ import { addTask, setTaskStatus } from '@/lib/tasks';
 import { useOrgStore } from '@/lib/org-store';
 import { useToday } from '@/lib/use-today';
 import { saveErrorMessage } from '@/lib/save-error';
+import { countLabel } from '@/lib/count-label';
 
 const PRIORITY_LABEL = ['', '', 'Important', 'Critical'] as const;
 
@@ -211,7 +212,8 @@ function KanbanColumn({
           </p>
         </div>
         <span className="bg-bg-sunken text-muted-foreground ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums">
-          {tasks.length}
+          <span aria-hidden>{tasks.length}</span>
+          <span className="sr-only">{countLabel(tasks.length, 'task')}</span>
         </span>
       </header>
 

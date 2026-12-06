@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,5 +59,14 @@ describe('KanbanBoard add task', () => {
 
     await waitFor(() => expect(document.activeElement).toBe(field));
     expect(field.value).toBe('');
+  });
+});
+
+describe('KanbanBoard column counts', () => {
+  it('say what each lane count counts', () => {
+    render(createElement(KanbanBoard));
+    for (const name of ['To do', 'In progress', 'Done']) {
+      expect(within(screen.getByRole('region', { name })).getByText('0 tasks')).toBeTruthy();
+    }
   });
 });
