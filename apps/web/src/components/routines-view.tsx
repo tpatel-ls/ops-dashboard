@@ -18,6 +18,7 @@ import { cn } from '@ops-dashboard/ui';
 import { knownValue } from '@/lib/known-value';
 import { useToday } from '@/lib/use-today';
 import { RoutineForm } from '@/components/routine-form';
+import { LoadingStatus } from '@/components/loading-status';
 
 /* ─── helpers ─────────────────────────────────────────────────── */
 
@@ -309,7 +310,11 @@ export function RoutinesView() {
   });
 
   if (data === undefined) {
-    return <SkeletonRows />;
+    return (
+      <LoadingStatus label="Loading routines">
+        <SkeletonRows />
+      </LoadingStatus>
+    );
   }
 
   const { routines, checks, domains } = data;

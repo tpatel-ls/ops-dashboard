@@ -25,6 +25,7 @@ import { compareTasksBy, matchesTaskSearch, type TaskSort } from '@/lib/task-que
 import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { taskDateLabel, taskResultSummary } from '@/lib/task-presentation';
+import { LoadingStatus } from '@/components/loading-status';
 
 type StatusFilter = 'open' | 'done';
 
@@ -550,7 +551,9 @@ export function TasksView() {
       </section>
 
       {filteredTasks === null ? (
-        <SkeletonRows />
+        <LoadingStatus label="Loading tasks">
+          <SkeletonRows />
+        </LoadingStatus>
       ) : filteredTasks.length === 0 ? (
         <EmptyState
           statusFilter={statusFilter}

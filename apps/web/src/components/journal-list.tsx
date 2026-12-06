@@ -13,6 +13,7 @@ import {
 } from '@/lib/journal';
 import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
+import { LoadingStatus } from '@/components/loading-status';
 
 const MOOD_GLYPH: Record<string, { symbol: string; label: string; color: string }> = {
   great: { symbol: '✦', label: 'Great', color: 'text-success' },
@@ -30,7 +31,11 @@ export function JournalList() {
   });
 
   if (entries === undefined) {
-    return <JournalSkeleton />;
+    return (
+      <LoadingStatus label="Loading journal entries">
+        <JournalSkeleton />
+      </LoadingStatus>
+    );
   }
 
   if (entries.length === 0) {

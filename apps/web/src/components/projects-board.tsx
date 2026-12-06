@@ -761,7 +761,8 @@ export function ProjectsBoard() {
         ) : null}
 
         {data === undefined ? (
-          <div className="grid gap-1.5">
+          <div className="grid gap-1.5" role="status" aria-busy="true">
+            <span className="sr-only">Loading projects</span>
             {Array.from({ length: 4 }).map((_, i) => (
               <div
                 key={i}
