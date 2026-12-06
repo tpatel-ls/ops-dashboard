@@ -5,8 +5,8 @@ import { useEffect, useRef } from 'react';
 /**
  * Returns focus to a trigger that is swapped out while a panel is open.
  *
- * The notes, quotes, and books views replace their add button with the create
- * form, so pressing Cancel or Save unmounts the focused control and keyboard
+ * The notes, quotes, and books views and the routine form replace their add
+ * button with the create form, so pressing Cancel or Save unmounts the focused control and keyboard
  * focus falls back to the page body. Attach the returned ref to the trigger:
  * when `open` goes from true to false and nothing else holds focus, the
  * remounted trigger is focused again.

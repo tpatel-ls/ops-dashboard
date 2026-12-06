@@ -8,6 +8,7 @@ import type { TimeOfDay } from '@ops-dashboard/core';
 import { createRoutine } from '@/lib/routines';
 import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useReturnFocus } from '@/lib/use-return-focus';
 
 interface RoutineFormProps {
   onCreated?: () => void;
@@ -16,6 +17,7 @@ interface RoutineFormProps {
 export function RoutineForm({ onCreated }: RoutineFormProps) {
   const formId = useId();
   const [open, setOpen] = useState(false);
+  const triggerRef = useReturnFocus<HTMLButtonElement>(open);
   const [name, setName] = useState('');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('anytime');
   const [kind, setKind] = useState<'ongoing' | 'fixed'>('ongoing');
@@ -65,6 +67,7 @@ export function RoutineForm({ onCreated }: RoutineFormProps) {
   if (!open) {
     return (
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
         className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90"
