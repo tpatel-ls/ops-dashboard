@@ -64,6 +64,7 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
         className="input"
         placeholder="Title (optional)"
         aria-label="Note title"
+        autoFocus
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />

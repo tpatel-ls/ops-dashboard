@@ -126,3 +126,10 @@ describe('BooksView', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'A clean slate.' })).toBeTruthy();
   });
 });
+
+describe('BookForm focus', () => {
+  it('takes focus on open, because the add button it replaces unmounts', () => {
+    render(createElement(BookForm, { onSaved: () => {}, onCancel: () => {} }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Book title'));
+  });
+});

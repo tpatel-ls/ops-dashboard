@@ -77,6 +77,7 @@ export function BookForm({ onSaved, onCancel }: BookFormProps) {
         className="input"
         placeholder="Title"
         aria-label="Book title"
+        autoFocus
         required
         value={title}
         onChange={(e) => setTitle(e.target.value)}

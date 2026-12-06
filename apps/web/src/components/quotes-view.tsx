@@ -87,6 +87,7 @@ export function QuoteForm({ onSaved, onCancel }: QuoteFormProps) {
         className="input min-h-[90px] resize-y"
         placeholder="Quote text…"
         aria-label="Quote text"
+        autoFocus
         required
         value={text}
         onChange={(e) => setText(e.target.value)}
