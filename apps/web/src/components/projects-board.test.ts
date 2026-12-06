@@ -94,4 +94,16 @@ describe('ProjectsBoard', () => {
 
     expect(screen.getByText(/Worked 11 minutes ago/)).toBeTruthy();
   });
+
+  it('names each card action after its project', async () => {
+    projects = [
+      { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },
+      { id: 'p2', name: 'Borealis', kind: 'project', status: 'active' },
+    ];
+    render(createElement(ProjectsBoard));
+    await screen.findByText('Atlas');
+
+    expect(screen.getByRole('button', { name: 'Add task for Atlas' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Log progress for Borealis' })).toBeTruthy();
+  });
 });
