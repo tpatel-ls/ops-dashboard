@@ -69,6 +69,7 @@ function FactsSection({ person }: { person: Person }) {
         </div>
         <button
           ref={addButtonRef}
+          aria-expanded={adding}
           type="button"
           onClick={() => setAdding(true)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
@@ -248,6 +249,7 @@ function InteractionsSection({ person }: { person: Person }) {
         </div>
         <button
           ref={addButtonRef}
+          aria-expanded={adding}
           type="button"
           onClick={() => setAdding(true)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"

@@ -118,6 +118,7 @@ export function MilestonesSection({ project }: { project: Project }) {
           ) : null}
           <button
             ref={addButtonRef}
+            aria-expanded={adding}
             type="button"
             onClick={() => setAdding(true)}
             className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex min-h-9 items-center gap-1 rounded-md px-2 py-1 text-[11px]"
@@ -309,6 +310,7 @@ export function ChecklistsSection({ project }: { project: Project }) {
         </div>
         <button
           ref={addListButtonRef}
+          aria-expanded={addingList}
           type="button"
           onClick={() => setAddingList(true)}
           className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
