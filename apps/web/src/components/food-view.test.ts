@@ -7,12 +7,14 @@ import type { FoodLog } from '@ops-dashboard/core';
 
 const processBrainDump = vi.fn<(raw: string, source: string) => Promise<unknown[]>>();
 const deleteFoodLog = vi.fn(async () => {});
+const updateFoodLog = vi.fn(async () => {});
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
 vi.mock('@/lib/route-items', () => ({ processBrainDump }));
 vi.mock('@/lib/food-logs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/food-logs')>()),
   deleteFoodLog,
+  updateFoodLog,
 }));
 vi.mock('@/lib/use-voice-input', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/use-voice-input')>()),
@@ -45,6 +47,7 @@ afterEach(() => {
   vi.useRealTimers();
   processBrainDump.mockReset();
   deleteFoodLog.mockClear();
+  updateFoodLog.mockClear();
 });
 
 describe('FoodView day', () => {
@@ -175,6 +178,30 @@ describe('FoodLogRow', () => {
     fireEvent.click(button);
 
     expect(deleteFoodLog).not.toHaveBeenCalled();
+  });
+
+  it('reports a delete that fails instead of doing nothing', async () => {
+    deleteFoodLog.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement('ul', null, createElement(FoodLogRow, { log: foodLog })));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Two eggs' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Two eggs. Activate again to confirm' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not delete this entry. Database closed',
+    );
+  });
+
+  it('reports a meal move that fails', async () => {
+    updateFoodLog.mockRejectedValueOnce(new TypeError('boom'));
+    render(createElement('ul', null, createElement(FoodLogRow, { log: foodLog })));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Meal type: Two eggs' }), {
+      target: { value: 'lunch' },
+    });
+
+    expect(updateFoodLog).toHaveBeenCalledWith('log-1', { mealType: 'lunch' });
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not move this entry.');
   });
 
   it('names its meal type select after the entry it moves', () => {
