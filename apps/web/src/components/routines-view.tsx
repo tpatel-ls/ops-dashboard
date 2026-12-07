@@ -20,6 +20,7 @@ import { useToday } from '@/lib/use-today';
 import { RoutineForm } from '@/components/routine-form';
 import { LoadingStatus } from '@/components/loading-status';
 import { countLabel } from '@/lib/count-label';
+import { saveErrorMessage } from '@/lib/save-error';
 
 /* ─── helpers ─────────────────────────────────────────────────── */
 
@@ -59,8 +60,25 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
   // second activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
+  // The check, archive, and delete writes had no catch, so a rejection (the
+  // check is refused outside the routine's days, for one) escaped unhandled
+  // and the button looked like it did nothing.
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(write: () => Promise<unknown>, failure: string) {
+    setError(null);
+    try {
+      await write();
+    } catch (err) {
+      setError(saveErrorMessage(failure, err));
+    }
+  }
+
   async function handleToggle() {
-    await toggleRoutineCheck(routine.id, today, !doneToday);
+    await run(
+      () => toggleRoutineCheck(routine.id, today, !doneToday),
+      "Could not update today's check-in.",
+    );
   }
 
   async function handleArchive() {
@@ -69,7 +87,7 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
       return;
     }
     setConfirmingArchive(false);
-    await archiveRoutine(routine.id);
+    await run(() => archiveRoutine(routine.id), 'Could not archive this routine.');
   }
 
   async function handleDelete() {
@@ -77,7 +95,8 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
       setConfirming(true);
       return;
     }
-    await deleteRoutine(routine.id);
+    setConfirming(false);
+    await run(() => deleteRoutine(routine.id), 'Could not delete this routine.');
   }
 
   return (
@@ -157,6 +176,12 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
           />
           <span>{streak > 0 ? `${streak} day streak` : 'No streak yet'}</span>
         </div>
+
+        {error ? (
+          <p role="alert" className="text-destructive mt-1 text-xs">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       {/* Actions (visible on hover) */}

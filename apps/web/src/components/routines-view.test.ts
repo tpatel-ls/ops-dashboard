@@ -31,10 +31,12 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
 }));
 const toggleRoutineCheck = vi.fn();
 const archiveRoutine = vi.fn();
+const deleteRoutine = vi.fn();
 vi.mock('@/lib/routines', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/routines')>()),
   toggleRoutineCheck,
   archiveRoutine,
+  deleteRoutine,
 }));
 
 const { RoutinesView } = await import('./routines-view');
@@ -44,6 +46,7 @@ afterEach(() => {
   vi.useRealTimers();
   toggleRoutineCheck.mockReset();
   archiveRoutine.mockReset();
+  deleteRoutine.mockReset();
   routines = [];
   checks = [];
 });
@@ -182,5 +185,47 @@ describe('RoutinesView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm archive: Stretch' }));
     expect(archiveRoutine).toHaveBeenCalledWith('r1');
+  });
+});
+
+describe('RoutinesView row failures', () => {
+  const stretch = {
+    id: 'r1',
+    startDate: '2026-01-01',
+    name: 'Stretch',
+    timeOfDay: 'morning',
+    kind: 'ongoing',
+  } as const;
+
+  it('reports a check-in that is refused', async () => {
+    routines = [stretch];
+    toggleRoutineCheck.mockRejectedValueOnce(new Error('Stretch is not active on that day'));
+    render(createElement(RoutinesView));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark as done today: Stretch' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Could not update today's check-in. Stretch is not active on that day",
+    );
+  });
+
+  it('reports an archive that fails', async () => {
+    routines = [stretch];
+    archiveRoutine.mockRejectedValueOnce(new TypeError('boom'));
+    render(createElement(RoutinesView));
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive routine: Stretch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm archive: Stretch' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not archive this routine.');
+  });
+
+  it('reports a delete that fails', async () => {
+    routines = [stretch];
+    deleteRoutine.mockRejectedValueOnce(new TypeError('boom'));
+    render(createElement(RoutinesView));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete routine: Stretch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete: Stretch' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not delete this routine.');
+    expect(screen.getByRole('button', { name: 'Delete routine: Stretch' })).toBeTruthy();
   });
 });
