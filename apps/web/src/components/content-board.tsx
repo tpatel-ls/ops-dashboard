@@ -150,7 +150,17 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
       setConfirming(true);
       return;
     }
-    await deleteContent(item.id);
+    // Saves in this editor report their failure, but a rejected delete
+    // escaped as an unhandled rejection and the editor stayed open with
+    // nothing said.
+    setError(null);
+    try {
+      await deleteContent(item.id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this item.', err));
+      return;
+    }
     onClose();
   }
 
