@@ -5,11 +5,17 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Note } from '@ops-dashboard/core';
 
-const createNote = vi.hoisted(() => vi.fn());
+const { createNote, deleteNote, updateNote } = vi.hoisted(() => ({
+  createNote: vi.fn(),
+  deleteNote: vi.fn(),
+  updateNote: vi.fn(),
+}));
 vi.mock('@/lib/notes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/notes')>();
   createNote.mockImplementation(actual.createNote);
-  return { ...actual, createNote };
+  deleteNote.mockImplementation(actual.deleteNote);
+  updateNote.mockImplementation(actual.updateNote);
+  return { ...actual, createNote, deleteNote, updateNote };
 });
 
 const { NoteCard, NoteForm } = await import('./notes-view');
@@ -76,6 +82,32 @@ describe('NoteCard', () => {
       screen.getByRole('button', { name: 'Unflag note for review: Call the bank' }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete note: Call the bank' })).toBeTruthy();
+  });
+});
+
+describe('NoteCard failures', () => {
+  const note = { id: 'n1', title: 'Pricing', body: 'Raise tiers', tags: [] } as unknown as Note;
+
+  it('reports a delete that fails instead of doing nothing', async () => {
+    deleteNote.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement('ul', null, createElement(NoteCard, { note })));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete note: Pricing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm deleting note: Pricing' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not delete this note. Database closed',
+    );
+    expect(screen.getByRole('button', { name: 'Delete note: Pricing' })).toBeTruthy();
+  });
+
+  it('reports a review flag that fails to save', async () => {
+    updateNote.mockRejectedValueOnce(new TypeError('boom'));
+    render(createElement('ul', null, createElement(NoteCard, { note })));
+    fireEvent.click(screen.getByRole('button', { name: 'Flag note for review: Pricing' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not change the review flag on this note.',
+    );
   });
 });
 
