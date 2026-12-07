@@ -233,8 +233,17 @@ export function QuoteCard({ quote }: { quote: Quote }) {
   const thoughts = safeQuoteThoughts(quote.thoughts);
   const tags = safeQuoteTags(quote.tags);
 
+  // A rejected favorite, delete, or thought removal used to escape as an
+  // unhandled rejection, so the button looked like it did nothing.
+  const [error, setError] = useState<string | null>(null);
+
   async function handleFavorite() {
-    await updateQuote(quote.id, { favorite: !quote.favorite });
+    setError(null);
+    try {
+      await updateQuote(quote.id, { favorite: !quote.favorite });
+    } catch (err) {
+      setError(saveErrorMessage('Could not change the favorite on this quote.', err));
+    }
   }
 
   async function handleDelete() {
@@ -242,7 +251,13 @@ export function QuoteCard({ quote }: { quote: Quote }) {
       setConfirming(true);
       return;
     }
-    await deleteQuote(quote.id);
+    setError(null);
+    try {
+      await deleteQuote(quote.id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this quote.', err));
+    }
   }
 
   // Removing a thought takes a second activation, as deleting the quote
@@ -255,8 +270,13 @@ export function QuoteCard({ quote }: { quote: Quote }) {
       return;
     }
     setConfirmingThoughtId(null);
+    setError(null);
     const remaining = thoughts.filter((t) => t.id !== thoughtId);
-    await updateQuote(quote.id, { thoughts: remaining });
+    try {
+      await updateQuote(quote.id, { thoughts: remaining });
+    } catch (err) {
+      setError(saveErrorMessage('Could not remove this thought.', err));
+    }
   }
 
   const hasThoughts = thoughts.length > 0;
@@ -422,6 +442,12 @@ export function QuoteCard({ quote }: { quote: Quote }) {
           </button>
         </div>
       </div>
+
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      ) : null}
     </li>
   );
 }
