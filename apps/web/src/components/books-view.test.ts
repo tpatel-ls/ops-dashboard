@@ -30,6 +30,13 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   }),
 }));
 
+const deleteBook = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/books', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/books')>();
+  deleteBook.mockImplementation(actual.deleteBook);
+  return { ...actual, deleteBook };
+});
+
 const { BookCard, BookForm, BooksView } = await import('./books-view');
 
 afterEach(() => {
@@ -112,6 +119,23 @@ describe('BookCard', () => {
     render(createElement(BookCard, { book, quotes }));
 
     expect(screen.getByRole('button', { name: '1 highlight from Dune' })).toBeTruthy();
+  });
+});
+
+describe('BookCard delete', () => {
+  it('reports a delete that fails instead of doing nothing', async () => {
+    deleteBook.mockRejectedValueOnce(new Error('Database closed'));
+    const book = { id: 'b-1', title: 'Dune', status: 'reading', tags: [] } as unknown as Book;
+    render(createElement(BookCard, { book, quotes: [] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete book: Dune' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete book: Dune. Activate again to confirm' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not delete this book. Database closed',
+    );
+    expect(screen.getByRole('button', { name: 'Delete book: Dune' })).toBeTruthy();
   });
 });
 
