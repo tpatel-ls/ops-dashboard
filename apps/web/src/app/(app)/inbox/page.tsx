@@ -23,6 +23,7 @@ import { useAppStore } from '@/lib/app-store';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useNow } from '@/lib/use-now';
 import { excerpt } from '@/lib/excerpt';
+import { saveErrorMessage } from '@/lib/save-error';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                              */
@@ -83,13 +84,26 @@ function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
   // click removed it with no undo.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  // Dismiss and delete were fired and forgotten, so a rejected write was an
+  // unhandled rejection and the capture stayed in the queue with nothing said.
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(write: () => Promise<unknown>, failure: string) {
+    setError(null);
+    try {
+      await write();
+    } catch (err) {
+      setError(saveErrorMessage(failure, err));
+    }
+  }
+
   function handleDelete() {
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
     }
     setConfirmingDelete(false);
-    void deleteCapture(cap.id);
+    void run(() => deleteCapture(cap.id), 'Could not delete this capture.');
   }
 
   // Synced rows are not validated, so the route type and status can be values
@@ -156,6 +170,11 @@ function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
             {relativeTimeLabel(cap.createdAt, now) ?? ''}
           </span>
         </div>
+        {error ? (
+          <p role="alert" className="text-destructive mt-1.5 text-xs">
+            {error}
+          </p>
+        ) : null}
       </div>
 
       {/* Actions */}
@@ -165,7 +184,9 @@ function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
             type="button"
             title="Dismiss"
             aria-label={`Dismiss capture: ${captureLabel}`}
-            onClick={() => dismissCapture(cap.id)}
+            onClick={() =>
+              void run(() => dismissCapture(cap.id), 'Could not dismiss this capture.')
+            }
             className="text-subtle-foreground hover:bg-bg-sunken hover:text-foreground flex size-10 items-center justify-center rounded-md sm:size-8"
           >
             <X className="size-4" aria-hidden />
