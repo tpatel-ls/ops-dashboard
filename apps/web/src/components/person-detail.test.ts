@@ -262,3 +262,61 @@ describe('PersonDetail add buttons', () => {
     expect(log.getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+describe('PersonDetail failures', () => {
+  const withRows = {
+    ...person,
+    facts: [{ id: 'f1', label: 'Birthday', value: 'March 15' }],
+    interactions: [{ id: 'i1', date: '2026-11-01T12:00:00.000Z', note: 'Coffee' }],
+  } as unknown as Person;
+
+  it('reports a fact or interaction removal that fails', async () => {
+    const updatePerson = vi
+      .spyOn(peopleLib, 'updatePerson')
+      .mockRejectedValue(new Error('Database closed'));
+    try {
+      render(
+        createElement(PersonDetail, {
+          person: withRows,
+          domains: [],
+          onClose: () => {},
+          onDeleted: () => {},
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Remove fact: Birthday' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm remove fact: Birthday' }));
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Could not remove this fact. Database closed',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove interaction: Coffee' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm remove interaction: Coffee' }));
+      await vi.waitFor(() =>
+        expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toContain(
+          'Could not remove this interaction. Database closed',
+        ),
+      );
+    } finally {
+      updatePerson.mockRestore();
+    }
+  });
+
+  it('reports a person delete that fails and keeps the panel open', async () => {
+    const deletePerson = vi
+      .spyOn(peopleLib, 'deletePerson')
+      .mockRejectedValue(new TypeError('boom'));
+    const onDeleted = vi.fn();
+    try {
+      render(createElement(PersonDetail, { person, domains: [], onClose: () => {}, onDeleted }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete person' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe('Could not delete this person.');
+      expect(deletePerson).toHaveBeenCalledWith('person-1');
+      expect(onDeleted).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Delete person' })).toBeTruthy();
+    } finally {
+      deletePerson.mockRestore();
+    }
+  });
+});
