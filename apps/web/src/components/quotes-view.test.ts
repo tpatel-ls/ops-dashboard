@@ -5,9 +5,13 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Quote } from '@ops-dashboard/core';
 
-const updateQuote = vi.hoisted(() => vi.fn());
+const { deleteQuote, updateQuote } = vi.hoisted(() => ({
+  deleteQuote: vi.fn(),
+  updateQuote: vi.fn(),
+}));
 vi.mock('@/lib/quotes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/quotes')>()),
+  deleteQuote,
   updateQuote,
 }));
 
@@ -16,6 +20,7 @@ const { AddThoughtInput, QuoteCard, QuoteForm } = await import('./quotes-view');
 afterEach(() => {
   cleanup();
   updateQuote.mockReset();
+  deleteQuote.mockReset();
 });
 
 describe('QuoteForm', () => {
@@ -161,5 +166,48 @@ describe('QuoteCard thought controls', () => {
         .getAttribute('aria-expanded'),
     ).toBe('true');
     expect(screen.getByLabelText('Quote thought')).toBeTruthy();
+  });
+});
+
+describe('QuoteCard failures', () => {
+  const quote = {
+    id: 'q-1',
+    text: 'Keep going.',
+    tags: [],
+    thoughts: [{ id: 't1', text: 'First', at: '2026-11-01T12:00:00.000Z' }],
+  } as unknown as Quote;
+
+  it('reports a delete that fails instead of doing nothing', async () => {
+    deleteQuote.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(QuoteCard, { quote }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete quote: Keep going.' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete quote: Keep going.. Activate again to confirm' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not delete this quote. Database closed',
+    );
+    expect(screen.getByRole('button', { name: 'Delete quote: Keep going.' })).toBeTruthy();
+  });
+
+  it('reports a favorite that fails to save', async () => {
+    updateQuote.mockRejectedValueOnce(new TypeError('boom'));
+    render(createElement(QuoteCard, { quote }));
+    fireEvent.click(screen.getByRole('button', { name: 'Favourite quote: Keep going.' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not change the favorite on this quote.',
+    );
+  });
+
+  it('reports a thought removal that fails to save', async () => {
+    updateQuote.mockRejectedValueOnce(new TypeError('boom'));
+    render(createElement(QuoteCard, { quote }));
+    fireEvent.click(screen.getByRole('button', { name: /Thoughts \(1\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove thought: First' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm remove thought: First' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not remove this thought.');
   });
 });
