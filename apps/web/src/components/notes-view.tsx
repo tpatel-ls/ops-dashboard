@@ -128,8 +128,17 @@ export function NoteCard({ note }: { note: Note }) {
   // Names the row in its controls; untitled notes fall back to the body.
   const name = note.title?.trim() || excerpt(note.body, 60);
 
+  // A rejected flag or delete used to escape as an unhandled rejection, so the
+  // button looked like it did nothing and the user had no idea why.
+  const [error, setError] = useState<string | null>(null);
+
   async function handleFlag() {
-    await updateNote(note.id, { flaggedForReview: !note.flaggedForReview });
+    setError(null);
+    try {
+      await updateNote(note.id, { flaggedForReview: !note.flaggedForReview });
+    } catch (err) {
+      setError(saveErrorMessage('Could not change the review flag on this note.', err));
+    }
   }
 
   async function handleDelete() {
@@ -137,7 +146,13 @@ export function NoteCard({ note }: { note: Note }) {
       setConfirming(true);
       return;
     }
-    await deleteNote(note.id);
+    setError(null);
+    try {
+      await deleteNote(note.id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this note.', err));
+    }
   }
 
   return (
@@ -184,6 +199,12 @@ export function NoteCard({ note }: { note: Note }) {
           </button>
         </div>
       </div>
+
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      ) : null}
 
       {/* Body excerpt */}
       <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">{body}</p>
