@@ -275,7 +275,16 @@ export function BookCard({ book, quotes }: BookCardProps) {
       setConfirming(true);
       return;
     }
-    await deleteBook(book.id);
+    // Rejections from the delete were left unhandled, unlike every other
+    // write on this card, so a failed delete looked like a button that did
+    // nothing.
+    setError(null);
+    try {
+      await deleteBook(book.id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this book.', err));
+    }
   }
 
   return (
