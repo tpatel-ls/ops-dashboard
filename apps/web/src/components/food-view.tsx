@@ -35,6 +35,7 @@ import { addDaysISO } from '@/lib/routines';
 import { appendTranscript, useVoiceInput } from '@/lib/use-voice-input';
 import { useToday } from '@/lib/use-today';
 import { ViewShell } from '@/components/view-shell';
+import { saveErrorMessage } from '@/lib/save-error';
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const MEAL_LABEL: Record<MealType, string> = {
@@ -408,13 +409,26 @@ export function FoodLogRow({ log }: { log: FoodLog }) {
   // removed the entry, and logging it again costs another AI estimate.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  // The meal move and the delete were fired and forgotten, so a rejected
+  // write was an unhandled rejection and the row stayed with nothing said.
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(write: () => Promise<unknown>, failure: string) {
+    setError(null);
+    try {
+      await write();
+    } catch (err) {
+      setError(saveErrorMessage(failure, err));
+    }
+  }
+
   function handleDelete() {
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
     }
     setConfirmingDelete(false);
-    void deleteFoodLog(log.id);
+    void run(() => deleteFoodLog(log.id), 'Could not delete this entry.');
   }
 
   return (
@@ -441,6 +455,11 @@ export function FoodLogRow({ log }: { log: FoodLog }) {
             ))}
           </ul>
         ) : null}
+        {error ? (
+          <p role="alert" className="text-destructive mt-1 text-xs">
+            {error}
+          </p>
+        ) : null}
       </div>
       <span className="bg-primary-soft text-primary shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] tabular-nums">
         {foodEstimate(log.totalCalories)} kcal
@@ -451,7 +470,10 @@ export function FoodLogRow({ log }: { log: FoodLog }) {
             choosing Breakfast fired no change, so the entry could not move. */}
         <select
           value={knownValue(log.mealType, MEAL_ORDER, 'snack')}
-          onChange={(e) => void updateFoodLog(log.id, { mealType: e.target.value as MealType })}
+          onChange={(e) => {
+            const mealType = e.target.value as MealType;
+            void run(() => updateFoodLog(log.id, { mealType }), 'Could not move this entry.');
+          }}
           aria-label={`Meal type: ${log.description}`}
           className="border-border bg-card text-muted-foreground rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
         >
