@@ -56,6 +56,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolved: ResolvedTheme = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
   useEffect(() => applyResolved(resolved), [resolved]);
 
+  // The choice lives in localStorage, which every open tab shares. Without
+  // this, picking a theme in Settings left the app's other tabs (and an
+  // installed PWA window) on the old one until they were reloaded.
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key !== STORAGE_KEY && event.key !== null) return;
+      setThemeState(readStoredTheme());
+    }
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
     writeLocalStorage(STORAGE_KEY, t);
