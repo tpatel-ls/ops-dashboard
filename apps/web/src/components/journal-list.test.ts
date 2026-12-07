@@ -57,6 +57,21 @@ describe('JournalCard', () => {
   });
 });
 
+describe('JournalCard delete failure', () => {
+  it('reports a delete that fails instead of doing nothing', async () => {
+    deleteJournalEntry.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(JournalCard, { entry }));
+    const name = 'Delete entry from Friday, 30 Oct 2026: Shipped the launch plan.';
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: `${name}. Activate again to confirm` }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not delete this entry. Database closed',
+    );
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+});
+
 describe('JournalCard names', () => {
   it('tells apart two entries from the same day', () => {
     render(createElement(JournalCard, { entry }));

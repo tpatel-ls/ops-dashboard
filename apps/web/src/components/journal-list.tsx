@@ -14,6 +14,7 @@ import {
 import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
 import { LoadingStatus } from '@/components/loading-status';
+import { saveErrorMessage } from '@/lib/save-error';
 
 const MOOD_GLYPH: Record<string, { symbol: string; label: string; color: string }> = {
   great: { symbol: '✦', label: 'Great', color: 'text-success' },
@@ -78,12 +79,22 @@ export function JournalCard({ entry }: { entry: JournalEntry }) {
     60,
   )}`;
 
-  function handleDelete() {
+  // The delete used to be fired and forgotten, so a rejected write was an
+  // unhandled rejection and the entry simply stayed with nothing said.
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDelete() {
     if (!confirming) {
       setConfirming(true);
       return;
     }
-    void deleteJournalEntry(entry.id);
+    setError(null);
+    try {
+      await deleteJournalEntry(entry.id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this entry.', err));
+    }
   }
 
   return (
@@ -135,6 +146,12 @@ export function JournalCard({ entry }: { entry: JournalEntry }) {
           <Trash2 className="size-3.5" aria-hidden />
         </button>
       </div>
+
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      ) : null}
 
       {/* Body excerpt */}
       <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">{body}</p>
