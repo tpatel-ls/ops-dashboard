@@ -62,6 +62,35 @@ describe('ContentEditor domain picker', () => {
   });
 });
 
+describe('ContentEditor delete', () => {
+  it('reports a delete that fails and keeps the editor open', async () => {
+    const deleteContent = vi.spyOn(contentLib, 'deleteContent');
+    const item = {
+      id: 'c-1',
+      title: 'Pilot episode',
+      type: 'video',
+      status: 'idea',
+      checklist: [],
+    } as unknown as Content;
+    const onClose = vi.fn();
+    try {
+      deleteContent.mockRejectedValueOnce(new Error('Database closed'));
+      render(createElement(ContentEditor, { item, domains: [], onClose }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Could not delete this item. Database closed',
+      );
+      expect(deleteContent).toHaveBeenCalledWith('c-1');
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    } finally {
+      deleteContent.mockRestore();
+    }
+  });
+});
+
 describe('ContentEditor synced values', () => {
   it('saves an edit to an item whose synced type and status are unknown', async () => {
     const updateContent = vi.spyOn(contentLib, 'updateContent');
