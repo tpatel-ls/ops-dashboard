@@ -51,8 +51,17 @@ function FactsSection({ person }: { person: Person }) {
     setAdding(false);
   }
 
+  // Removal failures were unhandled rejections: the row stayed and nothing
+  // said why. The add form's error only shows while the form is open.
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
   async function removeFact(id: string) {
-    await updatePerson(person.id, { facts: facts.filter((f) => f.id !== id) });
+    setRemoveError(null);
+    try {
+      await updatePerson(person.id, { facts: facts.filter((f) => f.id !== id) });
+    } catch (err) {
+      setRemoveError(saveErrorMessage('Could not remove this fact.', err));
+    }
   }
 
   return (
@@ -144,10 +153,15 @@ function FactsSection({ person }: { person: Person }) {
       ) : (
         <ul className="flex flex-col gap-1">
           {facts.map((fact) => (
-            <FactRow key={fact.id} fact={fact} onRemove={() => removeFact(fact.id)} />
+            <FactRow key={fact.id} fact={fact} onRemove={() => void removeFact(fact.id)} />
           ))}
         </ul>
       )}
+      {removeError ? (
+        <p role="alert" className="text-destructive text-xs">
+          {removeError}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -227,10 +241,17 @@ function InteractionsSection({ person }: { person: Person }) {
     setAdding(false);
   }
 
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
   async function removeInteraction(id: string) {
-    await updatePerson(person.id, {
-      interactions: interactions.filter((i) => i.id !== id),
-    });
+    setRemoveError(null);
+    try {
+      await updatePerson(person.id, {
+        interactions: interactions.filter((i) => i.id !== id),
+      });
+    } catch (err) {
+      setRemoveError(saveErrorMessage('Could not remove this interaction.', err));
+    }
   }
 
   return (
@@ -322,11 +343,16 @@ function InteractionsSection({ person }: { person: Person }) {
               key={interaction.id}
               interaction={interaction}
               now={now}
-              onRemove={() => removeInteraction(interaction.id)}
+              onRemove={() => void removeInteraction(interaction.id)}
             />
           ))}
         </ul>
       )}
+      {removeError ? (
+        <p role="alert" className="text-destructive text-xs">
+          {removeError}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -557,8 +583,19 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
     };
   }, [onClose]);
 
+  // A rejected delete escaped as an unhandled rejection and left the panel
+  // open on its confirm buttons with nothing said.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   async function handleDelete() {
-    await deletePerson(person.id);
+    setDeleteError(null);
+    try {
+      await deletePerson(person.id);
+    } catch (err) {
+      setConfirmDelete(false);
+      setDeleteError(saveErrorMessage('Could not delete this person.', err));
+      return;
+    }
     onDeleted();
   }
 
@@ -669,6 +706,12 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
             </button>
           </div>
         </div>
+
+        {deleteError ? (
+          <p role="alert" className="text-destructive px-5 pt-3 text-xs">
+            {deleteError}
+          </p>
+        ) : null}
 
         {/* Body */}
         <div className="flex-1 scrollbar-thin overflow-y-auto p-5">
