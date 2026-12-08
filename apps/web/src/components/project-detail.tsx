@@ -96,9 +96,19 @@ export function MilestonesSection({ project }: { project: Project }) {
     setAdding(false);
   }
 
+  // The toggle had no catch, so a rejected write was an unhandled rejection
+  // and the box simply stayed as it was. The add form's error only shows
+  // while that form is open, so this one sits under the list.
+  const [toggleError, setToggleError] = useState<string | null>(null);
+
   async function toggleMilestone(id: string) {
     const updated = milestones.map((m) => (m.id === id ? { ...m, done: !m.done } : m));
-    await updateProject(project.id, { milestones: updated });
+    setToggleError(null);
+    try {
+      await updateProject(project.id, { milestones: updated });
+    } catch (err) {
+      setToggleError(saveErrorMessage('Could not update this milestone.', err));
+    }
   }
 
   return (
@@ -211,7 +221,7 @@ export function MilestonesSection({ project }: { project: Project }) {
             <li key={m.id} className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => toggleMilestone(m.id)}
+                onClick={() => void toggleMilestone(m.id)}
                 className={cn(
                   'inline-flex size-9 shrink-0 items-center justify-center rounded-md border transition-all',
                   m.done
@@ -241,6 +251,11 @@ export function MilestonesSection({ project }: { project: Project }) {
           ))}
         </ul>
       )}
+      {toggleError ? (
+        <p role="alert" className="text-destructive text-xs">
+          {toggleError}
+        </p>
+      ) : null}
     </section>
   );
 }
@@ -296,7 +311,14 @@ export function ChecklistsSection({ project }: { project: Project }) {
           }
         : cl,
     );
-    await updateProject(project.id, { checklists: updated });
+    // This had no catch, so a rejected write was an unhandled rejection and
+    // the item simply stayed as it was with nothing said.
+    setError(null);
+    try {
+      await updateProject(project.id, { checklists: updated });
+    } catch (err) {
+      setError(saveErrorMessage('Could not update this item.', err));
+    }
   }
 
   return (
@@ -374,7 +396,7 @@ export function ChecklistsSection({ project }: { project: Project }) {
               checklist={cl}
               expanded={expandedList === cl.id}
               onToggleExpand={() => setExpandedList(expandedList === cl.id ? null : cl.id)}
-              onToggleItem={(itemId) => toggleItem(cl.id, itemId)}
+              onToggleItem={(itemId) => void toggleItem(cl.id, itemId)}
               onAddItem={(text) => addItem(cl.id, text)}
             />
           ))}

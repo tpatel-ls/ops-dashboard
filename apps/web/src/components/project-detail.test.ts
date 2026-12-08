@@ -553,3 +553,52 @@ describe('project panel add buttons', () => {
     }
   });
 });
+
+describe('project panel toggle failures', () => {
+  it('reports a milestone toggle that fails instead of doing nothing', async () => {
+    const updateProject = vi
+      .spyOn(projectsLib, 'updateProject')
+      .mockRejectedValue(new Error('Database closed'));
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      milestones: [{ id: 'm1', title: 'Beta', done: false }],
+    } as unknown as Project;
+    try {
+      render(createElement(MilestonesSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: 'Mark complete: Beta' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Could not update this milestone. Database closed',
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+
+  it('reports a checklist item toggle that fails instead of doing nothing', async () => {
+    const updateProject = vi
+      .spyOn(projectsLib, 'updateProject')
+      .mockRejectedValue(new Error('Database closed'));
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      checklists: [
+        { id: 'cl-1', name: 'Prep', items: [{ id: 'a', text: 'Book venue', done: false }] },
+      ],
+    } as unknown as Project;
+    try {
+      render(createElement(ChecklistsSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Check: Book venue' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Could not update this item. Database closed',
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+});
