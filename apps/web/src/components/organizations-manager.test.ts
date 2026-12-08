@@ -85,3 +85,19 @@ describe('OrgRow rename focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Acme' }));
   });
 });
+
+describe('OrgRow archive failure', () => {
+  it('reports an archive that fails instead of doing nothing', async () => {
+    archiveOrganization.mockRejectedValueOnce(new Error('Database closed'));
+    const org = { id: 'org-1', name: 'Acme', color: '#f00', order: 1 } as Organization;
+    render(createElement(OrgRow, { org, projectCount: 2 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Acme' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Archive Acme. Activate again to confirm' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not archive this organization. Database closed',
+    );
+  });
+});
