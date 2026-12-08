@@ -26,6 +26,7 @@ import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { taskDateLabel, taskResultSummary } from '@/lib/task-presentation';
 import { LoadingStatus } from '@/components/loading-status';
+import { saveErrorMessage } from '@/lib/save-error';
 
 type StatusFilter = 'open' | 'done';
 
@@ -65,16 +66,34 @@ function TaskRow({
     return 'text-muted-foreground';
   }, [done, dueToday, overdue]);
 
+  // The toggle used to fire setTaskStatus and forget it, so a rejected write
+  // was an unhandled rejection and the row simply stayed as it was.
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleToggle() {
+    setError(null);
+    try {
+      await setTaskStatus(task.id, done ? 'todo' : 'done');
+    } catch (err) {
+      setError(
+        saveErrorMessage(
+          done ? 'Could not restore this task.' : 'Could not complete this task.',
+          err,
+        ),
+      );
+    }
+  }
+
   return (
     <li
       className={cn(
-        'group surface-flat hover:border-border-strong hover:bg-accent/20 flex items-start gap-2 px-3 py-2.5 transition-colors sm:px-4',
+        'group surface-flat hover:border-border-strong hover:bg-accent/20 flex flex-wrap items-start gap-2 px-3 py-2.5 transition-colors sm:px-4',
         done && 'opacity-60',
       )}
     >
       <button
         type="button"
-        onClick={() => void setTaskStatus(task.id, done ? 'todo' : 'done')}
+        onClick={() => void handleToggle()}
         className={cn(
           'relative -ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors sm:size-10',
           done ? 'text-primary' : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
@@ -161,6 +180,11 @@ function TaskRow({
         >
           Restore
         </span>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-destructive basis-full text-xs">
+          {error}
+        </p>
       ) : null}
     </li>
   );
