@@ -83,3 +83,19 @@ describe('DeleteWhiteboardButton', () => {
     expect(button.getAttribute('aria-label')).toBe('Delete Launch map. Activate again to confirm');
   });
 });
+
+describe('DeleteWhiteboardButton failure', () => {
+  it('reports a delete that fails instead of doing nothing', async () => {
+    softDeleteWhiteboard.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(DeleteWhiteboardButton, { id: 'wb-1', name: 'Launch map' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Launch map' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Launch map. Activate again to confirm' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not delete this whiteboard. Database closed',
+    );
+    expect(screen.getByRole('button', { name: 'Delete Launch map' })).toBeTruthy();
+  });
+});

@@ -112,27 +112,50 @@ export function WhiteboardList() {
 // quotes do.
 export function DeleteWhiteboardButton({ id, name }: { id: string; name: string }) {
   const [confirming, setConfirming] = useState(false);
+  // The delete used to be fired and forgotten, so a rejected write was an
+  // unhandled rejection and the board simply stayed with nothing said.
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDelete() {
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setError(null);
+    try {
+      await softDeleteWhiteboard(id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this whiteboard.', err));
+    }
+  }
+
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (!confirming) {
-          setConfirming(true);
-          return;
-        }
-        void softDeleteWhiteboard(id);
-      }}
-      onBlur={() => setConfirming(false)}
-      title={confirming ? 'Click again to confirm' : 'Delete whiteboard'}
-      aria-label={confirming ? `Delete ${name}. Activate again to confirm` : `Delete ${name}`}
-      className={cn(
-        'absolute top-2 right-2 inline-flex size-9 items-center justify-center rounded-md transition-colors',
-        confirming
-          ? 'bg-destructive text-destructive-foreground'
-          : 'text-subtle-foreground hover:bg-destructive/10 hover:text-destructive',
-      )}
-    >
-      <Trash2 className="size-4" aria-hidden />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => void handleDelete()}
+        onBlur={() => setConfirming(false)}
+        title={confirming ? 'Click again to confirm' : 'Delete whiteboard'}
+        aria-label={confirming ? `Delete ${name}. Activate again to confirm` : `Delete ${name}`}
+        className={cn(
+          'absolute top-2 right-2 inline-flex size-9 items-center justify-center rounded-md transition-colors',
+          confirming
+            ? 'bg-destructive text-destructive-foreground'
+            : 'text-subtle-foreground hover:bg-destructive/10 hover:text-destructive',
+        )}
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </button>
+      {error ? (
+        // The card clips to a fixed height, so the message sits over its foot.
+        <p
+          role="alert"
+          className="bg-background/95 text-destructive absolute inset-x-2 bottom-2 rounded-md px-2 py-1 text-xs"
+        >
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }
