@@ -7,11 +7,17 @@ import type { Domain, Task } from '@ops-dashboard/core';
 
 const mocks = vi.hoisted(() => ({ data: undefined as unknown }));
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => mocks.data }));
+const setTaskStatus = vi.fn();
+vi.mock('@/lib/tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/tasks')>()),
+  setTaskStatus,
+}));
 
 const { TasksView } = await import('./tasks-view');
 
 afterEach(() => {
   cleanup();
+  setTaskStatus.mockReset();
 });
 
 function task(id: string, patch: Partial<Task> = {}): Task {
@@ -89,5 +95,19 @@ describe('TasksView active filter chips', () => {
       const chip = screen.getByText(visible).closest('button')!;
       expect(chip.getAttribute('aria-label')?.startsWith(visible)).toBe(true);
     }
+  });
+});
+
+describe('TasksView row toggle failure', () => {
+  it('reports a completion that fails instead of doing nothing', async () => {
+    setTaskStatus.mockRejectedValueOnce(new Error('Database closed'));
+    mocks.data = viewData([]);
+    render(createElement(TasksView));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Other task' }));
+
+    expect(setTaskStatus).toHaveBeenCalledWith('Other task', 'done');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not complete this task. Database closed',
+    );
   });
 });
