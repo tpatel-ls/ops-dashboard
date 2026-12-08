@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@ops-dashboard/core';
 
 const useLiveQuery = vi.hoisted(() => vi.fn());
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery }));
-vi.mock('@/lib/tasks', () => ({ setTaskStatus: vi.fn() }));
+const setTaskStatus = vi.fn();
+vi.mock('@/lib/tasks', () => ({ setTaskStatus }));
 
 const { AgendaSection, WorkDashboard, workCountsLabel } = await import('./work-dashboard');
 
@@ -15,6 +16,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   useLiveQuery.mockReset();
+  setTaskStatus.mockReset();
 });
 
 function section(shown: number, total: number) {
@@ -100,6 +102,19 @@ describe('workCountsLabel', () => {
     );
     expect(workCountsLabel({ openTasks: 3, overdue: 1, upcoming: 0 })).toBe(
       '3 open tasks, 1 overdue, 0 upcoming',
+    );
+  });
+});
+
+describe('AgendaSection completion failure', () => {
+  it('reports a completion that fails instead of doing nothing', async () => {
+    setTaskStatus.mockRejectedValueOnce(new Error('Database closed'));
+    const region = section(1, 1);
+    fireEvent.click(within(region).getByRole('button', { name: 'Complete Task 0' }));
+
+    expect(setTaskStatus).toHaveBeenCalledWith('t0', 'done');
+    expect((await within(region).findByRole('alert')).textContent).toBe(
+      'Could not complete this task. Database closed',
     );
   });
 });

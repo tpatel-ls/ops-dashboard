@@ -3,6 +3,7 @@
 import { format, isValid, parseISO } from 'date-fns';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { getDb, PERSONAL_COLOR } from '@ops-dashboard/core';
 import type { Organization, Project, Task } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
@@ -14,6 +15,7 @@ import { useOrgStore } from '@/lib/org-store';
 import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { ViewShell } from '@/components/view-shell';
+import { saveErrorMessage } from '@/lib/save-error';
 
 export function WorkDashboard() {
   const ctx = useOrgStore((state) => state.ctx);
@@ -243,11 +245,24 @@ function AgendaTaskRow({
         : date;
   const overdue = Boolean(date && date < today);
 
+  // The check used to fire setTaskStatus and forget it, so a rejected write
+  // was an unhandled rejection and the row simply stayed as it was.
+  const [error, setError] = useState<string | null>(null);
+
+  async function complete() {
+    setError(null);
+    try {
+      await setTaskStatus(task.id, 'done');
+    } catch (err) {
+      setError(saveErrorMessage('Could not complete this task.', err));
+    }
+  }
+
   return (
-    <li className="group hover:bg-accent/35 flex min-w-0 items-start gap-2 px-3 py-2.5 transition-colors sm:px-4">
+    <li className="group hover:bg-accent/35 flex min-w-0 flex-wrap items-start gap-2 px-3 py-2.5 transition-colors sm:px-4">
       <button
         type="button"
-        onClick={() => void setTaskStatus(task.id, 'done')}
+        onClick={() => void complete()}
         aria-label={`Complete ${task.title}`}
         className="text-muted-foreground hover:bg-success/10 hover:text-success relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors sm:size-10"
       >
@@ -301,6 +316,11 @@ function AgendaTaskRow({
           role="img"
           aria-label={task.priority === 3 ? 'Critical priority' : 'Important priority'}
         />
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-destructive basis-full text-xs">
+          {error}
+        </p>
       ) : null}
     </li>
   );
