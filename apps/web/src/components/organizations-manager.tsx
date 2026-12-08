@@ -131,13 +131,22 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
   // restores it, so ask for a second activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
-  function handleArchive() {
+  // The archive used to be fired and forgotten, so a rejected write was an
+  // unhandled rejection and the lane simply stayed with nothing said.
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+
+  async function handleArchive() {
     if (!confirmingArchive) {
       setConfirmingArchive(true);
       return;
     }
     setConfirmingArchive(false);
-    void archiveOrganization(org.id);
+    setArchiveError(null);
+    try {
+      await archiveOrganization(org.id);
+    } catch (err) {
+      setArchiveError(saveErrorMessage('Could not archive this organization.', err));
+    }
   }
 
   if (editing) {
@@ -154,7 +163,7 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
   }
 
   return (
-    <div className="surface-flat group flex min-w-0 items-center gap-2 px-3 py-2">
+    <div className="surface-flat group flex min-w-0 flex-wrap items-center gap-2 px-3 py-2">
       <span
         aria-hidden
         className="size-3 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]"
@@ -175,7 +184,7 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
       </button>
       <button
         type="button"
-        onClick={handleArchive}
+        onClick={() => void handleArchive()}
         onBlur={() => setConfirmingArchive(false)}
         aria-label={
           confirmingArchive
@@ -192,6 +201,11 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
       >
         <Archive className="size-3.5" aria-hidden />
       </button>
+      {archiveError ? (
+        <p role="alert" className="text-destructive basis-full text-xs">
+          {archiveError}
+        </p>
+      ) : null}
     </div>
   );
 }
