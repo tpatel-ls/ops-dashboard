@@ -151,13 +151,22 @@ function DomainCard({ domain }: { domain: Domain }) {
   // here. Ask for a second activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
-  function handleArchive() {
+  // The archive used to be fired and forgotten, so a rejected write was an
+  // unhandled rejection and the domain simply stayed with nothing said.
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+
+  async function handleArchive() {
     if (!confirmingArchive) {
       setConfirmingArchive(true);
       return;
     }
     setConfirmingArchive(false);
-    void archiveDomain(domain.id);
+    setArchiveError(null);
+    try {
+      await archiveDomain(domain.id);
+    } catch (err) {
+      setArchiveError(saveErrorMessage('Could not archive this domain.', err));
+    }
   }
 
   if (editing) {
@@ -207,6 +216,11 @@ function DomainCard({ domain }: { domain: Domain }) {
             {counts?.tasks ?? 0} open task{counts?.tasks !== 1 ? 's' : ''}
           </span>
         </div>
+        {archiveError ? (
+          <p role="alert" className="text-destructive mt-2 text-xs">
+            {archiveError}
+          </p>
+        ) : null}
       </div>
       {!domain.archivedAt ? (
         <div className="flex items-center gap-1 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
@@ -221,7 +235,7 @@ function DomainCard({ domain }: { domain: Domain }) {
           </button>
           <button
             type="button"
-            onClick={handleArchive}
+            onClick={() => void handleArchive()}
             onBlur={() => setConfirmingArchive(false)}
             className={cn(
               'inline-flex size-9 items-center justify-center rounded-md',
