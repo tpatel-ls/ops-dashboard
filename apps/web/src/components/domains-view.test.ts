@@ -97,3 +97,19 @@ describe('DomainsView edit focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Health' }));
   });
 });
+
+describe('DomainsView archive failure', () => {
+  it('reports an archive that fails instead of doing nothing', async () => {
+    mocks.domains = [{ id: 'd1', name: 'Health', color: '#888888' }];
+    mocks.archiveDomain.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(DomainsView));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Health' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Archive Health. Activate again to confirm' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not archive this domain. Database closed',
+    );
+  });
+});
