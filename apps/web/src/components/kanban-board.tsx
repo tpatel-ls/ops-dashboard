@@ -55,6 +55,9 @@ const KANBAN_SCREEN_READER_INSTRUCTIONS = {
     'Press Enter to open this task, where its status can be changed. Dragging between columns needs a pointer.',
 };
 
+/** Moves a task to a status and reports a failure on the board. */
+type MoveTask = (taskId: string, status: Task['status']) => Promise<void>;
+
 export function KanbanBoard() {
   const today = useToday();
   const data = useLiveQuery(async () => {
@@ -94,6 +97,20 @@ export function KanbanBoard() {
     return scopedTasks.filter((task) => simpleKanbanColumn(task.status) === columnId);
   }
 
+  // Every status write on the board (a drop, a card's check, a lane arrow)
+  // used to be fired and forgotten, so a rejected write was an unhandled
+  // rejection and the card simply stayed in its lane with nothing said.
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  async function moveTask(taskId: string, status: Task['status']) {
+    setMoveError(null);
+    try {
+      await setTaskStatus(taskId, status);
+    } catch (err) {
+      setMoveError(saveErrorMessage('Could not move this task.', err));
+    }
+  }
+
   function onDragEnd(event: DragEndEvent) {
     if (!event.over) return;
     const taskId = String(event.active.id);
@@ -101,7 +118,7 @@ export function KanbanBoard() {
     if (!task) return;
     const columnId = String(event.over.id) as SimpleKanbanColumnId;
     const status = statusForKanbanDrop(task.status, columnId);
-    if (status) void setTaskStatus(taskId, status);
+    if (status) void moveTask(taskId, status);
   }
 
   return (
@@ -115,6 +132,11 @@ export function KanbanBoard() {
           {scopedTasks.length} {scopedTasks.length === 1 ? 'task' : 'tasks'}
         </span>
       </div>
+      {moveError ? (
+        <p role="alert" className="text-destructive px-1 text-xs">
+          {moveError}
+        </p>
+      ) : null}
       <DndContext
         sensors={sensors}
         onDragEnd={onDragEnd}
@@ -135,6 +157,7 @@ export function KanbanBoard() {
               addOverrides={addOverrides}
               position={index + 1}
               today={today}
+              onMove={moveTask}
             />
           ))}
         </div>
@@ -152,6 +175,7 @@ function KanbanColumn({
   addOverrides,
   position,
   today,
+  onMove,
 }: {
   column: SimpleKanbanColumn;
   tasks: Task[];
@@ -161,6 +185,7 @@ function KanbanColumn({
   addOverrides: Partial<Task>;
   position: number;
   today: string;
+  onMove: MoveTask;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id, data: { label: column.label } });
   const [title, setTitle] = useState('');
@@ -227,6 +252,7 @@ function KanbanColumn({
               organizationId={taskLane(task, projectsMap)}
               organizationsMap={organizationsMap}
               showOrganization={showOrganization}
+              onMove={onMove}
               today={today}
             />
           ))
@@ -287,6 +313,7 @@ function KanbanCard({
   organizationsMap,
   showOrganization,
   today,
+  onMove,
 }: {
   task: Task;
   project?: Project;
@@ -295,6 +322,7 @@ function KanbanCard({
   showOrganization: boolean;
   /** The current local day, from the board's `useToday()`. */
   today: string;
+  onMove: MoveTask;
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
@@ -354,7 +382,7 @@ function KanbanCard({
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            void setTaskStatus(task.id, task.status === 'done' ? 'todo' : 'done');
+            void onMove(task.id, task.status === 'done' ? 'todo' : 'done');
           }}
           aria-label={
             task.status === 'done' ? `Move ${task.title} to To do` : `Complete ${task.title}`
@@ -437,6 +465,7 @@ function KanbanCard({
             task={task}
             column={previousColumn}
             direction="previous"
+            onMove={onMove}
             icon={<ChevronLeft className="size-4" aria-hidden />}
           />
         ) : null}
@@ -445,6 +474,7 @@ function KanbanCard({
             task={task}
             column={nextColumn}
             direction="next"
+            onMove={onMove}
             icon={<ChevronRight className="size-4" aria-hidden />}
           />
         ) : null}
@@ -458,11 +488,13 @@ function BoardMoveButton({
   column,
   direction,
   icon,
+  onMove,
 }: {
   task: Task;
   column: SimpleKanbanColumnId;
   direction: 'previous' | 'next';
   icon: React.ReactNode;
+  onMove: MoveTask;
 }) {
   const label = SIMPLE_KANBAN_COLUMNS.find((candidate) => candidate.id === column)?.label ?? column;
   return (
@@ -471,7 +503,7 @@ function BoardMoveButton({
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
-        void setTaskStatus(task.id, statusForSimpleKanbanColumn(column));
+        void onMove(task.id, statusForSimpleKanbanColumn(column));
       }}
       aria-label={`Move ${task.title} to ${label}`}
       title={`Move to ${label}`}

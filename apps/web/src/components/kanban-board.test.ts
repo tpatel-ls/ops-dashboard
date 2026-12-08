@@ -4,13 +4,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ addTask: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  addTask: vi.fn(),
+  setTaskStatus: vi.fn(),
+  tasks: [] as unknown[],
+}));
 vi.mock('dexie-react-hooks', () => ({
-  useLiveQuery: () => ({ tasks: [], projects: [], organizations: [] }),
+  useLiveQuery: () => ({ tasks: mocks.tasks, projects: [], organizations: [] }),
 }));
 vi.mock('@/lib/tasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/tasks')>()),
   addTask: mocks.addTask,
+  setTaskStatus: mocks.setTaskStatus,
 }));
 
 const { KanbanBoard } = await import('./kanban-board');
@@ -24,6 +29,8 @@ function blurWhileSaving() {
 afterEach(() => {
   cleanup();
   mocks.addTask.mockReset();
+  mocks.setTaskStatus.mockReset();
+  mocks.tasks = [];
 });
 
 async function addToFirstLane(text: string) {
@@ -68,5 +75,45 @@ describe('KanbanBoard column counts', () => {
     for (const name of ['To do', 'In progress', 'Done']) {
       expect(within(screen.getByRole('region', { name })).getByText('0 tasks')).toBeTruthy();
     }
+  });
+});
+
+describe('KanbanBoard move failure', () => {
+  const task = {
+    id: 't1',
+    title: 'Write brief',
+    status: 'todo',
+    priority: 0,
+    tags: [],
+    reminders: [],
+    checklist: [],
+    order: 0,
+    createdAt: '2026-11-01T12:00:00.000Z',
+    updatedAt: '2026-11-01T12:00:00.000Z',
+    version: 1,
+    deviceId: 'test',
+  };
+
+  it('reports a completion that fails instead of doing nothing', async () => {
+    mocks.tasks = [task];
+    mocks.setTaskStatus.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(KanbanBoard));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Write brief' }));
+
+    expect(mocks.setTaskStatus).toHaveBeenCalledWith('t1', 'done');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not move this task. Database closed',
+    );
+  });
+
+  it('reports a lane move that fails', async () => {
+    mocks.tasks = [task];
+    mocks.setTaskStatus.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(KanbanBoard));
+    fireEvent.click(screen.getByRole('button', { name: /^Move Write brief to (?!To do)/ }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not move this task. Database closed',
+    );
   });
 });
