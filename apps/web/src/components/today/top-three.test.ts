@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@ops-dashboard/core';
@@ -24,13 +24,17 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({ tasks: { toArray: async () => tasks } }),
 }));
-vi.mock('@/lib/tasks', () => ({ setTaskStatus: vi.fn(), updateTask: vi.fn() }));
+const setTaskStatus = vi.fn();
+const updateTask = vi.fn();
+vi.mock('@/lib/tasks', () => ({ setTaskStatus, updateTask }));
 
 const { TopThree } = await import('./top-three');
 
 afterEach(() => {
   cleanup();
   tasks = [];
+  setTaskStatus.mockReset();
+  updateTask.mockReset();
 });
 
 describe('TopThree', () => {
@@ -63,5 +67,32 @@ describe('TopThree slot count', () => {
     render(createElement(TopThree));
 
     expect(await screen.findByText('1 of 3 slots filled')).toBeTruthy();
+  });
+});
+
+describe('TopThree write failures', () => {
+  it('reports a completion that fails instead of doing nothing', async () => {
+    setTaskStatus.mockRejectedValueOnce(new Error('Database closed'));
+    tasks = [{ id: 't1', title: 'Pay invoice', status: 'todo', starred: true }];
+    render(createElement(TopThree));
+    fireEvent.click(await screen.findByRole('button', { name: 'Complete Pay invoice' }));
+
+    expect(setTaskStatus).toHaveBeenCalledWith('t1', 'done');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not complete this task. Database closed',
+    );
+  });
+
+  it('reports an unstar that fails', async () => {
+    updateTask.mockRejectedValueOnce(new Error('Database closed'));
+    tasks = [{ id: 't1', title: 'Pay invoice', status: 'todo', starred: true }];
+    render(createElement(TopThree));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remove Pay invoice from daily mission' }),
+    );
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not remove this task from the daily mission. Database closed',
+    );
   });
 });

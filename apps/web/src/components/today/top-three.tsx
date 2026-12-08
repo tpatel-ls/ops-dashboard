@@ -1,6 +1,7 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
 import { Check, Star } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import { setTaskStatus, updateTask } from '@/lib/tasks';
@@ -8,6 +9,7 @@ import { useAppStore } from '@/lib/app-store';
 import { hapticSuccess } from '@/lib/haptics';
 import { DAILY_MISSION_SLOTS, dailyMissionTasks } from '@/lib/task-dates';
 import { cn } from '@ops-dashboard/ui';
+import { saveErrorMessage } from '@/lib/save-error';
 
 const PRIORITY_COLOR: Record<number, string> = {
   0: 'transparent',
@@ -22,6 +24,19 @@ export function TopThree() {
   });
 
   const openEdit = useAppStore((s) => s.openEdit);
+
+  // Completing and unstarring used to be fired and forgotten, so a rejected
+  // write was an unhandled rejection and the task simply stayed pinned.
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(write: () => Promise<unknown>, failure: string) {
+    setError(null);
+    try {
+      await write();
+    } catch (err) {
+      setError(saveErrorMessage(failure, err));
+    }
+  }
 
   return (
     <section>
@@ -41,6 +56,12 @@ export function TopThree() {
           </span>
         ) : null}
       </div>
+
+      {error ? (
+        <p role="alert" className="text-destructive mb-2 text-xs">
+          {error}
+        </p>
+      ) : null}
 
       {tasks === undefined ? (
         <div className="surface-flat h-[96px] animate-pulse" />
@@ -86,7 +107,7 @@ export function TopThree() {
                   type="button"
                   onClick={() => {
                     hapticSuccess();
-                    void setTaskStatus(task.id, 'done');
+                    void run(() => setTaskStatus(task.id, 'done'), 'Could not complete this task.');
                   }}
                   className="border-border-strong hover:border-primary hover:bg-primary/10 hover:text-primary inline-flex size-9 shrink-0 items-center justify-center rounded-full border text-transparent transition-all"
                   aria-label={`Complete ${task.title}`}
@@ -105,7 +126,12 @@ export function TopThree() {
                 {/* unstar button */}
                 <button
                   type="button"
-                  onClick={() => updateTask(task.id, { starred: false })}
+                  onClick={() =>
+                    void run(
+                      () => updateTask(task.id, { starred: false }),
+                      'Could not remove this task from the daily mission.',
+                    )
+                  }
                   className="text-primary hover:bg-accent inline-flex size-9 shrink-0 items-center justify-center rounded-md opacity-80 transition-colors hover:opacity-100"
                   aria-label={`Remove ${task.title} from daily mission`}
                 >
