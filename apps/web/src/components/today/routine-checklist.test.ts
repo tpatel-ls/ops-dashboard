@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { todayIso } from '@ops-dashboard/core';
@@ -38,6 +38,12 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   }),
 }));
 
+const toggleRoutineCheck = vi.fn();
+vi.mock('@/lib/routines', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/routines')>()),
+  toggleRoutineCheck,
+}));
+
 const { RoutineChecklist } = await import('./routine-checklist');
 
 afterEach(() => {
@@ -45,6 +51,7 @@ afterEach(() => {
   vi.useRealTimers();
   routines = [];
   checks = [];
+  toggleRoutineCheck.mockReset();
 });
 
 describe('RoutineChecklist', () => {
@@ -151,5 +158,20 @@ describe('RoutineChecklist group counts', () => {
     render(createElement(RoutineChecklist));
 
     expect(await screen.findByText('1 of 2 routines done')).toBeTruthy();
+  });
+});
+
+describe('RoutineChecklist check failure', () => {
+  it('reports a check-in that fails instead of doing nothing', async () => {
+    toggleRoutineCheck.mockRejectedValueOnce(new Error('Database closed'));
+    routines = [{ id: 'r1', startDate: '2026-01-01', name: 'Stretch', timeOfDay: 'morning' }];
+
+    render(createElement(RoutineChecklist));
+    fireEvent.click(await screen.findByRole('button', { name: 'Check: Stretch' }));
+
+    expect(toggleRoutineCheck).toHaveBeenCalledWith('r1', todayIso(), true);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "Could not update today's check-in. Database closed",
+    );
   });
 });
