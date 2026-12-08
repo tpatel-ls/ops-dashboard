@@ -1,6 +1,7 @@
 'use client';
 
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
 import { Check, Flame } from 'lucide-react';
 import { getDb, localDay } from '@ops-dashboard/core';
 import { useToday } from '@/lib/use-today';
@@ -10,6 +11,7 @@ import { hapticSuccess, hapticTap } from '@/lib/haptics';
 import { knownValue } from '@/lib/known-value';
 import { cn } from '@ops-dashboard/ui';
 import { countLabel } from '@/lib/count-label';
+import { saveErrorMessage } from '@/lib/save-error';
 
 const TIME_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
 const TIME_LABEL: Record<TimeOfDay, string> = {
@@ -21,6 +23,19 @@ const TIME_LABEL: Record<TimeOfDay, string> = {
 
 export function RoutineChecklist() {
   const today = useToday();
+
+  // The check used to be fired and forgotten, so a rejected write was an
+  // unhandled rejection and the box simply stayed as it was with nothing said.
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggleCheck(routineId: string, done: boolean) {
+    setError(null);
+    try {
+      await toggleRoutineCheck(routineId, today, done);
+    } catch (err) {
+      setError(saveErrorMessage("Could not update today's check-in.", err));
+    }
+  }
 
   const data = useLiveQuery(async () => {
     const db = getDb();
@@ -105,6 +120,12 @@ export function RoutineChecklist() {
         ) : null}
       </div>
 
+      {error ? (
+        <p role="alert" className="text-destructive mx-4 mt-2 text-xs">
+          {error}
+        </p>
+      ) : null}
+
       {!hasAny ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-1.5 p-8 text-center">
           <span className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
@@ -149,7 +170,7 @@ export function RoutineChecklist() {
                             onClick={() => {
                               if (checkedToday) hapticTap();
                               else hapticSuccess();
-                              void toggleRoutineCheck(routine.id, today, !checkedToday);
+                              void toggleCheck(routine.id, !checkedToday);
                             }}
                             className={cn(
                               'inline-flex size-5 shrink-0 items-center justify-center rounded-full border transition-all',
