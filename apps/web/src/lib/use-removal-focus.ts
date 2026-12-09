@@ -4,6 +4,12 @@ import { useEffect, useRef } from 'react';
 
 const TARGET = '[data-removal-focus]';
 
+function groupTargets(container: HTMLElement, group: string): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(TARGET)).filter(
+    (element) => element.dataset.removalFocus === group,
+  );
+}
+
 /**
  * Keeps keyboard focus in a list when the focused row removes itself.
  *
@@ -16,37 +22,40 @@ const TARGET = '[data-removal-focus]';
  * to an element that can take focus (`tabIndex={-1}`), and call `remember`
  * with the clicked button before the write. When `items` next changes and
  * focus has fallen to the body, the button now at the same position (or the
- * last one) is focused, or the container once the list is empty.
+ * last one) is focused, or the container once the list is empty. A row with
+ * several actions gives each its own value (`data-removal-focus="delete"`),
+ * so focus lands on the same action in the next row.
  */
 export function useRemovalFocus<T extends HTMLElement>(items: unknown) {
   const containerRef = useRef<T>(null);
-  const pendingIndex = useRef<number | null>(null);
+  const pending = useRef<{ group: string; index: number } | null>(null);
 
   useEffect(() => {
-    const index = pendingIndex.current;
+    const removal = pending.current;
     const container = containerRef.current;
-    if (index === null || !container) return;
+    if (removal === null || !container) return;
     const active = document.activeElement;
     if (active && active !== document.body) {
       // The row is still there (or focus moved on); wait for the next change
-      // only while the remembered button is still the one focused.
-      if (!container.contains(active)) pendingIndex.current = null;
+      // only while focus stays inside the list.
+      if (!container.contains(active)) pending.current = null;
       return;
     }
-    pendingIndex.current = null;
-    const targets = Array.from(container.querySelectorAll<HTMLElement>(TARGET));
-    (targets[Math.min(index, targets.length - 1)] ?? container).focus();
+    pending.current = null;
+    const targets = groupTargets(container, removal.group);
+    (targets[Math.min(removal.index, targets.length - 1)] ?? container).focus();
   }, [items]);
 
   function remember(target: HTMLElement) {
     const container = containerRef.current;
     if (!container) return;
-    const index = Array.from(container.querySelectorAll(TARGET)).indexOf(target);
-    pendingIndex.current = index === -1 ? 0 : index;
+    const group = target.dataset.removalFocus ?? '';
+    const index = groupTargets(container, group).indexOf(target);
+    pending.current = { group, index: Math.max(index, 0) };
   }
 
   function forget() {
-    pendingIndex.current = null;
+    pending.current = null;
   }
 
   return { containerRef, remember, forget };

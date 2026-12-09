@@ -22,6 +22,7 @@ import { cn } from '@ops-dashboard/ui';
 import { useAppStore } from '@/lib/app-store';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useNow } from '@/lib/use-now';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
 
@@ -78,7 +79,20 @@ const CAPTURE_FILTERS: Array<{ id: CaptureFilter; label: string }> = [
 /* Row                                                                  */
 /* ------------------------------------------------------------------ */
 
-function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
+interface RemovalFocus {
+  remember: (trigger: HTMLElement) => void;
+  forget: () => void;
+}
+
+function CaptureRow({
+  cap,
+  now,
+  removalFocus,
+}: {
+  cap: Capture;
+  now: Date;
+  removalFocus: RemovalFocus;
+}) {
   // Every other delete in the app asks for a second activation. A pending
   // capture's raw text is the only copy of what was captured, and one stray
   // click removed it with no undo.
@@ -88,22 +102,26 @@ function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
   // unhandled rejection and the capture stayed in the queue with nothing said.
   const [error, setError] = useState<string | null>(null);
 
-  async function run(write: () => Promise<unknown>, failure: string) {
+  async function run(trigger: HTMLElement, write: () => Promise<unknown>, failure: string) {
     setError(null);
+    // A dismissed capture leaves the Pending list and a deleted one leaves
+    // every list, taking the focused button with it.
+    removalFocus.remember(trigger);
     try {
       await write();
     } catch (err) {
+      removalFocus.forget();
       setError(saveErrorMessage(failure, err));
     }
   }
 
-  function handleDelete() {
+  function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
     }
     setConfirmingDelete(false);
-    void run(() => deleteCapture(cap.id), 'Could not delete this capture.');
+    void run(event.currentTarget, () => deleteCapture(cap.id), 'Could not delete this capture.');
   }
 
   // Synced rows are not validated, so the route type and status can be values
@@ -184,8 +202,13 @@ function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
             type="button"
             title="Dismiss"
             aria-label={`Dismiss capture: ${captureLabel}`}
-            onClick={() =>
-              void run(() => dismissCapture(cap.id), 'Could not dismiss this capture.')
+            data-removal-focus="dismiss"
+            onClick={(event) =>
+              void run(
+                event.currentTarget,
+                () => dismissCapture(cap.id),
+                'Could not dismiss this capture.',
+              )
             }
             className="text-subtle-foreground hover:bg-bg-sunken hover:text-foreground flex size-10 items-center justify-center rounded-md sm:size-8"
           >
@@ -200,6 +223,7 @@ function CaptureRow({ cap, now }: { cap: Capture; now: Date }) {
               ? `Delete capture: ${captureLabel}. Activate again to confirm`
               : `Delete capture: ${captureLabel}`
           }
+          data-removal-focus="delete"
           onClick={handleDelete}
           onBlur={() => setConfirmingDelete(false)}
           className={cn(
@@ -237,6 +261,7 @@ export default function InboxPage() {
   const visibleCaptures = captures?.filter(
     (capture) => filter === 'all' || capture.status === filter,
   );
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(visibleCaptures);
 
   const meta =
     pending > 0 ? (
@@ -254,47 +279,54 @@ export default function InboxPage() {
       compactHeader
       fullWidth
     >
-      {captures === undefined ? (
-        <SkeletonRows />
-      ) : captures.length === 0 ? (
-        <EmptyState onCapture={() => openWorkLogger('task')} />
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div
-            role="group"
-            aria-label="Inbox status"
-            className="bg-bg-sunken grid grid-cols-4 gap-0.5 rounded-lg border p-0.5 sm:w-fit"
-          >
-            {CAPTURE_FILTERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={filter === item.id}
-                onClick={() => setFilter(item.id)}
-                className={cn(
-                  'min-h-10 rounded-md px-2 text-[11px] font-medium transition-colors sm:min-h-8 sm:px-3 sm:text-xs',
-                  filter === item.id
-                    ? 'bg-card text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          {visibleCaptures?.length ? (
-            <ul className="flex flex-col gap-2">
-              {visibleCaptures.map((cap) => (
-                <CaptureRow key={cap.id} cap={cap} now={now} />
+      <div ref={containerRef} tabIndex={-1}>
+        {captures === undefined ? (
+          <SkeletonRows />
+        ) : captures.length === 0 ? (
+          <EmptyState onCapture={() => openWorkLogger('task')} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div
+              role="group"
+              aria-label="Inbox status"
+              className="bg-bg-sunken grid grid-cols-4 gap-0.5 rounded-lg border p-0.5 sm:w-fit"
+            >
+              {CAPTURE_FILTERS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={filter === item.id}
+                  onClick={() => setFilter(item.id)}
+                  className={cn(
+                    'min-h-10 rounded-md px-2 text-[11px] font-medium transition-colors sm:min-h-8 sm:px-3 sm:text-xs',
+                    filter === item.id
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {item.label}
+                </button>
               ))}
-            </ul>
-          ) : (
-            <div className="text-muted-foreground flex min-h-32 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
-              No {filter} captures.
             </div>
-          )}
-        </div>
-      )}
+            {visibleCaptures?.length ? (
+              <ul className="flex flex-col gap-2">
+                {visibleCaptures.map((cap) => (
+                  <CaptureRow
+                    key={cap.id}
+                    cap={cap}
+                    now={now}
+                    removalFocus={{ remember, forget }}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <div className="text-muted-foreground flex min-h-32 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
+                No {filter} captures.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </ViewShell>
   );
 }
