@@ -20,6 +20,8 @@ import { safeTaskPriority } from '@/lib/task-query';
 import { cn } from '@ops-dashboard/ui';
 import { useLiveSettings } from '@/lib/use-settings';
 import { useToday } from '@/lib/use-today';
+import { countLabel } from '@/lib/count-label';
+import { saveErrorMessage } from '@/lib/save-error';
 
 type Phase = 'focus' | 'break';
 
@@ -58,22 +60,42 @@ export function FocusMode() {
   const elapsedRef = useRef(0);
   const deadlineRef = useRef<number | null>(null);
 
-  const recordFocusTime = useCallback(async () => {
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  /**
+   * Add the session to the task's focus time. Returns why that failed, or
+   * null. A rejection used to escape `endSession` before it closed the
+   * overlay, so with storage full Exit, End, and Escape all did nothing and
+   * the full-screen dialog could not be left without a reload.
+   */
+  const recordFocusTime = useCallback(async (): Promise<string | null> => {
     const elapsedMs = elapsedSessionMs(elapsedRef.current, startedRef.current, Date.now());
     const elapsed = elapsedSessionMinutes(elapsedMs);
     startedRef.current = null;
     elapsedRef.current = 0;
-    if (!activeId || elapsed === 0) return;
-    const task = await getDb().tasks.get(activeId);
-    if (task) {
+    if (!activeId || elapsed === 0) return null;
+    let title: string | undefined;
+    try {
+      const task = await getDb().tasks.get(activeId);
+      if (!task) return null;
+      title = task.title;
       await updateTask(activeId, {
         actualMinutes: accumulatedFocusMinutes(task.actualMinutes, elapsedMs),
       });
+      return null;
+    } catch (err) {
+      const time = countLabel(elapsed, 'minute');
+      return saveErrorMessage(
+        title
+          ? `Could not save ${time} of focus time to "${title}".`
+          : `Could not save ${time} of focus time.`,
+        err,
+      );
     }
   }, [activeId]);
 
   const completePhase = useCallback(async () => {
-    if (phase === 'focus') await recordFocusTime();
+    if (phase === 'focus') setSaveError(await recordFocusTime());
     else {
       startedRef.current = null;
       elapsedRef.current = 0;
@@ -88,11 +110,18 @@ export function FocusMode() {
 
   const endSession = useCallback(async () => {
     setRunning(false);
-    if (phase === 'focus') await recordFocusTime();
-    else {
+    if (phase === 'focus') {
+      // The session is already cleared, so a second exit leaves at once.
+      const failure = await recordFocusTime();
+      if (failure) {
+        setSaveError(`${failure} Exit again to leave without saving it.`);
+        return;
+      }
+    } else {
       startedRef.current = null;
       elapsedRef.current = 0;
     }
+    setSaveError(null);
     setPhase('focus');
     setActiveId(null);
     setSecondsLeft(focusMin * 60);
@@ -216,6 +245,15 @@ export function FocusMode() {
           <span className="live-dot size-1.5 rounded-full bg-current" aria-hidden />
           {phase === 'focus' ? 'Focus' : 'Break'} session
         </div>
+
+        {saveError ? (
+          <p
+            role="alert"
+            className="bg-card text-destructive max-w-md rounded-md border px-3 py-2 text-center text-sm"
+          >
+            {saveError}
+          </p>
+        ) : null}
 
         <div className="relative size-60 sm:size-72">
           <svg viewBox="0 0 100 100" className="size-full -rotate-90">
