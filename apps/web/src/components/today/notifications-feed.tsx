@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Bell, Check, CheckCheck } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -10,6 +11,7 @@ import {
   notificationAge,
 } from '@/lib/feed';
 import { cn } from '@ops-dashboard/ui';
+import { saveErrorMessage } from '@/lib/save-error';
 import { useNow } from '@/lib/use-now';
 
 const KIND_LABEL: Record<string, string> = {
@@ -29,6 +31,18 @@ export function NotificationsFeed() {
     return { items: unread.slice(0, 5), unreadCount: unread.length };
   });
   const notifications = feed?.items;
+  // Both writes used to be fired and forgotten, so a failed one left the
+  // notification in place with no word of why and an unhandled rejection.
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(write: () => Promise<unknown>, failure: string) {
+    setError(null);
+    try {
+      await write();
+    } catch (err) {
+      setError(saveErrorMessage(failure, err));
+    }
+  }
 
   return (
     <section
@@ -52,7 +66,9 @@ export function NotificationsFeed() {
         {notifications && notifications.length > 0 ? (
           <button
             type="button"
-            onClick={() => markAllNotificationsRead()}
+            onClick={() =>
+              void run(markAllNotificationsRead, 'Could not mark every notification as read.')
+            }
             className="text-muted-foreground hover:bg-accent hover:text-foreground ml-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] transition-colors"
           >
             <CheckCheck className="size-3" aria-hidden />
@@ -63,6 +79,12 @@ export function NotificationsFeed() {
           </button>
         ) : null}
       </div>
+
+      {error ? (
+        <p role="alert" className="text-destructive border-b px-4 py-2 text-xs">
+          {error}
+        </p>
+      ) : null}
 
       {notifications && notifications.length > 0 ? (
         <>
@@ -91,7 +113,12 @@ export function NotificationsFeed() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => markNotificationRead(n.id)}
+                  onClick={() =>
+                    void run(
+                      () => markNotificationRead(n.id),
+                      `Could not mark "${n.title}" as read.`,
+                    )
+                  }
                   className="text-muted-foreground hover:bg-accent hover:text-foreground mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors"
                   aria-label={`Mark as read: ${n.title}`}
                 >
