@@ -129,4 +129,46 @@ describe('ChatPanel messages', () => {
     expect(log.textContent).toContain('You: What is overdue?');
     expect(log.textContent).toContain('Assistant: Nothing is overdue.');
   });
+
+  it('jumps to the newest message instead of animating when motion is reduced', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const matchMedia = vi.fn((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    render(
+      createElement(ChatPanel, {
+        messages: [{ id: 'q', role: 'user', text: 'What is overdue?' }],
+        input: '',
+        onInputChange: vi.fn(),
+        onSubmit: vi.fn(),
+        loading: false,
+      }),
+    );
+    vi.unstubAllGlobals();
+
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'auto' });
+  });
+
+  it('animates the scroll to the newest message otherwise', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false })),
+    );
+    render(
+      createElement(ChatPanel, {
+        messages: [{ id: 'q', role: 'user', text: 'What is overdue?' }],
+        input: '',
+        onInputChange: vi.fn(),
+        onSubmit: vi.fn(),
+        loading: false,
+      }),
+    );
+    vi.unstubAllGlobals();
+
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth' });
+  });
 });
