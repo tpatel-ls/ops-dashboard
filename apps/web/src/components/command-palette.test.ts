@@ -45,6 +45,39 @@ describe('CommandPalette create task', () => {
   });
 });
 
+describe('CommandPalette reopen', () => {
+  async function failAdd() {
+    act(() => useAppStore.getState().openPalette());
+    const view = render(createElement(CommandPalette));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'x'.repeat(501) } });
+    fireEvent.click(await screen.findByText('Create task'));
+    await screen.findByRole('alert');
+    return view;
+  }
+
+  function reopen() {
+    act(() => useAppStore.getState().openPalette());
+    expect((screen.getByRole('combobox') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+  }
+
+  it('starts empty after closing with the close button', async () => {
+    await failAdd();
+    fireEvent.click(screen.getByRole('button', { name: 'Close command palette' }));
+    expect(useAppStore.getState().paletteOpen).toBe(false);
+
+    reopen();
+  });
+
+  it('starts empty after closing with Escape', async () => {
+    await failAdd();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useAppStore.getState().paletteOpen).toBe(false);
+
+    reopen();
+  });
+});
+
 describe('CommandPalette static entries', () => {
   it('narrows the jump, context, and action entries to the query', () => {
     act(() => useAppStore.getState().openPalette());
