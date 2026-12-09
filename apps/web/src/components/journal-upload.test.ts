@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -227,5 +227,65 @@ describe('JournalUpload photo checks', () => {
       'That photo format is not supported. Choose a JPEG, PNG, GIF, or WebP image.',
     );
     expect(fetchWithTimeout).not.toHaveBeenCalled();
+  });
+});
+
+describe('JournalUpload photo reading', () => {
+  // A FileReader whose loads the test finishes by hand, in any order.
+  const readers: Array<{ file: Blob; finish: () => void }> = [];
+  class ManualReader {
+    onload: ((event: { target: { result: string } }) => void) | null = null;
+    readAsDataURL(file: Blob) {
+      readers.push({
+        file,
+        finish: () =>
+          this.onload?.({ target: { result: `data:${file.type};base64,${(file as File).name}` } }),
+      });
+    }
+  }
+
+  function setup() {
+    readers.length = 0;
+    vi.stubGlobal('FileReader', ManualReader);
+    // jsdom has no object URLs for the preview.
+    URL.createObjectURL = () => 'blob:x';
+    URL.revokeObjectURL = () => {};
+    render(createElement(JournalUpload));
+    fireEvent.click(screen.getByRole('button', { name: /Upload photo/ }));
+    const input = screen.getByLabelText('Journal image') as HTMLInputElement;
+    const choose = (name: string, type: string) =>
+      act(() => {
+        fireEvent.change(input, { target: { files: [new File(['x'], name, { type })] } });
+      });
+    const analyse = () =>
+      screen.getByRole('button', { name: /Analyse with AI/ }) as HTMLButtonElement;
+    return { choose, analyse };
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not offer the previous photo while a newly chosen one is read', () => {
+    const { choose, analyse } = setup();
+    choose('first.png', 'image/png');
+    act(() => readers[0]!.finish());
+    expect(analyse().disabled).toBe(false);
+
+    choose('second.jpg', 'image/jpeg');
+
+    expect(analyse().disabled).toBe(true);
+  });
+
+  it('sends the photo chosen last even when an earlier read finishes later', async () => {
+    fetchWithTimeout.mockResolvedValue({ status: 200, json: async () => ({ ok: false }) });
+    const { choose, analyse } = setup();
+    choose('first.png', 'image/png');
+    choose('second.jpg', 'image/jpeg');
+    act(() => readers[1]!.finish());
+    act(() => readers[0]!.finish());
+
+    await act(async () => fireEvent.click(analyse()));
+
+    const body = JSON.parse(fetchWithTimeout.mock.calls[0]![1].body as string);
+    expect(body).toMatchObject({ imageBase64: 'second.jpg', mediaType: 'image/jpeg' });
   });
 });
