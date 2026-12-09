@@ -29,6 +29,10 @@ export function WhiteboardEditor({ id }: { id: string }) {
   // who stops editing after a failed save (a full storage quota, say) was never
   // told the board on screen is not the one on disk.
   const [saveFailed, setSaveFailed] = useState(false);
+  // The canvas shows an empty board when the stored one cannot be loaded and
+  // then never saves, so the drawing on disk survives. Without this notice the
+  // user would draw on a board that silently goes nowhere.
+  const [loadFailed, setLoadFailed] = useState(false);
 
   if (board === undefined) {
     return (
@@ -49,7 +53,15 @@ export function WhiteboardEditor({ id }: { id: string }) {
   return (
     <>
       {/* Above the canvas, not over it, so it never covers the tldraw menus. */}
-      {saveFailed ? (
+      {loadFailed ? (
+        <p
+          role="alert"
+          className="bg-destructive/10 text-destructive border-destructive/30 mb-2 rounded-md border px-3 py-2 text-xs"
+        >
+          This whiteboard could not be opened on this device, so changes here will not be saved. It
+          may have been saved by a newer version of the app: reload to update, then open it again.
+        </p>
+      ) : saveFailed ? (
         <p
           role="alert"
           className="bg-destructive/10 text-destructive border-destructive/30 mb-2 rounded-md border px-3 py-2 text-xs"
@@ -60,6 +72,7 @@ export function WhiteboardEditor({ id }: { id: string }) {
       <div className="surface relative h-[calc(100vh-180px)] overflow-hidden">
         <OpsCanvas
           initialDocument={board.document}
+          onLoadError={() => setLoadFailed(true)}
           onSnapshot={(doc) => {
             void saveSnapshot(doc).then(
               () => setSaveFailed(false),

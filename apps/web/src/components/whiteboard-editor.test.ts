@@ -18,8 +18,21 @@ vi.mock('next/dynamic', async () => {
   return {
     default:
       () =>
-      ({ onSnapshot }: { onSnapshot: (doc: unknown) => void }) =>
-        h('button', { type: 'button', onClick: () => onSnapshot({ shapes: 1 }) }, 'Draw'),
+      ({
+        onSnapshot,
+        onLoadError,
+      }: {
+        onSnapshot: (doc: unknown) => void;
+        onLoadError?: () => void;
+      }) =>
+        h('div', null, [
+          h(
+            'button',
+            { key: 'draw', type: 'button', onClick: () => onSnapshot({ shapes: 1 }) },
+            'Draw',
+          ),
+          h('button', { key: 'fail', type: 'button', onClick: () => onLoadError?.() }, 'Fail load'),
+        ]),
   };
 });
 
@@ -44,5 +57,15 @@ describe('WhiteboardEditor', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Draw' })));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(saveWhiteboard).toHaveBeenCalledWith('wb-1', { shapes: 1 });
+  });
+
+  it('says when the stored board could not be opened, so edits here are not saved', async () => {
+    render(createElement(WhiteboardEditor, { id: 'wb-1' }));
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Fail load' })));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This whiteboard could not be opened on this device, so changes here will not be saved. It may have been saved by a newer version of the app: reload to update, then open it again.',
+    );
   });
 });
