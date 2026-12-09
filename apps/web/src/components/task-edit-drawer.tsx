@@ -76,6 +76,23 @@ export function TaskEditDrawer() {
     [id],
   );
 
+  // The header's Complete button sits outside the body and its save errors,
+  // and it used to fire setTaskStatus and drop the promise. Keyed by task so
+  // a failure is not shown again on the next task the drawer opens.
+  const [completeError, setCompleteError] = useState<{ id: string; message: string } | null>(null);
+
+  async function complete(taskId: string) {
+    setCompleteError(null);
+    try {
+      await setTaskStatus(taskId, 'done');
+    } catch (err) {
+      setCompleteError({
+        id: taskId,
+        message: saveErrorMessage('Could not complete this task.', err),
+      });
+    }
+  }
+
   // Same condition as `aria-modal` and the Tab trap: hold the page still only
   // while the drawer is actually a modal sheet. Docked, the list beside it is
   // meant to stay scrollable.
@@ -125,7 +142,7 @@ export function TaskEditDrawer() {
             {task && task.status !== 'done' ? (
               <button
                 type="button"
-                onClick={() => setTaskStatus(task.id, 'done')}
+                onClick={() => void complete(task.id)}
                 className="text-success hover:bg-success/10 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium sm:min-h-9"
               >
                 <Check className="size-3.5" aria-hidden />
@@ -143,6 +160,11 @@ export function TaskEditDrawer() {
             </button>
           </div>
         </header>
+        {completeError && completeError.id === id ? (
+          <p role="alert" className="text-destructive px-4 pt-4 text-xs sm:px-5">
+            {completeError.message}
+          </p>
+        ) : null}
         {task === undefined ? (
           <div className="text-muted-foreground p-6 text-sm">Loading...</div>
         ) : task ? (
@@ -218,6 +240,15 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
     } catch (err) {
       setSaveError(saveErrorMessage('Could not save that change.', err));
       return false;
+    }
+  }
+
+  async function saveStatus(status: Task['status']): Promise<void> {
+    setSaveError(null);
+    try {
+      await setTaskStatus(task.id, status);
+    } catch (err) {
+      setSaveError(saveErrorMessage('Could not change the status.', err));
     }
   }
 
@@ -309,7 +340,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   key={s}
                   type="button"
                   aria-pressed={task.status === s}
-                  onClick={() => setTaskStatus(task.id, s)}
+                  onClick={() => void saveStatus(s)}
                   className={cn(
                     'rounded-md border px-2.5 py-1 text-xs capitalize',
                     task.status === s
