@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Organization, Project } from '@ops-dashboard/core';
+import type { Organization, Project, Task } from '@ops-dashboard/core';
 
 let liveOrganizations: Array<Partial<Organization>> = [];
 let liveProjects: Array<Partial<Project>> = [];
@@ -27,13 +27,14 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     organizations: { toArray: async () => liveOrganizations },
     projects: { get: async (id: string) => liveProjects.find((p) => p.id === id) },
     tasks: {
-      toArray: async () => [],
+      toArray: async () => projectTasks,
       where: () => ({ equals: () => ({ toArray: async () => liveTasks }) }),
     },
     workLogs: { toArray: async () => [] },
   }),
 }));
 let liveTasks: Array<{ id: string; deletedAt?: string }> = [];
+let projectTasks: Array<Partial<Task>> = [];
 const logWork = vi.fn();
 const addTaskToProject = vi.fn();
 vi.mock('@/lib/tasks', async (importOriginal) => ({
@@ -60,6 +61,7 @@ afterEach(() => {
   cleanup();
   liveOrganizations = [];
   liveProjects = [];
+  projectTasks = [];
   logWork.mockReset();
   addTaskToProject.mockReset();
 });
@@ -242,6 +244,21 @@ describe('LinkedTasksSection', () => {
       'Could not add this task. Your text is still here. Task title must contain at most 500 characters.',
     );
     expect(input.value).toBe(title);
+  });
+
+  it('reports a task checkbox toggle that fails', async () => {
+    projectTasks = [{ id: 't-1', title: 'Draft brief', status: 'todo', projectId: 'p-1' }];
+    const setTaskStatus = vi
+      .spyOn(tasksLib, 'setTaskStatus')
+      .mockRejectedValueOnce(new DOMException('Quota', 'QuotaExceededError'));
+    render(createElement(LinkedTasksSection, { project }));
+
+    const toggle = await screen.findByRole('button', { name: 'Mark as done: Draft brief' });
+    await act(async () => fireEvent.click(toggle));
+
+    expect(setTaskStatus).toHaveBeenCalledWith('t-1', 'done');
+    expect(screen.getByRole('alert').textContent).toBe('Could not complete "Draft brief".');
+    setTaskStatus.mockRestore();
   });
 
   it('returns focus to the field after a task is added', async () => {
