@@ -16,6 +16,7 @@ import {
   taskCommitmentDay,
   taskIsOverdue,
 } from '@/lib/task-dates';
+import { saveErrorMessage } from '@/lib/save-error';
 
 const PRIORITY_COLOR: Record<Priority, string> = {
   0: 'transparent',
@@ -53,6 +54,18 @@ export function OpenTasks() {
   }) ?? { tasks: undefined, projects: {}, domains: {} };
 
   const openEdit = useAppStore((s) => s.openEdit);
+  // Complete and the star were fired and forgotten, so a rejected write was
+  // an unhandled rejection and the row simply stayed as it was.
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(write: () => Promise<unknown>, failure: string) {
+    setError(null);
+    try {
+      await write();
+    } catch (err) {
+      setError(saveErrorMessage(failure, err));
+    }
+  }
   const summary = tasks === undefined ? null : summarizeOpenTasks(tasks, today);
 
   return (
@@ -81,6 +94,12 @@ export function OpenTasks() {
           </span>
         </button>
       </h2>
+
+      {error ? (
+        <p role="alert" className="text-destructive mb-2 text-xs">
+          {error}
+        </p>
+      ) : null}
 
       {!collapsed && (
         <>
@@ -146,7 +165,12 @@ export function OpenTasks() {
                       {/* check */}
                       <button
                         type="button"
-                        onClick={() => setTaskStatus(task.id, 'done')}
+                        onClick={() =>
+                          void run(
+                            () => setTaskStatus(task.id, 'done'),
+                            `Could not complete "${task.title}".`,
+                          )
+                        }
                         className="border-border-strong hover:border-primary hover:bg-primary/10 hover:text-primary inline-flex size-9 shrink-0 items-center justify-center rounded-full border text-transparent transition-all"
                         aria-label={`Complete ${task.title}`}
                       >
@@ -205,7 +229,14 @@ export function OpenTasks() {
                       {/* star to promote, or unstar if already in the daily mission */}
                       <button
                         type="button"
-                        onClick={() => updateTask(task.id, { starred: !task.starred })}
+                        onClick={() =>
+                          void run(
+                            () => updateTask(task.id, { starred: !task.starred }),
+                            task.starred
+                              ? `Could not remove "${task.title}" from the daily mission.`
+                              : `Could not add "${task.title}" to the daily mission.`,
+                          )
+                        }
                         className={cn(
                           'inline-flex size-9 shrink-0 items-center justify-center rounded-md transition-all',
                           task.starred
