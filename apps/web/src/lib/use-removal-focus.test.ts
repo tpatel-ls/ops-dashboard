@@ -71,4 +71,36 @@ describe('useRemovalFocus', () => {
     expect(document.activeElement).toBe(outside);
     outside.remove();
   });
+
+  it('lands on the same action in the next row when rows have several', () => {
+    function Rows({ items }: { items: string[] }) {
+      const { containerRef, remember } = useRemovalFocus<HTMLDivElement>(items);
+      const action = (item: string, group: string) =>
+        createElement(
+          'button',
+          {
+            key: group,
+            type: 'button',
+            'data-removal-focus': group,
+            onClick: (event: { currentTarget: HTMLElement }) => remember(event.currentTarget),
+          },
+          `${group} ${item}`,
+        );
+      return createElement(
+        'div',
+        { ref: containerRef, tabIndex: -1 },
+        items.map((item) =>
+          createElement('div', { key: item }, [action(item, 'dismiss'), action(item, 'delete')]),
+        ),
+      );
+    }
+    const view = render(createElement(Rows, { items: ['a', 'b'] }));
+    const button = screen.getByRole('button', { name: 'delete a' });
+    button.focus();
+    button.click();
+
+    view.rerender(createElement(Rows, { items: ['b'] }));
+
+    expect(document.activeElement?.textContent).toBe('delete b');
+  });
 });
