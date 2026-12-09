@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@ops-dashboard/core';
@@ -28,13 +28,19 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     domains: { toArray: async () => [] },
   }),
 }));
-vi.mock('@/lib/tasks', () => ({ setTaskStatus: vi.fn(), updateTask: vi.fn() }));
+const { setTaskStatus, updateTask } = vi.hoisted(() => ({
+  setTaskStatus: vi.fn(),
+  updateTask: vi.fn(),
+}));
+vi.mock('@/lib/tasks', () => ({ setTaskStatus, updateTask }));
 
 const { OpenTasks } = await import('./open-tasks');
 
 afterEach(() => {
   cleanup();
   tasks = [];
+  setTaskStatus.mockReset();
+  updateTask.mockReset();
 });
 
 describe('OpenTasks', () => {
@@ -77,5 +83,29 @@ describe('OpenTasks', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('says when completing a task fails', async () => {
+    tasks = [{ id: 't1', title: 'Pay invoice', status: 'todo', priority: 0, tags: [] }];
+    setTaskStatus.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    render(createElement(OpenTasks));
+
+    const complete = await screen.findByRole('button', { name: 'Complete Pay invoice' });
+    await act(async () => complete.click());
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not complete "Pay invoice".');
+  });
+
+  it('says when starring a task fails', async () => {
+    tasks = [{ id: 't1', title: 'Pay invoice', status: 'todo', priority: 0, tags: [] }];
+    updateTask.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    render(createElement(OpenTasks));
+
+    const star = await screen.findByRole('button', { name: 'Add Pay invoice to daily mission' });
+    await act(async () => star.click());
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not add "Pay invoice" to the daily mission.',
+    );
   });
 });
