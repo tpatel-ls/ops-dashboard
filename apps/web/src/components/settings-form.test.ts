@@ -85,6 +85,15 @@ describe('SettingsForm import', () => {
     expect(alert).not.toHaveBeenCalled();
     alert.mockRestore();
   });
+
+  it('says a file that is not JSON is not JSON, not what the parser choked on', async () => {
+    await chooseBackup('PK\u0003\u0004 zipped backup');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Import failed: backup.json is not a JSON file. Choose a file made by Export JSON.',
+    );
+    expect(importAll).not.toHaveBeenCalled();
+  });
 });
 
 describe('SettingsForm export', () => {

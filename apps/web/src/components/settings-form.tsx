@@ -432,7 +432,16 @@ export function SettingsForm() {
               setDataMessage(null);
               try {
                 const text = await file.text();
-                const parsed: unknown = JSON.parse(text);
+                let parsed: unknown;
+                try {
+                  parsed = JSON.parse(text);
+                } catch {
+                  // The parser's own message quotes the bytes it stopped at and
+                  // is worded differently in every browser.
+                  throw new Error(
+                    `${file.name} is not a JSON file. Choose a file made by Export JSON.`,
+                  );
+                }
                 await importAll(parsed);
                 setDataMessage({ ok: true, text: `Imported ${file.name}.` });
               } catch (err) {
