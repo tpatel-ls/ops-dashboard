@@ -13,6 +13,7 @@ import {
 import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useNow } from '@/lib/use-now';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 
 const KIND_LABEL: Record<string, string> = {
   capture: 'capture',
@@ -35,17 +36,24 @@ export function NotificationsFeed() {
   // notification in place with no word of why and an unhandled rejection.
   const [error, setError] = useState<string | null>(null);
 
-  async function run(write: () => Promise<unknown>, failure: string) {
+  // Each read notification leaves the unread list, taking its focused button
+  // with it, and Mark all read removes itself too.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(notifications);
+
+  async function run(trigger: HTMLElement, write: () => Promise<unknown>, failure: string) {
     setError(null);
+    remember(trigger);
     try {
       await write();
     } catch (err) {
+      forget();
       setError(saveErrorMessage(failure, err));
     }
   }
 
   return (
     <section
+      ref={containerRef}
       id="notifications"
       tabIndex={-1}
       aria-labelledby="notifications-title"
@@ -66,8 +74,12 @@ export function NotificationsFeed() {
         {notifications && notifications.length > 0 ? (
           <button
             type="button"
-            onClick={() =>
-              void run(markAllNotificationsRead, 'Could not mark every notification as read.')
+            onClick={(event) =>
+              void run(
+                event.currentTarget,
+                markAllNotificationsRead,
+                'Could not mark every notification as read.',
+              )
             }
             className="text-muted-foreground hover:bg-accent hover:text-foreground ml-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] transition-colors"
           >
@@ -113,8 +125,10 @@ export function NotificationsFeed() {
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  data-removal-focus
+                  onClick={(event) =>
                     void run(
+                      event.currentTarget,
                       () => markNotificationRead(n.id),
                       `Could not mark "${n.title}" as read.`,
                     )

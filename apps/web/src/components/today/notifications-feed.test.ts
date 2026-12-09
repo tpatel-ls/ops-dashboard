@@ -7,13 +7,21 @@ import type { AppNotification } from '@ops-dashboard/core';
 
 let notifications: Partial<AppNotification>[] = [];
 
+// Calling `refresh()` re-runs every live query, as a Dexie write would.
+const liveQueries = new Set<() => void>();
+const refresh = () => liveQueries.forEach((rerun) => rerun());
 vi.mock('dexie-react-hooks', async () => {
   const { useEffect, useState } = await import('react');
   return {
     useLiveQuery: (query: () => Promise<unknown>) => {
       const [value, setValue] = useState<unknown>();
       useEffect(() => {
-        void query().then(setValue);
+        const rerun = () => void query().then(setValue);
+        liveQueries.add(rerun);
+        rerun();
+        return () => {
+          liveQueries.delete(rerun);
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
       return value;
@@ -116,5 +124,44 @@ describe('NotificationsFeed', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Could not mark every notification as read.',
     );
+  });
+
+  it('keeps keyboard focus in the feed when a notification is marked read', async () => {
+    notifications = [
+      { id: 'n1', kind: 'reminder', title: 'Pay rent', createdAt: '2026-11-08T09:00:00.000Z' },
+      { id: 'n2', kind: 'capture', title: 'Call Dana', createdAt: '2026-11-08T08:00:00.000Z' },
+    ];
+    markNotificationRead.mockImplementation(async (id: string) => {
+      notifications = notifications.filter((n) => n.id !== id);
+    });
+    render(createElement(NotificationsFeed));
+    await act(async () => {});
+    const first = screen.getByRole('button', { name: 'Mark as read: Pay rent' });
+    first.focus();
+
+    await act(async () => first.click());
+    await act(async () => refresh());
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Mark as read: Call Dana' }),
+    );
+  });
+
+  it('focuses the feed once marking all read empties it', async () => {
+    notifications = [
+      { id: 'n1', kind: 'reminder', title: 'Pay rent', createdAt: '2026-11-08T09:00:00.000Z' },
+    ];
+    markAllNotificationsRead.mockImplementation(async () => {
+      notifications = [];
+    });
+    render(createElement(NotificationsFeed));
+    await act(async () => {});
+    const button = screen.getByRole('button', { name: 'Mark all read' });
+    button.focus();
+
+    await act(async () => button.click());
+    await act(async () => refresh());
+
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Notifications' }));
   });
 });
