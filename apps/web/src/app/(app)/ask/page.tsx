@@ -60,6 +60,11 @@ export default function AskPage() {
     setMessages((prev) => [...prev, userMsg, placeholder]);
     setLoading(true);
 
+    // Every failure message asks the user to try again, so hand the question
+    // back rather than making them retype it. The input is disabled while
+    // the answer loads, so it is still empty here.
+    const restoreQuestion = () => setInput((current) => current || question);
+
     // Build context from Dexie data
     const context = data ? buildWorkContext(data) : '(No local data available yet.)';
 
@@ -81,6 +86,7 @@ export default function AskPage() {
       } else {
         const reason = json?.reason;
         if (reason === 'no-key') setNoKey(true);
+        restoreQuestion();
         const text = chatErrorMessage(res.status, reason);
         setMessages((prev) =>
           prev.map((m) =>
@@ -89,6 +95,7 @@ export default function AskPage() {
         );
       }
     } catch {
+      restoreQuestion();
       setMessages((prev) =>
         prev.map((m) =>
           m.id === placeholderId
