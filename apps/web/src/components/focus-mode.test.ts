@@ -14,9 +14,21 @@ let tasks: Partial<Task>[] = [];
 vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({
-    tasks: { toArray: async () => tasks },
+    tasks: {
+      toArray: async () => tasks,
+      get: async (id: string) => tasks.find((task) => task.id === id),
+    },
     settings: { get: async () => undefined },
   }),
+}));
+const { setTaskStatus, updateTask } = vi.hoisted(() => ({
+  setTaskStatus: vi.fn(async () => {}),
+  updateTask: vi.fn(async () => {}),
+}));
+vi.mock('@/lib/tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/tasks')>()),
+  setTaskStatus,
+  updateTask,
 }));
 
 const { FocusMode } = await import('./focus-mode');
@@ -36,6 +48,8 @@ afterEach(() => {
   useAppStore.setState({ focusOpen: false });
   liveQuery.impl = () => undefined;
   tasks = [];
+  updateTask.mockReset();
+  updateTask.mockImplementation(async () => {});
 });
 
 /** Runs the real query, again whenever the deps change, like dexie-react-hooks. */
@@ -125,5 +139,43 @@ describe('FocusMode countdown', () => {
 
     const group = screen.getByRole('group', { name: 'Choose a focus task' });
     expect(within(group).getByRole('button', { name: /Draft brief/ })).toBeTruthy();
+  });
+});
+
+describe('FocusMode exit', () => {
+  async function focusFiveMinutes() {
+    liveQuery.impl = useDepsAwareLiveQuery;
+    tasks = [{ id: 't1', title: 'Draft brief', status: 'doing', priority: 1 }];
+    render(createElement(FocusMode));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole('button', { name: /Draft brief/ }));
+    await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
+  }
+
+  it('can still be left when the focus time cannot be saved', async () => {
+    updateTask.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    await focusFiveMinutes();
+    const exit = screen.getByRole('button', { name: 'Exit focus mode' });
+
+    await act(async () => fireEvent.click(exit));
+
+    expect(updateTask).toHaveBeenCalledWith('t1', { actualMinutes: 5 });
+    expect(useAppStore.getState().focusOpen).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save 5 minutes of focus time to "Draft brief". Exit again to leave without saving it.',
+    );
+
+    await act(async () => fireEvent.click(exit));
+
+    expect(useAppStore.getState().focusOpen).toBe(false);
+  });
+
+  it('closes on the first exit once the focus time is saved', async () => {
+    await focusFiveMinutes();
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Exit focus mode' })));
+
+    expect(updateTask).toHaveBeenCalledWith('t1', { actualMinutes: 5 });
+    expect(useAppStore.getState().focusOpen).toBe(false);
   });
 });
