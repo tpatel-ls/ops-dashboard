@@ -469,3 +469,38 @@ describe('TaskEditDrawer save errors', () => {
     expect(field.value).toBe('2026-11-10T09:00');
   });
 });
+
+describe('TaskEditDrawer status changes', () => {
+  it('says when Complete fails instead of leaving the task open with nothing said', async () => {
+    const tasks = await import('@/lib/tasks');
+    vi.mocked(tasks.setTaskStatus).mockRejectedValueOnce(
+      new DOMException('Quota', 'QuotaExceededError'),
+    );
+    liveTask = { id: 'task-1', title: 'Ship it', status: 'todo' } as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const complete = await screen.findByRole('button', { name: 'Complete' });
+    await act(async () => fireEvent.click(complete));
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not complete this task.');
+  });
+
+  it('says when a status button fails, with the reason', async () => {
+    const tasks = await import('@/lib/tasks');
+    vi.mocked(tasks.setTaskStatus).mockRejectedValueOnce(new Error('Task status must be valid.'));
+    liveTask = { id: 'task-1', title: 'Ship it', status: 'todo' } as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const group = await screen.findByRole('group', { name: 'Task status' });
+    const doing = Array.from(group.querySelectorAll('button')).find(
+      (button) => button.textContent === 'doing',
+    )!;
+    await act(async () => fireEvent.click(doing));
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not change the status. Task status must be valid.',
+    );
+  });
+});
