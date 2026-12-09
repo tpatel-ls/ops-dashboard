@@ -3,23 +3,35 @@
 import { Tldraw, type TLStoreSnapshot } from 'tldraw';
 import 'tldraw/tldraw.css';
 import { useCallback, useEffect, useRef } from 'react';
+import { loadInitialDocument } from './load-document';
 import { isPenEvent, shouldRejectAsPalm } from './pen';
 import { createSnapshotSaver } from './snapshot-saver';
 
 export interface DriftCanvasProps {
   initialDocument?: unknown;
   onSnapshot: (doc: TLStoreSnapshot) => void;
+  /**
+   * The stored document could not be loaded. The canvas then shows an empty
+   * board and never calls `onSnapshot`, so the stored drawing is kept.
+   */
+  onLoadError?: () => void;
   className?: string;
 }
 
 const PALM_REJECT_WINDOW_MS = 200;
 const SAVE_DELAY_MS = 600;
 
-export function OpsCanvas({ initialDocument, onSnapshot, className }: DriftCanvasProps) {
+export function OpsCanvas({
+  initialDocument,
+  onSnapshot,
+  onLoadError,
+  className,
+}: DriftCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const lastPenAt = useRef(0);
   const stopListening = useRef<(() => void) | null>(null);
   const onSnapshotRef = useRef(onSnapshot);
+  const onLoadErrorRef = useRef(onLoadError);
   const saver = useRef(
     createSnapshotSaver<TLStoreSnapshot>(
       (snapshot) => onSnapshotRef.current(snapshot),
@@ -29,7 +41,8 @@ export function OpsCanvas({ initialDocument, onSnapshot, className }: DriftCanva
 
   useEffect(() => {
     onSnapshotRef.current = onSnapshot;
-  }, [onSnapshot]);
+    onLoadErrorRef.current = onLoadError;
+  }, [onSnapshot, onLoadError]);
 
   useEffect(() => {
     const pending = saver.current;
@@ -72,19 +85,12 @@ export function OpsCanvas({ initialDocument, onSnapshot, className }: DriftCanva
 
   const handleMount = useCallback(
     (editor: import('tldraw').Editor) => {
-      // A blank board is stored as `{}`, which is not a loadable snapshot.
-      if (
-        initialDocument &&
-        typeof initialDocument === 'object' &&
-        Object.keys(initialDocument).length > 0
-      ) {
-        try {
-          editor.store.loadStoreSnapshot(initialDocument as TLStoreSnapshot);
-        } catch {
-          /* ignore corrupt snapshot */
-        }
-      }
       stopListening.current?.();
+      stopListening.current = null;
+      if (loadInitialDocument<TLStoreSnapshot>(editor.store, initialDocument) === 'failed') {
+        onLoadErrorRef.current?.();
+        return;
+      }
       stopListening.current = editor.store.listen(
         () => saver.current.schedule(editor.store.getStoreSnapshot()),
         { source: 'user', scope: 'document' },
