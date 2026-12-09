@@ -77,6 +77,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   const [manualBody, setManualBody] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const readerRef = useRef<FileReader | null>(null);
 
   function clearImagePreview() {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -96,6 +97,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
     setStage('input');
     setText('');
     setImageBase64(null);
+    readerRef.current = null;
     clearImagePreview();
     setResult(null);
     setError(null);
@@ -118,8 +120,15 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
     const previewUrl = URL.createObjectURL(file);
     previewUrlRef.current = previewUrl;
     setImagePreviewUrl(previewUrl);
+    // Until the new photo is read, the previous one's data is still held. Left
+    // in place, Analyse stayed enabled and sent the old photo under the new
+    // one's media type, and a slow earlier read could land after a later one
+    // and replace the photo on screen with one the user had swapped out.
+    setImageBase64(null);
     const reader = new FileReader();
+    readerRef.current = reader;
     reader.onload = (ev) => {
+      if (readerRef.current !== reader) return;
       const dataUrl = ev.target?.result as string;
       // strip "data:<mime>;base64," prefix
       const base64 = dataUrl.split(',')[1] ?? '';
