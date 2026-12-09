@@ -86,12 +86,6 @@ export function CommandPalette() {
   const today = todayIso();
   const { canPrompt: canInstall, prompt: promptInstall } = useInstallPrompt();
 
-  function dismiss() {
-    setQuery('');
-    setAddError(null);
-    close();
-  }
-
   useBodyScrollLock(open);
 
   // The palette autofocuses its search input, and the global `escape` hotkey is
@@ -115,7 +109,6 @@ export function CommandPalette() {
       if (isComposingKeyEvent(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        setQuery('');
         close();
         return;
       }
@@ -125,6 +118,12 @@ export function CommandPalette() {
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
+      // Every way out (Escape, the close button, the backdrop, a chosen
+      // entry, the shortcut toggle) starts the next open fresh. Clearing only
+      // in some of them left the close button reopening on the old query and
+      // Escape reopening on a stale "Could not add" alert.
+      setQuery('');
+      setAddError(null);
     };
   }, [close, open]);
 
@@ -187,8 +186,7 @@ export function CommandPalette() {
         setAddError(saveErrorMessage('Could not add this task. Your text is still here.', err));
         return;
       }
-      dismiss();
-      setQuery('');
+      close();
     });
   }
 
@@ -198,7 +196,7 @@ export function CommandPalette() {
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-3 backdrop-blur-sm sm:px-4 sm:pt-[12vh]"
       onClick={(e) => {
-        if (e.target === e.currentTarget) dismiss();
+        if (e.target === e.currentTarget) close();
       }}
     >
       <div
@@ -299,7 +297,7 @@ export function CommandPalette() {
                       value={`task-${t.id}`}
                       onSelect={() => {
                         openEdit(t.id);
-                        dismiss();
+                        close();
                       }}
                       className="group text-foreground data-[selected=true]:bg-accent flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm"
                     >
@@ -341,7 +339,7 @@ export function CommandPalette() {
                     value="install-taskify"
                     onSelect={() => {
                       void promptInstall();
-                      dismiss();
+                      close();
                     }}
                     className="group text-muted-foreground data-[selected=true]:bg-accent data-[selected=true]:text-foreground flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm"
                   >
@@ -353,7 +351,7 @@ export function CommandPalette() {
                   <Command.Item
                     value="review-today"
                     onSelect={() => {
-                      dismiss();
+                      close();
                       openReview();
                     }}
                     className="group text-muted-foreground data-[selected=true]:bg-accent data-[selected=true]:text-foreground flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm"
@@ -376,7 +374,7 @@ export function CommandPalette() {
                     value={`ctx-${lane.ctx}`}
                     onSelect={() => {
                       setCtx(lane.ctx);
-                      dismiss();
+                      close();
                     }}
                     className="group text-muted-foreground data-[selected=true]:bg-accent data-[selected=true]:text-foreground flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm"
                   >
@@ -410,7 +408,7 @@ export function CommandPalette() {
                       value={n.id}
                       onSelect={() => {
                         router.push(n.href);
-                        dismiss();
+                        close();
                       }}
                       className="group text-muted-foreground data-[selected=true]:bg-accent data-[selected=true]:text-foreground flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm"
                     >
