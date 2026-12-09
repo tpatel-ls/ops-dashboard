@@ -25,9 +25,11 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   getDb: () => ({ notifications: { toArray: async () => notifications } }),
 }));
 const markNotificationRead = vi.fn();
+const markAllNotificationsRead = vi.fn();
 vi.mock('@/lib/feed', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/feed')>()),
   markNotificationRead,
+  markAllNotificationsRead,
 }));
 
 const { NotificationsFeed } = await import('./notifications-feed');
@@ -37,6 +39,7 @@ afterEach(() => {
   vi.useRealTimers();
   notifications = [];
   markNotificationRead.mockReset();
+  markAllNotificationsRead.mockReset();
 });
 
 describe('NotificationsFeed', () => {
@@ -85,5 +88,33 @@ describe('NotificationsFeed', () => {
 
     const heading = screen.getByRole('heading', { level: 2, name: 'Notifications' });
     expect(screen.getByRole('region', { name: 'Notifications' }).contains(heading)).toBe(true);
+  });
+
+  it('says when marking a notification read fails', async () => {
+    notifications = [
+      { id: 'n1', kind: 'reminder', title: 'Pay rent', createdAt: '2026-11-08T09:00:00.000Z' },
+    ];
+    markNotificationRead.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    render(createElement(NotificationsFeed));
+    await act(async () => {});
+
+    await act(async () => screen.getByRole('button', { name: 'Mark as read: Pay rent' }).click());
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not mark "Pay rent" as read.');
+  });
+
+  it('says when marking every notification read fails', async () => {
+    notifications = [
+      { id: 'n1', kind: 'reminder', title: 'Pay rent', createdAt: '2026-11-08T09:00:00.000Z' },
+    ];
+    markAllNotificationsRead.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    render(createElement(NotificationsFeed));
+    await act(async () => {});
+
+    await act(async () => screen.getByRole('button', { name: 'Mark all read' }).click());
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not mark every notification as read.',
+    );
   });
 });
