@@ -25,7 +25,6 @@ import {
   availableTask,
   safeChecklistItems,
   safeTaskReminders,
-  setChecklist,
   setTaskStatus,
   softDeleteTask,
   updateTask,
@@ -653,7 +652,12 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
           <Section title="Checklist">
             <div className="flex flex-col gap-1.5">
               {checklist.map((item) => (
-                <ChecklistRow key={item.id} task={task} item={item} />
+                <ChecklistRow
+                  key={item.id}
+                  checklist={checklist}
+                  item={item}
+                  onSave={(next) => void save({ checklist: next })}
+                />
               ))}
               <div className="flex items-center gap-2">
                 <input
@@ -747,16 +751,24 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function ChecklistRow({ task, item }: { task: Task; item: ChecklistItem }) {
-  const checklist = safeChecklistItems(task.checklist);
-
+// The row hands its new checklist to the drawer's `save`, so a failed write
+// shows the drawer's save error. It used to call setChecklist and drop the
+// promise, which left a refused toggle or removal unreported.
+function ChecklistRow({
+  checklist,
+  item,
+  onSave,
+}: {
+  checklist: ChecklistItem[];
+  item: ChecklistItem;
+  onSave: (checklist: ChecklistItem[]) => void;
+}) {
   return (
     <div className="flex min-h-10 items-center gap-2">
       <button
         type="button"
         onClick={() => {
-          const next = checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c));
-          setChecklist(task.id, next);
+          onSave(checklist.map((c) => (c.id === item.id ? { ...c, done: !c.done } : c)));
         }}
         className={cn(
           'inline-flex size-9 shrink-0 items-center justify-center rounded-md border',
@@ -772,8 +784,7 @@ function ChecklistRow({ task, item }: { task: Task; item: ChecklistItem }) {
       <button
         type="button"
         onClick={() => {
-          const next = checklist.filter((c) => c.id !== item.id);
-          setChecklist(task.id, next);
+          onSave(checklist.filter((c) => c.id !== item.id));
         }}
         className="text-subtle-foreground hover:bg-destructive/10 hover:text-destructive inline-flex size-9 shrink-0 items-center justify-center rounded-md"
         aria-label={`Remove ${item.text}`}

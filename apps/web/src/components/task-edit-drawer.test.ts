@@ -449,6 +449,33 @@ describe('TaskEditDrawer save errors', () => {
     expect(field.value).toBe(step);
   });
 
+  it('reports a checklist step toggle or removal that fails', async () => {
+    const tasks = await import('@/lib/tasks');
+    vi.mocked(tasks.updateTask).mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    liveTask = {
+      id: 'task-1',
+      title: 'Ship it',
+      status: 'todo',
+      checklist: [{ id: 'c-1', text: 'Write notes', done: false }],
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const toggle = await screen.findByRole('button', { name: 'Complete Write notes' });
+    await act(async () => fireEvent.click(toggle));
+    expect(screen.getByRole('alert').textContent).toBe('Could not save that change.');
+    expect(tasks.updateTask).toHaveBeenLastCalledWith('task-1', {
+      checklist: [{ id: 'c-1', text: 'Write notes', done: true }],
+    });
+
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Write notes' })),
+    );
+    expect(tasks.updateTask).toHaveBeenLastCalledWith('task-1', { checklist: [] });
+    expect(screen.getByRole('alert').textContent).toBe('Could not save that change.');
+    vi.mocked(tasks.updateTask).mockReset();
+  });
+
   it('says why a reminder could not be added and keeps the chosen time', async () => {
     liveTask = {
       id: 'task-1',
