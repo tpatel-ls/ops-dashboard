@@ -69,6 +69,22 @@ describe('QuickAdd', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it('says why a task was refused and keeps the text', async () => {
+    render(createElement(QuickAdd));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Quick add task' });
+    addTask.mockRejectedValue(new Error('Task title must contain at most 500 characters.'));
+
+    fireEvent.change(input, { target: { value: 'x'.repeat(501) } });
+    await act(async () => {
+      fireEvent.submit(input.form!);
+    });
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not add task. Your text is still available. Task title must contain at most 500 characters.',
+    );
+    expect(input.value).toBe('x'.repeat(501));
+  });
+
   it('leaves focus alone when the field was not focused at submit', async () => {
     render(createElement(QuickAdd));
     const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Quick add task' });

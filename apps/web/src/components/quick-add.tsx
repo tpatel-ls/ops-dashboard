@@ -20,6 +20,7 @@ import {
   type WorkDestination,
 } from '@/lib/work-logger';
 import { compareOrganizations } from '@/lib/org-lanes';
+import { saveErrorMessage } from '@/lib/save-error';
 
 const emptySubscribe = () => () => {};
 
@@ -139,8 +140,8 @@ export function QuickAdd() {
         hapticSuccess();
         setValue('');
         setNotice('Task added');
-      } catch {
-        setError('Could not add task. Your text is still available.');
+      } catch (err) {
+        setError(saveErrorMessage('Could not add task. Your text is still available.', err));
       }
     });
   }
