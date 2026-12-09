@@ -574,6 +574,23 @@ export function LinkedTasksSection({ project }: { project: Project }) {
     }
   }
 
+  // The checkbox used to fire setTaskStatus and drop the promise, so a failed
+  // write was an unhandled rejection and the row kept its old state silently.
+  async function toggleTask(task: Task) {
+    const done = task.status === 'done';
+    setError(null);
+    try {
+      await setTaskStatus(task.id, done ? 'todo' : 'done');
+    } catch (err) {
+      setError(
+        saveErrorMessage(
+          done ? `Could not reopen "${task.title}".` : `Could not complete "${task.title}".`,
+          err,
+        ),
+      );
+    }
+  }
+
   const tasks = useLiveQuery(async () => {
     const all = await getDb().tasks.toArray();
     return all
@@ -620,7 +637,12 @@ export function LinkedTasksSection({ project }: { project: Project }) {
       ) : (
         <ul className="flex flex-col gap-1">
           {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} onOpen={() => openEdit(t.id)} />
+            <TaskRow
+              key={t.id}
+              task={t}
+              onOpen={() => openEdit(t.id)}
+              onToggle={() => void toggleTask(t)}
+            />
           ))}
         </ul>
       )}
@@ -628,7 +650,15 @@ export function LinkedTasksSection({ project }: { project: Project }) {
   );
 }
 
-function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
+function TaskRow({
+  task,
+  onOpen,
+  onToggle,
+}: {
+  task: Task;
+  onOpen: () => void;
+  onToggle: () => void;
+}) {
   const done = task.status === 'done';
   return (
     <li
@@ -639,7 +669,7 @@ function TaskRow({ task, onOpen }: { task: Task; onOpen: () => void }) {
     >
       <button
         type="button"
-        onClick={() => setTaskStatus(task.id, done ? 'todo' : 'done')}
+        onClick={onToggle}
         className={cn(
           'inline-flex size-4 shrink-0 items-center justify-center rounded-full border transition-all',
           done
