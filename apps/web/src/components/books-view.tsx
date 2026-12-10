@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { BookOpen, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Book, BookStatus, Quote } from '@ops-dashboard/core';
@@ -236,9 +237,10 @@ function BookHighlights({
 interface BookCardProps {
   book: Book;
   quotes: Quote[];
+  removalFocus?: RemovalFocus;
 }
 
-export function BookCard({ book, quotes }: BookCardProps) {
+export function BookCard({ book, quotes, removalFocus }: BookCardProps) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -270,7 +272,7 @@ export function BookCard({ book, quotes }: BookCardProps) {
     await save(patch);
   }
 
-  async function handleDelete() {
+  async function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
@@ -279,9 +281,12 @@ export function BookCard({ book, quotes }: BookCardProps) {
     // write on this card, so a failed delete looked like a button that did
     // nothing.
     setError(null);
+    // A deleted book leaves the list and takes the focused button with it.
+    removalFocus?.remember(event.currentTarget);
     try {
       await deleteBook(book.id);
     } catch (err) {
+      removalFocus?.forget();
       setConfirming(false);
       setError(saveErrorMessage('Could not delete this book.', err));
     }
@@ -324,6 +329,7 @@ export function BookCard({ book, quotes }: BookCardProps) {
             type="button"
             onClick={handleDelete}
             onBlur={() => setConfirming(false)}
+            data-removal-focus
             title={confirming ? 'Click again to confirm' : 'Delete book'}
             aria-label={
               confirming
@@ -378,9 +384,10 @@ interface StatusGroupProps {
   status: BookStatus;
   books: Book[];
   quotes: Quote[];
+  removalFocus: RemovalFocus;
 }
 
-function StatusGroup({ status, books, quotes }: StatusGroupProps) {
+function StatusGroup({ status, books, quotes, removalFocus }: StatusGroupProps) {
   if (books.length === 0) return null;
 
   return (
@@ -397,7 +404,7 @@ function StatusGroup({ status, books, quotes }: StatusGroupProps) {
       </div>
       <ul className="flex flex-col gap-2">
         {books.map((book) => (
-          <BookCard key={book.id} book={book} quotes={quotes} />
+          <BookCard key={book.id} book={book} quotes={quotes} removalFocus={removalFocus} />
         ))}
       </ul>
     </section>
@@ -417,6 +424,7 @@ export function BooksView() {
     const quotes = allQuotes.filter((q) => !q.deletedAt);
     return { books, quotes };
   });
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.books);
 
   if (data === undefined) {
     return (
@@ -437,7 +445,7 @@ export function BooksView() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-6">
       {/* Add button / form */}
       {formOpen ? (
         <BookForm onSaved={() => setFormOpen(false)} onCancel={() => setFormOpen(false)} />
@@ -474,7 +482,13 @@ export function BooksView() {
       {books.length > 0 && (
         <div className="flex flex-col gap-6">
           {STATUS_ORDER.map((status) => (
-            <StatusGroup key={status} status={status} books={grouped[status]} quotes={quotes} />
+            <StatusGroup
+              key={status}
+              status={status}
+              books={grouped[status]}
+              quotes={quotes}
+              removalFocus={{ remember, forget }}
+            />
           ))}
         </div>
       )}
