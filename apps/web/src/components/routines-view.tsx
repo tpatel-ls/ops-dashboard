@@ -21,6 +21,7 @@ import { RoutineForm } from '@/components/routine-form';
 import { LoadingStatus } from '@/components/loading-status';
 import { countLabel } from '@/lib/count-label';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 /* ─── helpers ─────────────────────────────────────────────────── */
 
@@ -40,9 +41,10 @@ interface RoutineCardProps {
   checks: RoutineCheck[];
   domain: Domain | undefined;
   today: string;
+  removalFocus?: RemovalFocus;
 }
 
-function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
+function RoutineCard({ routine, checks, domain, today, removalFocus }: RoutineCardProps) {
   const doneToday = isRoutineDoneOn(checks, routine.id, today);
   // toggleRoutineCheck refuses a day outside the routine's start and end, so a
   // finished fixed routine must not offer a check that can only fail.
@@ -81,22 +83,44 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
     );
   }
 
-  async function handleArchive() {
+  // An archived or deleted routine leaves the active list and takes the
+  // focused button with it, so hand focus on to the next routine.
+  async function runRemoval(trigger: HTMLElement, write: () => Promise<unknown>, failure: string) {
+    removalFocus?.remember(trigger);
+    await run(
+      () =>
+        write().catch((err: unknown) => {
+          removalFocus?.forget();
+          throw err;
+        }),
+      failure,
+    );
+  }
+
+  async function handleArchive(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirmingArchive) {
       setConfirmingArchive(true);
       return;
     }
     setConfirmingArchive(false);
-    await run(() => archiveRoutine(routine.id), 'Could not archive this routine.');
+    await runRemoval(
+      event.currentTarget,
+      () => archiveRoutine(routine.id),
+      'Could not archive this routine.',
+    );
   }
 
-  async function handleDelete() {
+  async function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setConfirming(false);
-    await run(() => deleteRoutine(routine.id), 'Could not delete this routine.');
+    await runRemoval(
+      event.currentTarget,
+      () => deleteRoutine(routine.id),
+      'Could not delete this routine.',
+    );
   }
 
   return (
@@ -190,6 +214,7 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
           type="button"
           onClick={handleArchive}
           onBlur={() => setConfirmingArchive(false)}
+          data-removal-focus="archive"
           className={cn(
             'inline-flex size-7 items-center justify-center rounded-md transition-colors',
             confirmingArchive
@@ -205,6 +230,7 @@ function RoutineCard({ routine, checks, domain, today }: RoutineCardProps) {
           type="button"
           onClick={handleDelete}
           onBlur={() => setConfirming(false)}
+          data-removal-focus="delete"
           className={cn(
             'inline-flex size-7 items-center justify-center rounded-md transition-colors',
             confirming
@@ -229,9 +255,17 @@ interface TimeOfDaySectionProps {
   checks: RoutineCheck[];
   domains: Domain[];
   today: string;
+  removalFocus: RemovalFocus;
 }
 
-function TimeOfDaySection({ label, routines, checks, domains, today }: TimeOfDaySectionProps) {
+function TimeOfDaySection({
+  label,
+  routines,
+  checks,
+  domains,
+  today,
+  removalFocus,
+}: TimeOfDaySectionProps) {
   if (routines.length === 0) return null;
 
   const domainMap = new Map(domains.map((d) => [d.id, d]));
@@ -261,6 +295,7 @@ function TimeOfDaySection({ label, routines, checks, domains, today }: TimeOfDay
             checks={checks}
             domain={r.domainId ? domainMap.get(r.domainId) : undefined}
             today={today}
+            removalFocus={removalFocus}
           />
         ))}
       </ul>
@@ -339,6 +374,7 @@ export function RoutinesView() {
 
     return { routines, checks, domains };
   });
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.routines);
 
   if (data === undefined) {
     return (
@@ -362,7 +398,7 @@ export function RoutinesView() {
   const hasActive = active.length > 0;
 
   return (
-    <div className="grid gap-6">
+    <div ref={containerRef} tabIndex={-1} className="grid gap-6">
       {/* Create form */}
       <RoutineForm />
 
@@ -391,6 +427,7 @@ export function RoutinesView() {
               checks={checks}
               domains={domains}
               today={today}
+              removalFocus={{ remember, forget }}
             />
           ))}
         </div>
