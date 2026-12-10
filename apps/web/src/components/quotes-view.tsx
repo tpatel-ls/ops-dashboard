@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { ChevronDown, ChevronUp, MessageSquarePlus, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Quote, QuoteSourceType } from '@ops-dashboard/core';
@@ -226,7 +227,7 @@ export function AddThoughtInput({ quote, onDone }: AddThoughtInputProps) {
 
 /* ─── QuoteCard ────────────────────────────────────────────────── */
 
-export function QuoteCard({ quote }: { quote: Quote }) {
+export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?: RemovalFocus }) {
   const [thoughtsExpanded, setThoughtsExpanded] = useState(false);
   const [addingThought, setAddingThought] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -246,15 +247,18 @@ export function QuoteCard({ quote }: { quote: Quote }) {
     }
   }
 
-  async function handleDelete() {
+  async function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setError(null);
+    // A deleted quote leaves the list and takes the focused button with it.
+    removalFocus?.remember(event.currentTarget);
     try {
       await deleteQuote(quote.id);
     } catch (err) {
+      removalFocus?.forget();
       setConfirming(false);
       setError(saveErrorMessage('Could not delete this quote.', err));
     }
@@ -263,8 +267,18 @@ export function QuoteCard({ quote }: { quote: Quote }) {
   // Removing a thought takes a second activation, as deleting the quote
   // does: a thought is the user's own writing and nothing restores it.
   const [confirmingThoughtId, setConfirmingThoughtId] = useState<string | null>(null);
+  // A removed thought takes its focused button with it, so focus moves to the
+  // next thought's Remove button, or to the card once none are left.
+  const {
+    containerRef: cardRef,
+    remember: rememberThought,
+    forget: forgetThought,
+  } = useRemovalFocus<HTMLLIElement>(quote.thoughts);
 
-  async function handleDeleteThought(thoughtId: string) {
+  async function handleDeleteThought(
+    event: React.MouseEvent<HTMLButtonElement>,
+    thoughtId: string,
+  ) {
     if (confirmingThoughtId !== thoughtId) {
       setConfirmingThoughtId(thoughtId);
       return;
@@ -272,9 +286,11 @@ export function QuoteCard({ quote }: { quote: Quote }) {
     setConfirmingThoughtId(null);
     setError(null);
     const remaining = thoughts.filter((t) => t.id !== thoughtId);
+    rememberThought(event.currentTarget);
     try {
       await updateQuote(quote.id, { thoughts: remaining });
     } catch (err) {
+      forgetThought();
       setError(saveErrorMessage('Could not remove this thought.', err));
     }
   }
@@ -286,7 +302,11 @@ export function QuoteCard({ quote }: { quote: Quote }) {
   const quoteName = excerpt(quote.text, 60);
 
   return (
-    <li className="surface-flat group hover:border-border-strong relative flex flex-col gap-2.5 px-4 py-3 transition-all hover:shadow-[0_4px_18px_-12px_rgba(0,0,0,0.35)]">
+    <li
+      ref={cardRef}
+      tabIndex={-1}
+      className="surface-flat group hover:border-border-strong relative flex flex-col gap-2.5 px-4 py-3 transition-all hover:shadow-[0_4px_18px_-12px_rgba(0,0,0,0.35)]"
+    >
       {/* Quote text */}
       <blockquote className="text-foreground text-sm leading-relaxed">
         &ldquo;{quote.text}&rdquo;
@@ -355,8 +375,9 @@ export function QuoteCard({ quote }: { quote: Quote }) {
                   </p>
                   <button
                     type="button"
-                    onClick={() => handleDeleteThought(thought.id)}
+                    onClick={(event) => handleDeleteThought(event, thought.id)}
                     onBlur={() => setConfirmingThoughtId(null)}
+                    data-removal-focus="thought"
                     className={cn(
                       'mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded transition-colors',
                       confirmingThoughtId === thought.id
@@ -425,6 +446,7 @@ export function QuoteCard({ quote }: { quote: Quote }) {
             type="button"
             onClick={handleDelete}
             onBlur={() => setConfirming(false)}
+            data-removal-focus="quote"
             title={confirming ? 'Click again to confirm' : 'Delete quote'}
             aria-label={
               confirming
@@ -470,6 +492,7 @@ export function QuotesView() {
         return compareQuoteRecency(a, b);
       });
   });
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(quotes);
 
   if (quotes === undefined) {
     return (
@@ -480,7 +503,7 @@ export function QuotesView() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
       {/* Add button / form */}
       {formOpen ? (
         <QuoteForm onSaved={() => setFormOpen(false)} onCancel={() => setFormOpen(false)} />
@@ -517,7 +540,7 @@ export function QuotesView() {
       {quotes.length > 0 && (
         <ul className="flex flex-col gap-2">
           {quotes.map((quote) => (
-            <QuoteCard key={quote.id} quote={quote} />
+            <QuoteCard key={quote.id} quote={quote} removalFocus={{ remember, forget }} />
           ))}
         </ul>
       )}
