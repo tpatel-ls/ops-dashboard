@@ -22,7 +22,7 @@ import { cn } from '@ops-dashboard/ui';
 import { useAppStore } from '@/lib/app-store';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useNow } from '@/lib/use-now';
-import { useRemovalFocus } from '@/lib/use-removal-focus';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
 
@@ -78,11 +78,6 @@ const CAPTURE_FILTERS: Array<{ id: CaptureFilter; label: string }> = [
 /* ------------------------------------------------------------------ */
 /* Row                                                                  */
 /* ------------------------------------------------------------------ */
-
-interface RemovalFocus {
-  remember: (trigger: HTMLElement) => void;
-  forget: () => void;
-}
 
 function CaptureRow({
   cap,
