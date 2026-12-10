@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { format, parseISO } from 'date-fns';
 import {
   Beef,
@@ -57,6 +58,7 @@ export function FoodView() {
     const rows = await getDb().foodLogs.toArray();
     return foodLogsForDay(rows, day);
   }, [day]);
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(dayLogs);
 
   const totals = sumFoodLogTotals(dayLogs ?? []);
 
@@ -138,21 +140,30 @@ export function FoodView() {
           </span>
         </div>
 
-        {dayLogs === undefined ? (
-          <div className="surface-flat bg-bg-sunken h-24 animate-pulse rounded-[14px]" />
-        ) : dayLogs.length === 0 ? (
-          <EmptyDay />
-        ) : (
-          <div className="flex flex-col gap-4">
-            {MEAL_ORDER.map((meal) => {
-              const logs = dayLogs.filter(
-                (l) => knownValue(l.mealType, MEAL_ORDER, 'snack') === meal,
-              );
-              if (logs.length === 0) return null;
-              return <MealGroup key={meal} meal={meal} logs={logs} />;
-            })}
-          </div>
-        )}
+        <div ref={containerRef} tabIndex={-1}>
+          {dayLogs === undefined ? (
+            <div className="surface-flat bg-bg-sunken h-24 animate-pulse rounded-[14px]" />
+          ) : dayLogs.length === 0 ? (
+            <EmptyDay />
+          ) : (
+            <div className="flex flex-col gap-4">
+              {MEAL_ORDER.map((meal) => {
+                const logs = dayLogs.filter(
+                  (l) => knownValue(l.mealType, MEAL_ORDER, 'snack') === meal,
+                );
+                if (logs.length === 0) return null;
+                return (
+                  <MealGroup
+                    key={meal}
+                    meal={meal}
+                    logs={logs}
+                    removalFocus={{ remember, forget }}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </ViewShell>
   );
@@ -382,7 +393,15 @@ function WeekTrend({
   );
 }
 
-function MealGroup({ meal, logs }: { meal: MealType; logs: FoodLog[] }) {
+function MealGroup({
+  meal,
+  logs,
+  removalFocus,
+}: {
+  meal: MealType;
+  logs: FoodLog[];
+  removalFocus: RemovalFocus;
+}) {
   const kcal = sumFoodLogTotals(logs).calories;
   return (
     <section>
@@ -396,14 +415,14 @@ function MealGroup({ meal, logs }: { meal: MealType; logs: FoodLog[] }) {
       </div>
       <ul className="flex flex-col gap-2">
         {logs.map((log) => (
-          <FoodLogRow key={log.id} log={log} />
+          <FoodLogRow key={log.id} log={log} removalFocus={removalFocus} />
         ))}
       </ul>
     </section>
   );
 }
 
-export function FoodLogRow({ log }: { log: FoodLog }) {
+export function FoodLogRow({ log, removalFocus }: { log: FoodLog; removalFocus?: RemovalFocus }) {
   const items = safeFoodItems(log.items);
   // Ask for a second activation like every other delete. A stray click
   // removed the entry, and logging it again costs another AI estimate.
@@ -422,13 +441,21 @@ export function FoodLogRow({ log }: { log: FoodLog }) {
     }
   }
 
-  function handleDelete() {
+  async function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirmingDelete) {
       setConfirmingDelete(true);
       return;
     }
     setConfirmingDelete(false);
-    void run(() => deleteFoodLog(log.id), 'Could not delete this entry.');
+    setError(null);
+    // A deleted entry leaves the day and takes the focused button with it.
+    removalFocus?.remember(event.currentTarget);
+    try {
+      await deleteFoodLog(log.id);
+    } catch (err) {
+      removalFocus?.forget();
+      setError(saveErrorMessage('Could not delete this entry.', err));
+    }
   }
 
   return (
@@ -493,6 +520,7 @@ export function FoodLogRow({ log }: { log: FoodLog }) {
           }
           onClick={handleDelete}
           onBlur={() => setConfirmingDelete(false)}
+          data-removal-focus
           className={cn(
             'flex size-7 items-center justify-center rounded-md transition-colors',
             confirmingDelete
