@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Flag, Plus, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
@@ -119,7 +120,7 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
 
 /* ─── NoteCard ─────────────────────────────────────────────────── */
 
-export function NoteCard({ note }: { note: Note }) {
+export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: RemovalFocus }) {
   const [confirming, setConfirming] = useState(false);
   const tags = safeNoteTags(note.tags);
   // Both arms of the old `note.title ? ... : ...` were character for character
@@ -141,15 +142,18 @@ export function NoteCard({ note }: { note: Note }) {
     }
   }
 
-  async function handleDelete() {
+  async function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setError(null);
+    // A deleted note leaves the list and takes the focused button with it.
+    removalFocus?.remember(event.currentTarget);
     try {
       await deleteNote(note.id);
     } catch (err) {
+      removalFocus?.forget();
       setConfirming(false);
       setError(saveErrorMessage('Could not delete this note.', err));
     }
@@ -186,6 +190,7 @@ export function NoteCard({ note }: { note: Note }) {
             type="button"
             onClick={handleDelete}
             onBlur={() => setConfirming(false)}
+            data-removal-focus
             aria-label={`${confirming ? 'Confirm deleting note' : 'Delete note'}: ${name}`}
             title={confirming ? 'Click again to confirm' : 'Delete note'}
             className={cn(
@@ -241,6 +246,7 @@ export function NotesView() {
     const all = await db.notes.toArray();
     return all.filter((n) => !n.deletedAt).sort(compareNoteRecency);
   });
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(notes);
 
   if (notes === undefined) {
     return (
@@ -251,7 +257,7 @@ export function NotesView() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
       {/* Add button / form */}
       {formOpen ? (
         <NoteForm onSaved={() => setFormOpen(false)} onCancel={() => setFormOpen(false)} />
@@ -287,7 +293,7 @@ export function NotesView() {
       {notes.length > 0 && (
         <ul className="flex flex-col gap-2">
           {notes.map((note) => (
-            <NoteCard key={note.id} note={note} />
+            <NoteCard key={note.id} note={note} removalFocus={{ remember, forget }} />
           ))}
         </ul>
       )}

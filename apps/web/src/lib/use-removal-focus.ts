@@ -2,6 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 
+/** What a row needs from `useRemovalFocus` to hand focus on when it leaves. */
+export interface RemovalFocus {
+  remember: (trigger: HTMLElement) => void;
+  forget: () => void;
+}
+
 const TARGET = '[data-removal-focus]';
 
 function groupTargets(container: HTMLElement, group: string): HTMLElement[] {
