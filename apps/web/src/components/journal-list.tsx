@@ -15,6 +15,7 @@ import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
 import { LoadingStatus } from '@/components/loading-status';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 const MOOD_GLYPH: Record<string, { symbol: string; label: string; color: string }> = {
   great: { symbol: '✦', label: 'Great', color: 'text-success' },
@@ -30,6 +31,9 @@ export function JournalList() {
     const all = await db.journalEntries.toArray();
     return all.filter((e) => !e.deletedAt).sort(compareJournalEntries);
   });
+  // The wrapper outlives both the list and the empty state, so it can hold
+  // focus after the last entry is deleted.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(entries);
 
   if (entries === undefined) {
     return (
@@ -39,31 +43,37 @@ export function JournalList() {
     );
   }
 
-  if (entries.length === 0) {
-    return (
-      <div className="surface flex h-64 flex-col items-center justify-center gap-2 p-10 text-center">
-        <div className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
-          journal
-        </div>
-        <h2 className="text-xl font-semibold tracking-tight">A clean slate.</h2>
-        <p className="text-muted-foreground max-w-sm text-sm">
-          Upload a photo, paste some text, or type a quick note. AI will extract a clean entry and
-          detect completed habits.
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <ul className="flex flex-col gap-2">
-      {entries.map((entry) => (
-        <JournalCard key={entry.id} entry={entry} />
-      ))}
-    </ul>
+    <div ref={containerRef} tabIndex={-1}>
+      {entries.length === 0 ? (
+        <div className="surface flex h-64 flex-col items-center justify-center gap-2 p-10 text-center">
+          <div className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
+            journal
+          </div>
+          <h2 className="text-xl font-semibold tracking-tight">A clean slate.</h2>
+          <p className="text-muted-foreground max-w-sm text-sm">
+            Upload a photo, paste some text, or type a quick note. AI will extract a clean entry and
+            detect completed habits.
+          </p>
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {entries.map((entry) => (
+            <JournalCard key={entry.id} entry={entry} removalFocus={{ remember, forget }} />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
-export function JournalCard({ entry }: { entry: JournalEntry }) {
+export function JournalCard({
+  entry,
+  removalFocus,
+}: {
+  entry: JournalEntry;
+  removalFocus?: RemovalFocus;
+}) {
   // Deleting takes a second activation, as it does for books, notes, and
   // quotes: an entry is the user's own writing and nothing restores it.
   const [confirming, setConfirming] = useState(false);
@@ -83,15 +93,18 @@ export function JournalCard({ entry }: { entry: JournalEntry }) {
   // unhandled rejection and the entry simply stayed with nothing said.
   const [error, setError] = useState<string | null>(null);
 
-  async function handleDelete() {
+  async function handleDelete(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setError(null);
+    // A deleted entry leaves the list and takes the focused button with it.
+    removalFocus?.remember(event.currentTarget);
     try {
       await deleteJournalEntry(entry.id);
     } catch (err) {
+      removalFocus?.forget();
       setConfirming(false);
       setError(saveErrorMessage('Could not delete this entry.', err));
     }
@@ -129,6 +142,7 @@ export function JournalCard({ entry }: { entry: JournalEntry }) {
           type="button"
           onClick={handleDelete}
           onBlur={() => setConfirming(false)}
+          data-removal-focus
           title={confirming ? 'Click again to confirm' : 'Delete entry'}
           className={cn(
             'inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors',
