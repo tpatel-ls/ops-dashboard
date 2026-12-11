@@ -10,6 +10,7 @@ import { hapticSuccess } from '@/lib/haptics';
 import { DAILY_MISSION_SLOTS, dailyMissionTasks } from '@/lib/task-dates';
 import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 
 const PRIORITY_COLOR: Record<number, string> = {
   0: 'transparent',
@@ -38,8 +39,24 @@ export function TopThree() {
     }
   }
 
+  // Completing or unstarring takes the task out of the mission, and the
+  // focused button with it, so hand focus on to the next pinned task.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(tasks);
+
+  async function runRemoval(trigger: HTMLElement, write: () => Promise<unknown>, failure: string) {
+    remember(trigger);
+    await run(
+      () =>
+        write().catch((err: unknown) => {
+          forget();
+          throw err;
+        }),
+      failure,
+    );
+  }
+
   return (
-    <section>
+    <section ref={containerRef} tabIndex={-1}>
       <div className="mb-2.5 flex items-center gap-2">
         <h2 className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
           Daily mission
@@ -105,10 +122,15 @@ export function TopThree() {
                 {/* check-off button */}
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(event) => {
                     hapticSuccess();
-                    void run(() => setTaskStatus(task.id, 'done'), 'Could not complete this task.');
+                    void runRemoval(
+                      event.currentTarget,
+                      () => setTaskStatus(task.id, 'done'),
+                      'Could not complete this task.',
+                    );
                   }}
+                  data-removal-focus="complete"
                   className="border-border-strong hover:border-primary hover:bg-primary/10 hover:text-primary inline-flex size-9 shrink-0 items-center justify-center rounded-full border text-transparent transition-all"
                   aria-label={`Complete ${task.title}`}
                 >
@@ -126,12 +148,14 @@ export function TopThree() {
                 {/* unstar button */}
                 <button
                   type="button"
-                  onClick={() =>
-                    void run(
+                  onClick={(event) =>
+                    void runRemoval(
+                      event.currentTarget,
                       () => updateTask(task.id, { starred: false }),
                       'Could not remove this task from the daily mission.',
                     )
                   }
+                  data-removal-focus="unstar"
                   className="text-primary hover:bg-accent inline-flex size-9 shrink-0 items-center justify-center rounded-md opacity-80 transition-colors hover:opacity-100"
                   aria-label={`Remove ${task.title} from daily mission`}
                 >
