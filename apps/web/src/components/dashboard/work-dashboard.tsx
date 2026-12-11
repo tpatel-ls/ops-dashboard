@@ -16,6 +16,7 @@ import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { ViewShell } from '@/components/view-shell';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 export function WorkDashboard() {
   const ctx = useOrgStore((state) => state.ctx);
@@ -40,6 +41,11 @@ export function WorkDashboard() {
       model: buildWorkDashboard(tasks, projects, ctx, today),
     };
   }, [ctx, today]);
+  // A completed task leaves the agenda and takes the focused Complete button
+  // with it, so hand focus on to the next task on the page, even when its
+  // section (Overdue, say) is gone.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.model);
+  const removalFocus = { remember, forget };
 
   const contextLabel =
     ctx === 'all'
@@ -78,7 +84,11 @@ export function WorkDashboard() {
       compactHeader
       fullWidth
     >
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+      <div
+        ref={containerRef}
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-4xl flex-col gap-4"
+      >
         {!data ? (
           <AgendaSkeleton />
         ) : (
@@ -94,6 +104,7 @@ export function WorkDashboard() {
                 today={today}
                 showOrganization={ctx === 'all'}
                 onOpen={openEdit}
+                removalFocus={removalFocus}
                 tone="danger"
               />
             ) : null}
@@ -108,6 +119,7 @@ export function WorkDashboard() {
               today={today}
               showOrganization={ctx === 'all'}
               onOpen={openEdit}
+              removalFocus={removalFocus}
               emptyAction={() => openWorkLogger('task')}
             />
 
@@ -122,6 +134,7 @@ export function WorkDashboard() {
                 today={today}
                 showOrganization={ctx === 'all'}
                 onOpen={openEdit}
+                removalFocus={removalFocus}
               />
             ) : null}
           </>
@@ -142,6 +155,7 @@ export function AgendaSection({
   showOrganization,
   onOpen,
   emptyAction,
+  removalFocus,
   tone = 'default',
 }: {
   title: string;
@@ -155,6 +169,7 @@ export function AgendaSection({
   showOrganization: boolean;
   onOpen: (id: string) => void;
   emptyAction?: () => void;
+  removalFocus?: RemovalFocus;
   tone?: 'default' | 'danger';
 }) {
   return (
@@ -185,6 +200,7 @@ export function AgendaSection({
               today={today}
               showOrganization={showOrganization}
               onOpen={() => onOpen(task.id)}
+              removalFocus={removalFocus}
             />
           ))}
           {total > tasks.length ? (
@@ -227,6 +243,7 @@ function AgendaTaskRow({
   today,
   showOrganization,
   onOpen,
+  removalFocus,
 }: {
   task: Task;
   project?: Project;
@@ -234,6 +251,7 @@ function AgendaTaskRow({
   today: string;
   showOrganization: boolean;
   onOpen: () => void;
+  removalFocus?: RemovalFocus;
 }) {
   const date = taskEarliestDay(task);
   const parsedDate = date ? parseISO(date) : null;
@@ -249,11 +267,13 @@ function AgendaTaskRow({
   // was an unhandled rejection and the row simply stayed as it was.
   const [error, setError] = useState<string | null>(null);
 
-  async function complete() {
+  async function complete(trigger: HTMLElement) {
     setError(null);
+    removalFocus?.remember(trigger);
     try {
       await setTaskStatus(task.id, 'done');
     } catch (err) {
+      removalFocus?.forget();
       setError(saveErrorMessage('Could not complete this task.', err));
     }
   }
@@ -262,7 +282,8 @@ function AgendaTaskRow({
     <li className="group hover:bg-accent/35 flex min-w-0 flex-wrap items-start gap-2 px-3 py-2.5 transition-colors sm:px-4">
       <button
         type="button"
-        onClick={() => void complete()}
+        onClick={(event) => void complete(event.currentTarget)}
+        data-removal-focus
         aria-label={`Complete ${task.title}`}
         className="text-muted-foreground hover:bg-success/10 hover:text-success relative inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors sm:size-10"
       >
