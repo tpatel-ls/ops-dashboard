@@ -15,6 +15,7 @@ import {
 } from '@/lib/organizations';
 import { compareOrganizations } from '@/lib/org-lanes';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 // Named like the domain swatches. "Select organization color 3" told a
 // screen reader user nothing about the color, and there was no hover title.
@@ -124,7 +125,15 @@ export function OrgForm({
   );
 }
 
-export function OrgRow({ org, projectCount }: { org: Organization; projectCount: number }) {
+export function OrgRow({
+  org,
+  projectCount,
+  removalFocus,
+}: {
+  org: Organization;
+  projectCount: number;
+  removalFocus?: RemovalFocus;
+}) {
   const [editing, setEditing] = useState(false);
   const renameButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   // Archiving takes the lane out of every switcher and nothing in the app
@@ -135,16 +144,19 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
   // unhandled rejection and the lane simply stayed with nothing said.
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
-  async function handleArchive() {
+  async function handleArchive(trigger: HTMLButtonElement) {
     if (!confirmingArchive) {
       setConfirmingArchive(true);
       return;
     }
     setConfirmingArchive(false);
     setArchiveError(null);
+    // An archived lane leaves the list and takes the focused button with it.
+    removalFocus?.remember(trigger);
     try {
       await archiveOrganization(org.id);
     } catch (err) {
+      removalFocus?.forget();
       setArchiveError(saveErrorMessage('Could not archive this organization.', err));
     }
   }
@@ -184,8 +196,9 @@ export function OrgRow({ org, projectCount }: { org: Organization; projectCount:
       </button>
       <button
         type="button"
-        onClick={() => void handleArchive()}
+        onClick={(event) => void handleArchive(event.currentTarget)}
         onBlur={() => setConfirmingArchive(false)}
+        data-removal-focus
         aria-label={
           confirmingArchive
             ? `Archive ${org.name}. Activate again to confirm`
@@ -230,11 +243,17 @@ export function OrganizationsManager() {
     }
     return { active, counts };
   });
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.active);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
       {(data?.active ?? []).map((org) => (
-        <OrgRow key={org.id} org={org} projectCount={data?.counts.get(org.id) ?? 0} />
+        <OrgRow
+          key={org.id}
+          org={org}
+          projectCount={data?.counts.get(org.id) ?? 0}
+          removalFocus={{ remember, forget }}
+        />
       ))}
       {data && data.active.length === 0 && !creating ? (
         <p className="text-subtle-foreground flex items-center gap-2 text-xs">
