@@ -21,7 +21,7 @@ import {
   Pencil,
   Plus,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDb, matchesOrgContext, PERSONAL_COLOR } from '@ops-dashboard/core';
 import type { Organization, Project, Task } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
@@ -56,7 +56,11 @@ const KANBAN_SCREEN_READER_INSTRUCTIONS = {
 };
 
 /** Moves a task to a status and reports a failure on the board. */
-type MoveTask = (taskId: string, status: Task['status']) => Promise<void>;
+/**
+ * `follow` names the card control (`data-move-focus`) that should take focus
+ * once the card lands in its new lane.
+ */
+type MoveTask = (taskId: string, status: Task['status'], follow?: string) => Promise<void>;
 
 export function KanbanBoard() {
   const today = useToday();
@@ -102,11 +106,34 @@ export function KanbanBoard() {
   // rejection and the card simply stayed in its lane with nothing said.
   const [moveError, setMoveError] = useState<string | null>(null);
 
-  async function moveTask(taskId: string, status: Task['status']) {
+  // A card that changes lane is remounted in the new column, so the lane
+  // arrow or check that moved it was gone and focus fell to the page body. A
+  // keyboard user moving a card along the board had to find it again after
+  // every step. Follow the card to its new lane instead.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const followFocus = useRef<{ taskId: string; control: string; tasks: Task[] } | null>(null);
+
+  useEffect(() => {
+    const pending = followFocus.current;
+    const board = boardRef.current;
+    if (!pending || !board || scopedTasks === pending.tasks) return;
+    followFocus.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const card = Array.from(board.querySelectorAll<HTMLElement>('[data-kanban-card]')).find(
+      (element) => element.dataset.kanbanCard === pending.taskId,
+    );
+    if (!card) return;
+    (card.querySelector<HTMLElement>(`[data-move-focus="${pending.control}"]`) ?? card).focus();
+  }, [scopedTasks]);
+
+  async function moveTask(taskId: string, status: Task['status'], follow?: string) {
     setMoveError(null);
+    followFocus.current = follow ? { taskId, control: follow, tasks: scopedTasks } : null;
     try {
       await setTaskStatus(taskId, status);
     } catch (err) {
+      followFocus.current = null;
       setMoveError(saveErrorMessage('Could not move this task.', err));
     }
   }
@@ -122,7 +149,7 @@ export function KanbanBoard() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div ref={boardRef} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3 px-1">
         <p className="text-muted-foreground text-sm">
           <span className="md:hidden">Swipe between lanes.</span>
@@ -348,6 +375,7 @@ function KanbanCard({
       {...attributes}
       role="button"
       tabIndex={0}
+      data-kanban-card={task.id}
       aria-label={`Open ${task.title}`}
       onClick={() => openEdit(task.id)}
       onKeyDown={(event) => {
@@ -382,8 +410,9 @@ function KanbanCard({
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            void onMove(task.id, task.status === 'done' ? 'todo' : 'done');
+            void onMove(task.id, task.status === 'done' ? 'todo' : 'done', 'toggle');
           }}
+          data-move-focus="toggle"
           aria-label={
             task.status === 'done' ? `Move ${task.title} to To do` : `Complete ${task.title}`
           }
@@ -503,8 +532,9 @@ function BoardMoveButton({
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
-        void onMove(task.id, statusForSimpleKanbanColumn(column));
+        void onMove(task.id, statusForSimpleKanbanColumn(column), direction);
       }}
+      data-move-focus={direction}
       aria-label={`Move ${task.title} to ${label}`}
       title={`Move to ${label}`}
       className="text-subtle-foreground hover:bg-accent hover:text-foreground inline-flex size-11 items-center justify-center rounded-md transition-colors md:size-8"
