@@ -9,6 +9,7 @@ import { getDb } from '@ops-dashboard/core';
 import { createWhiteboard, softDeleteWhiteboard } from '@/lib/whiteboards';
 import { compareWhiteboardUpdates, whiteboardUpdatedLabel } from '@/lib/whiteboard-presentation';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 export function WhiteboardList() {
   const [name, setName] = useState('');
@@ -23,9 +24,10 @@ export function WhiteboardList() {
     const all = await getDb().whiteboards.toArray();
     return all.filter((w) => !w.deletedAt).sort(compareWhiteboardUpdates);
   });
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(boards);
 
   return (
-    <div className="grid gap-4">
+    <div ref={containerRef} tabIndex={-1} className="grid gap-4">
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -98,7 +100,7 @@ export function WhiteboardList() {
                   {whiteboardUpdatedLabel(b.updatedAt)}
                 </div>
               </Link>
-              <DeleteWhiteboardButton id={b.id} name={b.name} />
+              <DeleteWhiteboardButton id={b.id} name={b.name} removalFocus={{ remember, forget }} />
             </li>
           ))}
         </ul>
@@ -110,21 +112,32 @@ export function WhiteboardList() {
 // A board is often hours of drawing and the app has no way to restore a
 // deleted one, so deleting takes a second activation like books, notes, and
 // quotes do.
-export function DeleteWhiteboardButton({ id, name }: { id: string; name: string }) {
+export function DeleteWhiteboardButton({
+  id,
+  name,
+  removalFocus,
+}: {
+  id: string;
+  name: string;
+  removalFocus?: RemovalFocus;
+}) {
   const [confirming, setConfirming] = useState(false);
   // The delete used to be fired and forgotten, so a rejected write was an
   // unhandled rejection and the board simply stayed with nothing said.
   const [error, setError] = useState<string | null>(null);
 
-  async function handleDelete() {
+  async function handleDelete(trigger: HTMLButtonElement) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setError(null);
+    // A deleted board leaves the list and takes the focused button with it.
+    removalFocus?.remember(trigger);
     try {
       await softDeleteWhiteboard(id);
     } catch (err) {
+      removalFocus?.forget();
       setConfirming(false);
       setError(saveErrorMessage('Could not delete this whiteboard.', err));
     }
@@ -134,8 +147,9 @@ export function DeleteWhiteboardButton({ id, name }: { id: string; name: string 
     <>
       <button
         type="button"
-        onClick={() => void handleDelete()}
+        onClick={(event) => void handleDelete(event.currentTarget)}
         onBlur={() => setConfirming(false)}
+        data-removal-focus
         title={confirming ? 'Click again to confirm' : 'Delete whiteboard'}
         aria-label={confirming ? `Delete ${name}. Activate again to confirm` : `Delete ${name}`}
         className={cn(
