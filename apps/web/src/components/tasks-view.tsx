@@ -27,6 +27,7 @@ import { useToday } from '@/lib/use-today';
 import { taskDateLabel, taskResultSummary } from '@/lib/task-presentation';
 import { LoadingStatus } from '@/components/loading-status';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 type StatusFilter = 'open' | 'done';
 
@@ -43,6 +44,7 @@ interface TaskRowProps {
   projectColor?: string;
   organizationName?: string;
   organizationColor?: string;
+  removalFocus?: RemovalFocus;
 }
 
 function TaskRow({
@@ -52,6 +54,7 @@ function TaskRow({
   projectColor,
   organizationName,
   organizationColor,
+  removalFocus,
 }: TaskRowProps) {
   const done = task.status === 'done';
   const openEdit = useAppStore((state) => state.openEdit);
@@ -70,11 +73,15 @@ function TaskRow({
   // was an unhandled rejection and the row simply stayed as it was.
   const [error, setError] = useState<string | null>(null);
 
-  async function handleToggle() {
+  async function handleToggle(trigger: HTMLElement) {
     setError(null);
+    // Completing (or restoring) moves the task to the other status filter, so
+    // it leaves this list and takes the focused button with it.
+    removalFocus?.remember(trigger);
     try {
       await setTaskStatus(task.id, done ? 'todo' : 'done');
     } catch (err) {
+      removalFocus?.forget();
       setError(
         saveErrorMessage(
           done ? 'Could not restore this task.' : 'Could not complete this task.',
@@ -93,7 +100,8 @@ function TaskRow({
     >
       <button
         type="button"
-        onClick={() => void handleToggle()}
+        onClick={(event) => void handleToggle(event.currentTarget)}
+        data-removal-focus
         className={cn(
           'relative -ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors sm:size-10',
           done ? 'text-primary' : 'text-muted-foreground hover:bg-primary/10 hover:text-primary',
@@ -346,6 +354,7 @@ export function TasksView() {
         };
       });
   }, [ctx, data, searchQuery, sort, statusFilter, visibleDomainFilter, visibleProjectFilter]);
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(filteredTasks);
 
   const activeFilterCount =
     Number(Boolean(visibleProjectFilter)) +
@@ -574,33 +583,36 @@ export function TasksView() {
         ) : null}
       </section>
 
-      {filteredTasks === null ? (
-        <LoadingStatus label="Loading tasks">
-          <SkeletonRows />
-        </LoadingStatus>
-      ) : filteredTasks.length === 0 ? (
-        <EmptyState
-          statusFilter={statusFilter}
-          onAdd={() => openWorkLogger('task')}
-          onViewOpen={() => setStatusFilter('open')}
-        />
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {filteredTasks.map(({ task, project, organization }) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              today={today}
-              projectName={project?.name}
-              projectColor={project?.color}
-              organizationName={ctx === 'all' ? (organization?.name ?? 'Personal') : undefined}
-              organizationColor={
-                ctx === 'all' ? (organization?.color ?? PERSONAL_COLOR) : undefined
-              }
-            />
-          ))}
-        </ul>
-      )}
+      <div ref={containerRef} tabIndex={-1}>
+        {filteredTasks === null ? (
+          <LoadingStatus label="Loading tasks">
+            <SkeletonRows />
+          </LoadingStatus>
+        ) : filteredTasks.length === 0 ? (
+          <EmptyState
+            statusFilter={statusFilter}
+            onAdd={() => openWorkLogger('task')}
+            onViewOpen={() => setStatusFilter('open')}
+          />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {filteredTasks.map(({ task, project, organization }) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                today={today}
+                projectName={project?.name}
+                projectColor={project?.color}
+                organizationName={ctx === 'all' ? (organization?.name ?? 'Personal') : undefined}
+                organizationColor={
+                  ctx === 'all' ? (organization?.color ?? PERSONAL_COLOR) : undefined
+                }
+                removalFocus={{ remember, forget }}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
