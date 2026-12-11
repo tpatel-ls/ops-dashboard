@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Video,
@@ -421,6 +421,7 @@ export function ContentCard({ item, domain, isOpen, onToggle, domains }: CardPro
           <button
             type="button"
             aria-expanded={isOpen}
+            data-content-title={item.id}
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
@@ -668,14 +669,43 @@ function EmptyState() {
 export function ContentBoard() {
   const [openId, setOpenId] = useState<string | null>(null);
 
-  function toggleOpen(id: string) {
-    setOpenId((prev) => (prev === id ? null : id));
-  }
-
   const items = useLiveQuery(async () => {
     const all = await getDb().content.toArray();
     return all.filter((c) => !c.deletedAt).sort(compareContentOrder);
   }, []);
+
+  // Closing the editor (Close, Save, or Delete) unmounts the focused control,
+  // and focus fell to the page body. Send it back to the item's title button.
+  // A save that changed the status moves the card to another column only once
+  // the live query catches up, remounting the title, so the return stays
+  // pending until the next data change after the close has been handled.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<{ id: string; items: Content[] | undefined } | null>(null);
+
+  function toggleOpen(id: string) {
+    if (openId === id) returnFocus.current = { id, items };
+    setOpenId(openId === id ? null : id);
+  }
+
+  useEffect(() => {
+    const pending = returnFocus.current;
+    const board = boardRef.current;
+    if (!pending || !board) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) {
+      // Both the kanban grid and the phone list render the card; only one is
+      // shown, and focusing a hidden title does nothing.
+      const titles = board.querySelectorAll<HTMLElement>('[data-content-title]');
+      const title = Array.from(titles).find((element) => {
+        if (element.dataset.contentTitle !== pending.id) return false;
+        element.focus();
+        return document.activeElement === element;
+      });
+      // A deleted item has no title left to return to.
+      if (!title) board.focus();
+    }
+    if (items !== pending.items) returnFocus.current = null;
+  }, [openId, items]);
 
   const domains = useLiveQuery(async () => {
     const all = await getDb().domains.toArray();
@@ -698,7 +728,17 @@ export function ContentBoard() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      ref={boardRef}
+      tabIndex={-1}
+      className="flex flex-col gap-4"
+      onFocus={(event) => {
+        // Focus moved on by the user: nothing left to return.
+        if (event.target.dataset.contentTitle !== returnFocus.current?.id) {
+          returnFocus.current = null;
+        }
+      }}
+    >
       {/* quick add */}
       <QuickAdd onAdd={handleAdd} />
 
