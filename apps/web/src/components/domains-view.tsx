@@ -16,6 +16,7 @@ import {
 import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
 import { LoadingStatus } from '@/components/loading-status';
+import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
 const PRESET_COLORS = [
   { label: 'Amber', value: 'oklch(0.65 0.18 38)' },
@@ -137,7 +138,7 @@ export function DomainForm({ initial, onSave, onCancel }: DomainFormProps) {
   );
 }
 
-function DomainCard({ domain }: { domain: Domain }) {
+function DomainCard({ domain, removalFocus }: { domain: Domain; removalFocus?: RemovalFocus }) {
   const [editing, setEditing] = useState(false);
   const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
 
@@ -155,16 +156,20 @@ function DomainCard({ domain }: { domain: Domain }) {
   // unhandled rejection and the domain simply stayed with nothing said.
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
-  async function handleArchive() {
+  async function handleArchive(trigger: HTMLButtonElement) {
     if (!confirmingArchive) {
       setConfirmingArchive(true);
       return;
     }
     setConfirmingArchive(false);
     setArchiveError(null);
+    // An archived domain leaves the active list and takes the focused button
+    // with it.
+    removalFocus?.remember(trigger);
     try {
       await archiveDomain(domain.id);
     } catch (err) {
+      removalFocus?.forget();
       setArchiveError(saveErrorMessage('Could not archive this domain.', err));
     }
   }
@@ -235,8 +240,9 @@ function DomainCard({ domain }: { domain: Domain }) {
           </button>
           <button
             type="button"
-            onClick={() => void handleArchive()}
+            onClick={(event) => void handleArchive(event.currentTarget)}
             onBlur={() => setConfirmingArchive(false)}
+            data-removal-focus
             className={cn(
               'inline-flex size-9 items-center justify-center rounded-md',
               confirmingArchive
@@ -269,9 +275,10 @@ export function DomainsView() {
 
   const active = domains?.filter((d) => !d.archivedAt) ?? [];
   const archived = domains?.filter((d) => d.archivedAt) ?? [];
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(domains);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <span className="text-muted-foreground text-sm">
           {active.length} active domain{active.length !== 1 ? 's' : ''}
@@ -332,7 +339,7 @@ export function DomainsView() {
         <ul className="flex flex-col gap-1.5">
           {active.map((d) => (
             <li key={d.id}>
-              <DomainCard domain={d} />
+              <DomainCard domain={d} removalFocus={{ remember, forget }} />
             </li>
           ))}
         </ul>

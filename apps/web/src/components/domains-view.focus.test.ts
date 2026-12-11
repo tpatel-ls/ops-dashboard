@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Domain } from '@ops-dashboard/core';
+
+let domains: Partial<Domain>[] = [];
+// Calling `refresh()` re-runs every live query, as a Dexie write would.
+const liveQueries = new Set<() => void>();
+const refresh = () => liveQueries.forEach((rerun) => rerun());
+vi.mock('dexie-react-hooks', async () => {
+  const { useEffect, useState } = await import('react');
+  return {
+    useLiveQuery: (query: () => Promise<unknown>) => {
+      const [value, setValue] = useState<unknown>();
+      useEffect(() => {
+        const rerun = () => void query().then(setValue);
+        liveQueries.add(rerun);
+        rerun();
+        return () => {
+          liveQueries.delete(rerun);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return value;
+    },
+  };
+});
+vi.mock('@ops-dashboard/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
+  getDb: () => ({
+    domains: { toArray: async () => domains },
+    projects: { toArray: async () => [] },
+    tasks: { toArray: async () => [] },
+  }),
+}));
+const { archiveDomain } = vi.hoisted(() => ({ archiveDomain: vi.fn() }));
+vi.mock('@/lib/domains', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/domains')>()),
+  archiveDomain,
+}));
+
+const { DomainsView } = await import('./domains-view');
+
+afterEach(() => {
+  cleanup();
+  domains = [];
+  archiveDomain.mockReset();
+});
+
+const domain = (id: string, name: string, order: number) =>
+  ({
+    id,
+    name,
+    color: 'oklch(0.65 0.18 38)',
+    order,
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+  }) as Partial<Domain>;
+
+const archive = (id: string) => {
+  domains = domains.map((d) =>
+    d.id === id ? { ...d, archivedAt: '2026-12-11T10:00:00.000Z' } : d,
+  );
+};
+
+async function confirmArchive(name: string) {
+  const button = await screen.findByRole('button', { name: `Archive ${name}` });
+  button.focus();
+  fireEvent.click(button);
+  await act(async () => fireEvent.click(button));
+  await act(async () => refresh());
+}
+
+describe('DomainsView focus after a domain is archived', () => {
+  it('moves focus to the next domain’s archive button', async () => {
+    domains = [domain('d-1', 'Health', 0), domain('d-2', 'Work', 1)];
+    archiveDomain.mockImplementation(async (id: string) => archive(id));
+    render(createElement(DomainsView));
+
+    await confirmArchive('Health');
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Archive Work' }));
+  });
+
+  it('keeps focus in the domains area once the last active domain is archived', async () => {
+    domains = [domain('d-1', 'Health', 0)];
+    archiveDomain.mockImplementation(async (id: string) => archive(id));
+    render(createElement(DomainsView));
+
+    await confirmArchive('Health');
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(
+      document.activeElement?.contains(screen.getByRole('button', { name: 'New domain' })),
+    ).toBe(true);
+  });
+
+  it('leaves focus on the button when the archive fails', async () => {
+    domains = [domain('d-1', 'Health', 0), domain('d-2', 'Work', 1)];
+    archiveDomain.mockRejectedValue(new Error('Database closed'));
+    render(createElement(DomainsView));
+
+    await confirmArchive('Health');
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Archive Health' }));
+  });
+});
