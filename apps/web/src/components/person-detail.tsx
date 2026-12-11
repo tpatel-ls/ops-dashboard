@@ -23,6 +23,7 @@ import {
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { cn } from '@ops-dashboard/ui';
 
 // ─── Facts section ────────────────────────────────────────────────────────────
@@ -34,6 +35,9 @@ function FactsSection({ person }: { person: Person }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const facts = safePersonFacts(person.facts);
+  // A removed fact takes its focused Remove button with it, and focus fell
+  // to the page body, outside the panel's focus trap.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(person.facts);
 
   async function addFact() {
     const l = label.trim();
@@ -55,17 +59,19 @@ function FactsSection({ person }: { person: Person }) {
   // said why. The add form's error only shows while the form is open.
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  async function removeFact(id: string) {
+  async function removeFact(id: string, trigger: HTMLElement) {
     setRemoveError(null);
+    remember(trigger);
     try {
       await updatePerson(person.id, { facts: facts.filter((f) => f.id !== id) });
     } catch (err) {
+      forget();
       setRemoveError(saveErrorMessage('Could not remove this fact.', err));
     }
   }
 
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Lightbulb className="text-muted-foreground size-3.5" aria-hidden />
@@ -153,7 +159,11 @@ function FactsSection({ person }: { person: Person }) {
       ) : (
         <ul className="flex flex-col gap-1">
           {facts.map((fact) => (
-            <FactRow key={fact.id} fact={fact} onRemove={() => void removeFact(fact.id)} />
+            <FactRow
+              key={fact.id}
+              fact={fact}
+              onRemove={(trigger) => void removeFact(fact.id, trigger)}
+            />
           ))}
         </ul>
       )}
@@ -166,18 +176,24 @@ function FactsSection({ person }: { person: Person }) {
   );
 }
 
-function FactRow({ fact, onRemove }: { fact: PersonFact; onRemove: () => void }) {
+function FactRow({
+  fact,
+  onRemove,
+}: {
+  fact: PersonFact;
+  onRemove: (trigger: HTMLElement) => void;
+}) {
   // Removing takes a second activation, as deleting a journal entry or a
   // note does: nothing restores a removed fact.
   const [confirming, setConfirming] = useState(false);
 
-  function handleRemove() {
+  function handleRemove(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setConfirming(false);
-    onRemove();
+    onRemove(event.currentTarget);
   }
 
   return (
@@ -194,6 +210,7 @@ function FactRow({ fact, onRemove }: { fact: PersonFact; onRemove: () => void })
         type="button"
         onClick={handleRemove}
         onBlur={() => setConfirming(false)}
+        data-removal-focus
         className={cn(
           'inline-flex size-6 items-center justify-center rounded transition-opacity',
           confirming
@@ -218,6 +235,7 @@ function InteractionsSection({ person }: { person: Person }) {
   const [date, setDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const interactions = safePersonInteractions(person.interactions);
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(person.interactions);
   // Measured during render alone, an interaction logged for today still read
   // "today" after midnight on a panel left open.
   const now = useNow();
@@ -243,19 +261,21 @@ function InteractionsSection({ person }: { person: Person }) {
 
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  async function removeInteraction(id: string) {
+  async function removeInteraction(id: string, trigger: HTMLElement) {
     setRemoveError(null);
+    remember(trigger);
     try {
       await updatePerson(person.id, {
         interactions: interactions.filter((i) => i.id !== id),
       });
     } catch (err) {
+      forget();
       setRemoveError(saveErrorMessage('Could not remove this interaction.', err));
     }
   }
 
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MessageSquare className="text-muted-foreground size-3.5" aria-hidden />
@@ -343,7 +363,7 @@ function InteractionsSection({ person }: { person: Person }) {
               key={interaction.id}
               interaction={interaction}
               now={now}
-              onRemove={() => void removeInteraction(interaction.id)}
+              onRemove={(trigger) => void removeInteraction(interaction.id, trigger)}
             />
           ))}
         </ul>
@@ -364,20 +384,20 @@ function InteractionRow({
 }: {
   interaction: Interaction;
   now: Date;
-  onRemove: () => void;
+  onRemove: (trigger: HTMLElement) => void;
 }) {
   const relative = relativeTimeLabel(interaction.date, now);
   // An interaction note is the user's own writing and nothing restores it,
   // so removing one takes a second activation.
   const [confirming, setConfirming] = useState(false);
 
-  function handleRemove() {
+  function handleRemove(event: React.MouseEvent<HTMLButtonElement>) {
     if (!confirming) {
       setConfirming(true);
       return;
     }
     setConfirming(false);
-    onRemove();
+    onRemove(event.currentTarget);
   }
 
   return (
@@ -395,6 +415,7 @@ function InteractionRow({
         type="button"
         onClick={handleRemove}
         onBlur={() => setConfirming(false)}
+        data-removal-focus
         className={cn(
           'inline-flex size-6 shrink-0 items-center justify-center rounded transition-opacity',
           confirming
