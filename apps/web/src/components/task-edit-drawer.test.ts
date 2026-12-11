@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe('DeleteTaskButton', () => {
-  it('deletes the task and closes the drawer only on a second activation', () => {
+  it('deletes the task and closes the drawer only on a second activation', async () => {
     const onDeleted = vi.fn();
     render(createElement(DeleteTaskButton, { id: 'task-1', onDeleted }));
 
@@ -61,9 +61,32 @@ describe('DeleteTaskButton', () => {
     expect(softDeleteTask).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete task. Activate again to confirm' }));
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete task. Activate again to confirm' }),
+      ),
+    );
     expect(softDeleteTask).toHaveBeenCalledWith('task-1');
     expect(onDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a delete that fails and keeps the drawer open', async () => {
+    softDeleteTask.mockRejectedValue(new Error('Database closed'));
+    const onDeleted = vi.fn();
+    render(createElement(DeleteTaskButton, { id: 'task-1', onDeleted }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete task' }));
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete task. Activate again to confirm' }),
+      ),
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not delete this task. Database closed',
+    );
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Delete task' })).toBeTruthy();
   });
 
   it('cancels the pending delete when focus leaves the button', () => {
