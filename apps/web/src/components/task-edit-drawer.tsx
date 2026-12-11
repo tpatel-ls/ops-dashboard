@@ -696,29 +696,50 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
 // journal entries, and whiteboards do.
 export function DeleteTaskButton({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const [confirming, setConfirming] = useState(false);
+  // The delete used to be fired and forgotten while the drawer closed at
+  // once, so a rejected write was an unhandled rejection and the task simply
+  // came back in its list with nothing said. Close only once it is stored.
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDelete() {
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setError(null);
+    try {
+      await softDeleteTask(id);
+    } catch (err) {
+      setConfirming(false);
+      setError(saveErrorMessage('Could not delete this task.', err));
+      return;
+    }
+    onDeleted();
+  }
+
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (!confirming) {
-          setConfirming(true);
-          return;
-        }
-        void softDeleteTask(id);
-        onDeleted();
-      }}
-      onBlur={() => setConfirming(false)}
-      aria-label={confirming ? 'Delete task. Activate again to confirm' : undefined}
-      className={cn(
-        'inline-flex items-center gap-2 text-xs',
-        confirming
-          ? 'bg-destructive text-destructive-foreground rounded-md px-2 py-1 font-medium'
-          : 'text-destructive hover:underline',
-      )}
-    >
-      <Trash2 className="size-3.5" aria-hidden />
-      {confirming ? 'Click again to delete' : 'Delete task'}
-    </button>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void handleDelete()}
+        onBlur={() => setConfirming(false)}
+        aria-label={confirming ? 'Delete task. Activate again to confirm' : undefined}
+        className={cn(
+          'inline-flex items-center gap-2 text-xs',
+          confirming
+            ? 'bg-destructive text-destructive-foreground rounded-md px-2 py-1 font-medium'
+            : 'text-destructive hover:underline',
+        )}
+      >
+        <Trash2 className="size-3.5" aria-hidden />
+        {confirming ? 'Click again to delete' : 'Delete task'}
+      </button>
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
