@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { getDb } from '@ops-dashboard/core';
 import { useToday } from '@/lib/use-today';
 import { weekdayChipLabel } from '@/lib/calendar-label';
-import type { Priority } from '@ops-dashboard/core';
+import type { Priority, Task } from '@ops-dashboard/core';
 import { setTaskStatus, updateTask } from '@/lib/tasks';
 import { useAppStore } from '@/lib/app-store';
 import { cn } from '@ops-dashboard/ui';
@@ -17,6 +17,7 @@ import {
   taskIsOverdue,
 } from '@/lib/task-dates';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 
 const PRIORITY_COLOR: Record<Priority, string> = {
   0: 'transparent',
@@ -68,8 +69,24 @@ export function OpenTasks() {
   }
   const summary = tasks === undefined ? null : summarizeOpenTasks(tasks, today);
 
+  // A completed task leaves this list and takes the focused Complete button
+  // with it, so hand focus on to the next task.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(tasks);
+
+  async function complete(task: Task, trigger: HTMLElement) {
+    remember(trigger);
+    await run(
+      () =>
+        setTaskStatus(task.id, 'done').catch((err: unknown) => {
+          forget();
+          throw err;
+        }),
+      `Could not complete "${task.title}".`,
+    );
+  }
+
   return (
-    <section>
+    <section ref={containerRef} tabIndex={-1}>
       <h2 className="mb-2.5">
         <button
           type="button"
@@ -165,12 +182,8 @@ export function OpenTasks() {
                       {/* check */}
                       <button
                         type="button"
-                        onClick={() =>
-                          void run(
-                            () => setTaskStatus(task.id, 'done'),
-                            `Could not complete "${task.title}".`,
-                          )
-                        }
+                        onClick={(event) => void complete(task, event.currentTarget)}
+                        data-removal-focus
                         className="border-border-strong hover:border-primary hover:bg-primary/10 hover:text-primary inline-flex size-9 shrink-0 items-center justify-center rounded-full border text-transparent transition-all"
                         aria-label={`Complete ${task.title}`}
                       >
