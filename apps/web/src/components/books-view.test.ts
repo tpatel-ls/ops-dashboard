@@ -84,6 +84,17 @@ describe('BookCard', () => {
     );
   });
 
+  it('shows a status this build does not know as the group it is filed under', () => {
+    // The list files an unknown synced status under "Want to read". Bound to
+    // the raw value, the picker showed "Reading" instead.
+    const book = { id: 'b-1', title: 'Dune', status: 'paused', tags: [] } as unknown as Book;
+    render(createElement(BookCard, { book, quotes: [] }));
+
+    expect(
+      (screen.getByRole('combobox', { name: 'Reading status: Dune' }) as HTMLSelectElement).value,
+    ).toBe('want');
+  });
+
   it('names its status and rating controls after the book', () => {
     const book = {
       id: 'b-1',
