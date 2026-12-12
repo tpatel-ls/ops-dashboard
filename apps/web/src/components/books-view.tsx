@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
+import { useFollowFocus, type FollowFocus } from '@/lib/use-follow-focus';
 import { BookOpen, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Book, BookStatus, Quote } from '@ops-dashboard/core';
@@ -238,9 +239,10 @@ interface BookCardProps {
   book: Book;
   quotes: Quote[];
   removalFocus?: RemovalFocus;
+  moveFocus?: FollowFocus;
 }
 
-export function BookCard({ book, quotes, removalFocus }: BookCardProps) {
+export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProps) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -253,6 +255,7 @@ export function BookCard({ book, quotes, removalFocus }: BookCardProps) {
     try {
       await updateBook(book.id, patch);
     } catch (err) {
+      moveFocus?.forget();
       setError(saveErrorMessage('Could not save this change.', err));
     }
   }
@@ -261,7 +264,10 @@ export function BookCard({ book, quotes, removalFocus }: BookCardProps) {
     await save({ rating });
   }
 
-  async function handleStatus(status: BookStatus) {
+  async function handleStatus(status: BookStatus, select: HTMLSelectElement) {
+    // A new status files the book under another heading, which remounts the
+    // card and drops focus from this select unless it is followed there.
+    moveFocus?.follow(select);
     const patch: Partial<Book> = { status };
     if (status === 'reading' && !book.startedAt) {
       patch.startedAt = new Date().toISOString();
@@ -354,7 +360,8 @@ export function BookCard({ book, quotes, removalFocus }: BookCardProps) {
             className="border-border bg-input text-foreground h-9 rounded-md border px-2 font-mono text-[10px] tracking-[0.12em] uppercase focus:outline-none"
             aria-label={`Reading status: ${book.title}`}
             value={book.status}
-            onChange={(e) => handleStatus(e.target.value as BookStatus)}
+            onChange={(e) => handleStatus(e.target.value as BookStatus, e.currentTarget)}
+            data-follow-focus={`${book.id}-status`}
           >
             {STATUS_ORDER.map((s) => (
               <option key={s} value={s}>
@@ -385,9 +392,10 @@ interface StatusGroupProps {
   books: Book[];
   quotes: Quote[];
   removalFocus: RemovalFocus;
+  moveFocus: FollowFocus;
 }
 
-function StatusGroup({ status, books, quotes, removalFocus }: StatusGroupProps) {
+function StatusGroup({ status, books, quotes, removalFocus, moveFocus }: StatusGroupProps) {
   if (books.length === 0) return null;
 
   return (
@@ -404,7 +412,13 @@ function StatusGroup({ status, books, quotes, removalFocus }: StatusGroupProps) 
       </div>
       <ul className="flex flex-col gap-2">
         {books.map((book) => (
-          <BookCard key={book.id} book={book} quotes={quotes} removalFocus={removalFocus} />
+          <BookCard
+            key={book.id}
+            book={book}
+            quotes={quotes}
+            removalFocus={removalFocus}
+            moveFocus={moveFocus}
+          />
         ))}
       </ul>
     </section>
@@ -425,6 +439,11 @@ export function BooksView() {
     return { books, quotes };
   });
   const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.books);
+  const {
+    containerRef: moveFocusRef,
+    follow,
+    forget: forgetMove,
+  } = useFollowFocus<HTMLDivElement>(data?.books);
 
   if (data === undefined) {
     return (
@@ -480,7 +499,7 @@ export function BooksView() {
 
       {/* Grouped by status */}
       {books.length > 0 && (
-        <div className="flex flex-col gap-6">
+        <div ref={moveFocusRef} className="flex flex-col gap-6">
           {STATUS_ORDER.map((status) => (
             <StatusGroup
               key={status}
@@ -488,6 +507,7 @@ export function BooksView() {
               books={grouped[status]}
               quotes={quotes}
               removalFocus={{ remember, forget }}
+              moveFocus={{ follow, forget: forgetMove }}
             />
           ))}
         </div>

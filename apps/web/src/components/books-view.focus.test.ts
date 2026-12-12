@@ -34,10 +34,14 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     quotes: { toArray: async () => [] },
   }),
 }));
-const { deleteBook } = vi.hoisted(() => ({ deleteBook: vi.fn() }));
+const { deleteBook, updateBook } = vi.hoisted(() => ({
+  deleteBook: vi.fn(),
+  updateBook: vi.fn(),
+}));
 vi.mock('@/lib/books', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/books')>()),
   deleteBook,
+  updateBook,
 }));
 
 const { BooksView } = await import('./books-view');
@@ -46,6 +50,7 @@ afterEach(() => {
   cleanup();
   books = [];
   deleteBook.mockReset();
+  updateBook.mockReset();
 });
 
 const book = (id: string, title: string, status: Book['status']) =>
@@ -93,5 +98,25 @@ describe('BooksView focus after a book is deleted', () => {
         screen.getByRole('button', { name: 'Add a book to your reading list' }),
       ),
     ).toBe(true);
+  });
+});
+
+describe('BooksView focus after a book changes status', () => {
+  it('keeps focus on the book’s status picker under its new heading', async () => {
+    books = [book('b-1', 'Dune', 'reading')];
+    updateBook.mockImplementation(async (id: string, patch: Partial<Book>) => {
+      books = books.map((b) => (b.id === id ? { ...b, ...patch } : b));
+    });
+    render(createElement(BooksView));
+    const picker = await screen.findByRole('combobox', { name: 'Reading status: Dune' });
+    picker.focus();
+
+    await act(async () => fireEvent.change(picker, { target: { value: 'finished' } }));
+    await act(async () => refresh());
+
+    expect(screen.getByRole('heading', { name: 'Finished' })).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('combobox', { name: 'Reading status: Dune' }),
+    );
   });
 });
