@@ -359,7 +359,10 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
           <select
             className="border-border bg-input text-foreground h-9 rounded-md border px-2 font-mono text-[10px] tracking-[0.12em] uppercase focus:outline-none"
             aria-label={`Reading status: ${book.title}`}
-            value={book.status}
+            // The list files a status this build does not know under "Want
+            // to read"; bound to the raw value, the picker showed "Reading",
+            // and choosing Reading fired no change.
+            value={knownValue(book.status, STATUS_ORDER, 'want')}
             onChange={(e) => handleStatus(e.target.value as BookStatus, e.currentTarget)}
             data-follow-focus={`${book.id}-status`}
           >
