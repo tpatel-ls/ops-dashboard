@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
+import { useFollowFocus, type FollowFocus } from '@/lib/use-follow-focus';
 import { format, parseISO } from 'date-fns';
 import {
   Beef,
@@ -59,6 +60,12 @@ export function FoodView() {
     return foodLogsForDay(rows, day);
   }, [day]);
   const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(dayLogs);
+  // A new meal type files the entry under another heading, which remounts it.
+  const {
+    containerRef: moveFocusRef,
+    follow,
+    forget: forgetMove,
+  } = useFollowFocus<HTMLDivElement>(dayLogs);
 
   const totals = sumFoodLogTotals(dayLogs ?? []);
 
@@ -146,7 +153,7 @@ export function FoodView() {
           ) : dayLogs.length === 0 ? (
             <EmptyDay />
           ) : (
-            <div className="flex flex-col gap-4">
+            <div ref={moveFocusRef} className="flex flex-col gap-4">
               {MEAL_ORDER.map((meal) => {
                 const logs = dayLogs.filter(
                   (l) => knownValue(l.mealType, MEAL_ORDER, 'snack') === meal,
@@ -158,6 +165,7 @@ export function FoodView() {
                     meal={meal}
                     logs={logs}
                     removalFocus={{ remember, forget }}
+                    moveFocus={{ follow, forget: forgetMove }}
                   />
                 );
               })}
@@ -397,10 +405,12 @@ function MealGroup({
   meal,
   logs,
   removalFocus,
+  moveFocus,
 }: {
   meal: MealType;
   logs: FoodLog[];
   removalFocus: RemovalFocus;
+  moveFocus: FollowFocus;
 }) {
   const kcal = sumFoodLogTotals(logs).calories;
   return (
@@ -415,14 +425,22 @@ function MealGroup({
       </div>
       <ul className="flex flex-col gap-2">
         {logs.map((log) => (
-          <FoodLogRow key={log.id} log={log} removalFocus={removalFocus} />
+          <FoodLogRow key={log.id} log={log} removalFocus={removalFocus} moveFocus={moveFocus} />
         ))}
       </ul>
     </section>
   );
 }
 
-export function FoodLogRow({ log, removalFocus }: { log: FoodLog; removalFocus?: RemovalFocus }) {
+export function FoodLogRow({
+  log,
+  removalFocus,
+  moveFocus,
+}: {
+  log: FoodLog;
+  removalFocus?: RemovalFocus;
+  moveFocus?: FollowFocus;
+}) {
   const items = safeFoodItems(log.items);
   // Ask for a second activation like every other delete. A stray click
   // removed the entry, and logging it again costs another AI estimate.
@@ -499,8 +517,17 @@ export function FoodLogRow({ log, removalFocus }: { log: FoodLog; removalFocus?:
           value={knownValue(log.mealType, MEAL_ORDER, 'snack')}
           onChange={(e) => {
             const mealType = e.target.value as MealType;
-            void run(() => updateFoodLog(log.id, { mealType }), 'Could not move this entry.');
+            moveFocus?.follow(e.currentTarget);
+            void run(
+              () =>
+                updateFoodLog(log.id, { mealType }).catch((err: unknown) => {
+                  moveFocus?.forget();
+                  throw err;
+                }),
+              'Could not move this entry.',
+            );
           }}
+          data-follow-focus={`${log.id}-meal`}
           aria-label={`Meal type: ${log.description}`}
           className="border-border bg-card text-muted-foreground rounded-md border px-1.5 py-0.5 text-[11px] outline-none"
         >

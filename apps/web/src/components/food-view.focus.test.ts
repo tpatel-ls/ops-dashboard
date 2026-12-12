@@ -37,10 +37,14 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     },
   }),
 }));
-const { deleteFoodLog } = vi.hoisted(() => ({ deleteFoodLog: vi.fn() }));
+const { deleteFoodLog, updateFoodLog } = vi.hoisted(() => ({
+  deleteFoodLog: vi.fn(),
+  updateFoodLog: vi.fn(),
+}));
 vi.mock('@/lib/food-logs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/food-logs')>()),
   deleteFoodLog,
+  updateFoodLog,
 }));
 vi.mock('@/lib/use-today', () => ({ useToday: () => '2026-12-10' }));
 
@@ -50,6 +54,7 @@ afterEach(() => {
   cleanup();
   logs = [];
   deleteFoodLog.mockReset();
+  updateFoodLog.mockReset();
 });
 
 const log = (id: string, description: string, mealType: FoodLog['mealType'], at: string) =>
@@ -99,5 +104,25 @@ describe('FoodView focus after an entry is deleted', () => {
 
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.textContent).toContain('AI estimates calories');
+  });
+});
+
+describe('FoodView focus after an entry changes meal', () => {
+  it('keeps focus on the entry’s meal picker under its new heading', async () => {
+    logs = [log('f-1', 'Two eggs', 'breakfast', '2026-12-10T14:00:00.000Z')];
+    updateFoodLog.mockImplementation(async (id: string, patch: Partial<FoodLog>) => {
+      logs = logs.map((l) => (l.id === id ? { ...l, ...patch } : l));
+    });
+    render(createElement(FoodView));
+    const picker = await screen.findByRole('combobox', { name: 'Meal type: Two eggs' });
+    picker.focus();
+
+    await act(async () => fireEvent.change(picker, { target: { value: 'dinner' } }));
+    await act(async () => refresh());
+
+    expect(screen.getByRole('heading', { name: 'Dinner' })).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('combobox', { name: 'Meal type: Two eggs' }),
+    );
   });
 });
