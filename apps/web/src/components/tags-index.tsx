@@ -3,6 +3,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { getDb } from '@ops-dashboard/core';
+import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
 import { matchesTaskTag, safeTaskTags, selectedTagChip, taskTagCounts } from '@/lib/task-query';
 
@@ -25,6 +26,16 @@ export function TagsIndex() {
   const visibleTasks = (tasks ?? []).filter(
     (task) => safeTaskTags(task.tags).length > 0 && matchesTaskTag(task, activeTag),
   );
+
+  // Before the first read, the empty task list made every tag count zero and
+  // the page said "No tags yet" to someone who had plenty.
+  if (tasks === undefined) {
+    return (
+      <LoadingStatus label="Loading tags">
+        <div className="surface h-40 animate-pulse" />
+      </LoadingStatus>
+    );
+  }
 
   if (counts.length === 0) {
     return (
