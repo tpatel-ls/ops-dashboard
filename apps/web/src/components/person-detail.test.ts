@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Person } from '@ops-dashboard/core';
+import type { Domain, Person } from '@ops-dashboard/core';
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
 
@@ -79,6 +79,45 @@ describe('PersonDetail fields', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Could not save the relationship. It is still in the field. Person relationship must contain at most 200 characters.',
     );
+  });
+});
+
+describe('PersonDetail domain picker', () => {
+  const work = { id: 'work', name: 'Work' } as Domain;
+  const old = { id: 'old', name: 'Old Show', archivedAt: '2026-10-01T00:00:00.000Z' } as Domain;
+  const gone = { id: 'gone', name: 'Gone', archivedAt: '2026-10-01T00:00:00.000Z' } as Domain;
+
+  it('offers an archived domain only to the person still linked to it', () => {
+    const linked = { ...person, domainId: 'old' } as Person;
+    render(
+      createElement(PersonDetail, {
+        person: linked,
+        domains: [work, old, gone],
+        onClose: () => {},
+        onDeleted: () => {},
+      }),
+    );
+
+    const select = screen.getByRole('combobox', { name: 'Person domain' }) as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      '- none -',
+      'Work',
+      'Old Show (archived)',
+    ]);
+    expect(select.value).toBe('old');
+  });
+
+  it('hides the picker when every domain is archived and none is linked', () => {
+    render(
+      createElement(PersonDetail, {
+        person,
+        domains: [old, gone],
+        onClose: () => {},
+        onDeleted: () => {},
+      }),
+    );
+
+    expect(screen.queryByRole('combobox', { name: 'Person domain' })).toBeNull();
   });
 });
 
