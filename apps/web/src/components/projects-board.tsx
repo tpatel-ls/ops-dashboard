@@ -115,6 +115,10 @@ function CreateProjectForm({
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The board loads archived domains so its cards can still name them, but a
+  // new project should not be filed under one: archiving takes a domain out
+  // of the pickers.
+  const domainOptions = domains.filter((domain) => !domain.archivedAt);
   const destinationOrganization = organizations.find(
     (organization) => organization.id === destination,
   );
@@ -221,7 +225,7 @@ function CreateProjectForm({
             className="input text-foreground min-h-10"
           >
             <option value="">No domain</option>
-            {domains.map((d) => (
+            {domainOptions.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>

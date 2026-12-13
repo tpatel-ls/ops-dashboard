@@ -3,9 +3,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Project } from '@ops-dashboard/core';
+import type { Domain, Project } from '@ops-dashboard/core';
 
 let projects: Partial<Project>[] = [];
+let domains: Partial<Domain>[] = [];
 
 vi.mock('dexie-react-hooks', async () => {
   const { useEffect, useState } = await import('react');
@@ -24,7 +25,7 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({
     projects: { toArray: async () => projects, get: async () => undefined },
-    domains: { toArray: async () => [] },
+    domains: { toArray: async () => domains },
     organizations: { toArray: async () => [] },
     tasks: { toArray: async () => [] },
     workLogs: { toArray: async () => [] },
@@ -38,6 +39,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   projects = [];
+  domains = [];
 });
 
 describe('ProjectsBoard', () => {
@@ -105,5 +107,21 @@ describe('ProjectsBoard', () => {
 
     expect(screen.getByRole('button', { name: 'Add task for Atlas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Log progress for Borealis' })).toBeTruthy();
+  });
+
+  it('leaves archived domains out of the new project form', async () => {
+    domains = [
+      { id: 'work', name: 'Work' },
+      { id: 'old', name: 'Old Show', archivedAt: '2026-10-01T00:00:00.000Z' },
+    ];
+    render(createElement(ProjectsBoard));
+    fireEvent.click(await screen.findByRole('button', { name: /^New project/ }));
+
+    const select = screen.getByRole('combobox', { name: 'Domain' }) as HTMLSelectElement;
+    await vi.waitFor(() => expect(select.options).toHaveLength(2));
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      'No domain',
+      'Work',
+    ]);
   });
 });
