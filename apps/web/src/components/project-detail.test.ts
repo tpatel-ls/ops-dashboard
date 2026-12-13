@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Organization, Project, Task } from '@ops-dashboard/core';
+import type { Domain, Organization, Project, Task } from '@ops-dashboard/core';
 
 let liveOrganizations: Array<Partial<Organization>> = [];
 let liveProjects: Array<Partial<Project>> = [];
@@ -131,6 +131,26 @@ describe('MetaSection organization picker', () => {
     } finally {
       updateProject.mockRestore();
     }
+  });
+});
+
+describe('MetaSection domain picker', () => {
+  it('offers an archived domain only to the project still linked to it', () => {
+    const domains = [
+      { id: 'work', name: 'Work' },
+      { id: 'old', name: 'Old Show', archivedAt: '2026-10-01T00:00:00.000Z' },
+      { id: 'gone', name: 'Gone', archivedAt: '2026-10-01T00:00:00.000Z' },
+    ] as Domain[];
+    const project = { id: 'p-1', name: 'Launch', status: 'active', domainId: 'old' } as Project;
+    render(createElement(MetaSection, { project, domains }));
+
+    const select = screen.getByRole('combobox', { name: 'Project domain' }) as HTMLSelectElement;
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      '- none -',
+      'Work',
+      'Old Show (archived)',
+    ]);
+    expect(select.value).toBe('old');
   });
 });
 

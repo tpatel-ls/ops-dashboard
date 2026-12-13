@@ -830,6 +830,10 @@ export function MetaSection({ project, domains }: { project: Project; domains: D
     (await getDb().organizations.toArray()).sort(compareOrganizations),
   );
   const orgs = allOrgs && linkOptions(allOrgs, project.orgId);
+  // The board passes archived domains too, so its cards can still name them.
+  // Offer only the one this project still belongs to: archiving a domain is
+  // meant to take it out of the pickers, as the task drawer already does.
+  const domainOptions = linkOptions(domains, project.domainId);
   const [error, setError] = useState<string | null>(null);
 
   // A due date before the start date is rejected, and the controlled date
@@ -934,9 +938,9 @@ export function MetaSection({ project, domains }: { project: Project; domains: D
             className="input flex-1"
           >
             <option value="">- none -</option>
-            {domains.map((d) => (
+            {domainOptions.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name}
+                {d.archivedAt ? `${d.name} (archived)` : d.name}
               </option>
             ))}
           </select>
