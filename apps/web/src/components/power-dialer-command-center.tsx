@@ -234,6 +234,10 @@ export function PowerDialerCommandCenter() {
       scheduledCount: scheduledCandidates.length,
     };
   }, [data]);
+  // Until the first read, every count is 0 and no project is found, which
+  // read as an empty launch with the Power Dialer project still to create.
+  const loaded = data !== undefined;
+  const count = (value: number) => (loaded ? value : '-');
 
   function handleSync() {
     // The transition must own the promise. Firing it and returning ended the
@@ -299,7 +303,11 @@ export function PowerDialerCommandCenter() {
               </span>
               <span className="bg-card text-muted-foreground inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-xs">
                 <span className="bg-success live-dot size-1.5 rounded-full" aria-hidden />
-                {data?.powerDialer ? 'Power Dialer tracked' : 'Ready to create project'}
+                {!loaded
+                  ? 'Loading launch plan'
+                  : data.powerDialer
+                    ? 'Power Dialer tracked'
+                    : 'Ready to create project'}
               </span>
             </div>
             <div>
@@ -310,10 +318,15 @@ export function PowerDialerCommandCenter() {
               </p>
             </div>
             <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
-              <HeroMetric label="Launch tasks" value={summary.total} icon={ClipboardList} />
-              <HeroMetric label="Open" value={summary.open} icon={Activity} />
-              <HeroMetric label="In progress" value={summary.doing} icon={Workflow} />
-              <HeroMetric label="Urgent" value={summary.urgent} icon={ShieldCheck} tone="danger" />
+              <HeroMetric label="Launch tasks" value={count(summary.total)} icon={ClipboardList} />
+              <HeroMetric label="Open" value={count(summary.open)} icon={Activity} />
+              <HeroMetric label="In progress" value={count(summary.doing)} icon={Workflow} />
+              <HeroMetric
+                label="Urgent"
+                value={count(summary.urgent)}
+                icon={ShieldCheck}
+                tone="danger"
+              />
             </div>
           </div>
 
@@ -326,7 +339,7 @@ export function PowerDialerCommandCenter() {
                 </p>
               </div>
               <span className="font-mono text-3xl font-semibold tabular-nums">
-                {summary.pct}
+                {count(summary.pct)}
                 <span className="text-muted-foreground ml-1 text-xs">%</span>
               </span>
             </div>
@@ -337,9 +350,9 @@ export function PowerDialerCommandCenter() {
               />
             </div>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <MiniMetric label="Done" value={summary.done} />
-              <MiniMetric label="Doing" value={summary.doing} />
-              <MiniMetric label="Open" value={summary.open} />
+              <MiniMetric label="Done" value={count(summary.done)} />
+              <MiniMetric label="Doing" value={count(summary.doing)} />
+              <MiniMetric label="Open" value={count(summary.open)} />
             </div>
             <Link
               href="/calendar"
@@ -417,7 +430,7 @@ export function PowerDialerCommandCenter() {
             </div>
             {summary.scheduled.length === 0 ? (
               <div className="bg-bg-sunken/60 text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
-                No scheduled launch work yet.
+                {loaded ? 'No scheduled launch work yet.' : 'Loading launch work.'}
               </div>
             ) : (
               <ol className="flex flex-col gap-2">
@@ -560,7 +573,7 @@ function HeroMetric({
   tone = 'primary',
 }: {
   label: string;
-  value: number;
+  value: number | '-';
   icon: LucideIcon;
   tone?: 'primary' | 'danger';
 }) {
@@ -580,7 +593,7 @@ function HeroMetric({
   );
 }
 
-function MiniMetric({ label, value }: { label: string; value: number }) {
+function MiniMetric({ label, value }: { label: string; value: number | '-' }) {
   return (
     <div className="border-border-strong bg-bg-sunken min-w-0 border-l-2 p-2">
       <div className="font-mono text-xl font-semibold tabular-nums">{value}</div>
