@@ -47,6 +47,18 @@ afterEach(() => {
 });
 
 describe('DailyReviewDialog', () => {
+  it('does not report a clean day before the tasks are read', async () => {
+    tasks = [{ id: 't1', title: 'Send invoice', status: 'todo', scheduledFor: '2000-01-01' }];
+    useAppStore.setState({ reviewOpen: true });
+
+    render(createElement(DailyReviewDialog));
+
+    expect(screen.queryByText('Nothing slipped. Solid day.')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe("Loading today's tasks.");
+    expect(screen.queryByText('0')).toBeNull();
+    expect(await screen.findByText('Send invoice')).toBeTruthy();
+  });
+
   it('rolls slipped tasks to the day after the reviewed day when confirmed after midnight', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 5, 23, 59, 30));

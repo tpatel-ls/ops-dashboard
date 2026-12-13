@@ -117,13 +117,13 @@ function DailyReview({ onClose }: { onClose: () => void }) {
         <div className="divide-border border-hairline grid grid-cols-2 divide-x border-b">
           <Stat
             label="Done today"
-            value={summary?.completedToday.length ?? 0}
+            value={summary?.completedToday.length ?? '-'}
             icon={CheckCircle2}
             tone="text-success"
           />
           <Stat
             label="Slipped"
-            value={summary?.slipped.length ?? 0}
+            value={summary?.slipped.length ?? '-'}
             icon={ListChecks}
             tone="text-priority-urgent"
           />
@@ -145,6 +145,12 @@ function DailyReview({ onClose }: { onClose: () => void }) {
                 </div>
               ) : null}
             </>
+          ) : summary === undefined ? (
+            // Before the first read the counts were 0 and this praised a day
+            // whose tasks had not been looked at yet.
+            <div role="status" className="text-muted-foreground text-sm">
+              Loading today&apos;s tasks.
+            </div>
           ) : (
             <div className="text-muted-foreground text-sm">Nothing slipped. Solid day.</div>
           )}
@@ -183,7 +189,8 @@ function Stat({
   tone,
 }: {
   label: string;
-  value: number;
+  /** '-' until the tasks are read, rather than a confident 0. */
+  value: number | '-';
   icon: typeof MoonStar;
   tone: string;
 }) {
