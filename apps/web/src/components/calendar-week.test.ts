@@ -83,3 +83,19 @@ describe('CalendarWeek desktop grid', () => {
     expect(await screen.findByRole('button', { name: `Standup, ${day}, 09:30` })).toBeTruthy();
   });
 });
+
+describe('CalendarWeek mobile agenda', () => {
+  it('does not call the days empty before the tasks load', async () => {
+    render(createElement(CalendarWeek));
+
+    expect(screen.queryByText('No scheduled work')).toBeNull();
+    expect(
+      screen
+        .getByRole('region', { name: format(now, 'EEEE, MMMM d') })
+        .getAttribute('aria-current'),
+    ).toBe('date');
+
+    // Once loaded, the days without tasks say so again.
+    expect((await screen.findAllByText('No scheduled work')).length).toBeGreaterThan(0);
+  });
+});

@@ -114,6 +114,7 @@ export function CalendarWeek() {
             day={day}
             today={today}
             tasks={visibleTasks}
+            loading={tasks === undefined}
             laneColor={(t) => lanes.colorOf(lanes.laneOf(t))}
             onOpen={openEdit}
           />
@@ -173,12 +174,15 @@ function MobileDayAgenda({
   day,
   today,
   tasks,
+  loading,
   laneColor,
   onOpen,
 }: {
   day: Date;
   today: string;
   tasks: Task[];
+  /** Before the first read: say nothing about the day rather than "No scheduled work". */
+  loading: boolean;
   laneColor: (t: Task) => string;
   onOpen: (id: string) => void;
 }) {
@@ -189,7 +193,11 @@ function MobileDayAgenda({
   if (blocks.length === 0) {
     return (
       <section
-        aria-label={`${format(day, 'EEEE, MMMM d')}, no scheduled work`}
+        aria-label={
+          loading
+            ? format(day, 'EEEE, MMMM d')
+            : `${format(day, 'EEEE, MMMM d')}, no scheduled work`
+        }
         aria-current={isToday ? 'date' : undefined}
         className={cn(
           'hairline flex min-h-12 items-center gap-3 border-b px-1 py-2',
@@ -197,7 +205,7 @@ function MobileDayAgenda({
         )}
       >
         <span className="w-24 shrink-0 text-sm font-semibold">{format(day, 'EEE, MMM d')}</span>
-        <span className="text-subtle-foreground text-xs">No scheduled work</span>
+        {loading ? null : <span className="text-subtle-foreground text-xs">No scheduled work</span>}
       </section>
     );
   }
