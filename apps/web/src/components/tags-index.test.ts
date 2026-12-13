@@ -28,4 +28,11 @@ describe('TagsIndex', () => {
     fireEvent.click(home);
     expect(home.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('says the tags are loading instead of claiming there are none', () => {
+    render(createElement(TagsIndex));
+
+    expect(screen.queryByText(/No tags yet/)).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Loading tags');
+  });
 });
