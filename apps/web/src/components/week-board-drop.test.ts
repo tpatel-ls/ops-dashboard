@@ -10,7 +10,29 @@ const mocks = vi.hoisted(() => ({
   onDragEnd: undefined as ((event: DragEndEvent) => void) | undefined,
   rescheduleTask: vi.fn(),
 }));
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
+vi.mock('dexie-react-hooks', async () => {
+  const { useEffect, useState } = await import('react');
+  return {
+    useLiveQuery: (query: () => Promise<unknown>) => {
+      // Run the real query once, against the stubbed tables below.
+      const [pending] = useState(query);
+      const [value, setValue] = useState<unknown>();
+      useEffect(() => {
+        void pending.then(setValue);
+      }, [pending]);
+      return value;
+    },
+  };
+});
+vi.mock('@ops-dashboard/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
+  getDb: () => ({
+    tasks: { toArray: async () => [] },
+    projects: { toArray: async () => [] },
+    organizations: { toArray: async () => [] },
+    settings: { get: async () => undefined },
+  }),
+}));
 vi.mock('@dnd-kit/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dnd-kit/core')>();
   return {
@@ -66,8 +88,9 @@ describe('WeekBoard drops', () => {
 });
 
 describe('WeekBoard day columns', () => {
-  it('heads each day with its full date and spells out the task count', () => {
+  it('heads each day with its full date and spells out the task count', async () => {
     render(createElement(WeekBoard));
+    await screen.findAllByText('No scheduled work');
 
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(7);
     // The visible "Mon" over "3" stays out of the name, so it reads once.
@@ -75,5 +98,15 @@ describe('WeekBoard day columns', () => {
       screen.getByRole('heading', { level: 2, name: format(new Date(), 'EEEE, MMMM d') }),
     ).toBeTruthy();
     expect(screen.getAllByText('0 tasks')).toHaveLength(7);
+  });
+
+  it('does not count or call the days empty before the tasks load', async () => {
+    render(createElement(WeekBoard));
+
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(7);
+    expect(screen.queryByText('0 tasks')).toBeNull();
+    expect(screen.queryByText('No scheduled work')).toBeNull();
+
+    expect(await screen.findAllByText('No scheduled work')).toHaveLength(7);
   });
 });

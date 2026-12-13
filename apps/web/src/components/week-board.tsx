@@ -144,6 +144,7 @@ export function WeekBoard() {
                 isoDate={dayIso}
                 isToday={dayIso === today}
                 tasks={dayTasks}
+                loading={tasks === undefined}
                 projectsMap={projectsMap ?? new Map()}
                 laneColor={(task) => lanes.colorOf(lanes.laneOf(task))}
               />
@@ -160,6 +161,7 @@ function DayColumn({
   isoDate,
   isToday,
   tasks,
+  loading,
   projectsMap,
   laneColor,
 }: {
@@ -167,6 +169,8 @@ function DayColumn({
   isoDate: string;
   isToday: boolean;
   tasks: Task[];
+  /** Before the first read every column counted 0 and said "No scheduled work". */
+  loading: boolean;
   projectsMap: Map<string, Project>;
   laneColor: (task: Task) => string;
 }) {
@@ -204,18 +208,20 @@ function DayColumn({
             {format(day, 'd')}
           </span>
         </h2>
-        <span className="text-subtle-foreground font-mono text-[10px]">
-          <span aria-hidden>{tasks.length}</span>
-          <span className="sr-only">
-            {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+        {loading ? null : (
+          <span className="text-subtle-foreground font-mono text-[10px]">
+            <span aria-hidden>{tasks.length}</span>
+            <span className="sr-only">
+              {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+            </span>
           </span>
-        </span>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         {tasks.map((t) => (
           <WeekTaskCard key={t.id} task={t} projectsMap={projectsMap} laneColor={laneColor(t)} />
         ))}
-        {tasks.length === 0 ? (
+        {tasks.length === 0 && !loading ? (
           <div className="text-subtle-foreground flex min-h-20 items-center justify-center rounded border border-dashed px-3 text-center text-[11px]">
             No scheduled work
           </div>
