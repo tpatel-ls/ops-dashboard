@@ -43,9 +43,10 @@ function dayButton(day: Date) {
 describe('MonthGrid', () => {
   // The selected day and today were marked only by a ring and a filled
   // circle, so a screen reader could not tell which day the detail pane showed.
-  it('exposes the selected day and today to assistive technology', () => {
+  it('exposes the selected day and today to assistive technology', async () => {
     render(createElement(MonthGrid));
     const today = new Date();
+    await screen.findByRole('button', { name: `${format(today, 'MMMM d')}, 0 tasks` });
     const other = new Date(today.getFullYear(), today.getMonth(), today.getDate() === 1 ? 2 : 1);
 
     expect(dayButton(today).getAttribute('aria-current')).toBe('date');
@@ -74,5 +75,17 @@ describe('MonthGrid', () => {
     expect(dayButton(nov6).getAttribute('aria-current')).toBe('date');
     expect(dayButton(nov6).getAttribute('aria-pressed')).toBe('true');
     expect(dayButton(nov5).getAttribute('aria-current')).toBeNull();
+  });
+
+  it('does not call a day empty before the tasks load', async () => {
+    render(createElement(MonthGrid));
+    const today = new Date();
+
+    expect(screen.getByRole('button', { name: format(today, 'MMMM d') })).toBeTruthy();
+    expect(screen.queryByText('Nothing scheduled.')).toBeNull();
+    expect(screen.getByText('Loading tasks.')).toBeTruthy();
+
+    expect(await screen.findByText('Nothing scheduled.')).toBeTruthy();
+    expect(dayButton(today)).toBeTruthy();
   });
 });
