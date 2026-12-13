@@ -81,3 +81,14 @@ describe('PowerDialerCommandCenter capability cards', () => {
     }
   });
 });
+
+describe('PowerDialerCommandCenter before the launch tasks load', () => {
+  it('does not report an empty launch or a missing project', () => {
+    render(createElement(PowerDialerCommandCenter));
+
+    expect(screen.getByText('Loading launch plan')).toBeTruthy();
+    expect(screen.queryByText('Ready to create project')).toBeNull();
+    expect(screen.queryByText('No scheduled launch work yet.')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+});
