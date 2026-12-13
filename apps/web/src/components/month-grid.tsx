@@ -32,6 +32,9 @@ export function MonthGrid() {
 
   const lanes = useOrgLanes(projectsMap);
   const visibleTasks = (tasks ?? []).filter((t) => lanes.visible(t));
+  // Before the first read every day counted 0 tasks and the detail pane said
+  // "Nothing scheduled.", so leave the counts out until the tasks arrive.
+  const loading = tasks === undefined;
 
   const today = useToday();
   const [selected, setSelected] = useState<string | null>(null);
@@ -109,7 +112,11 @@ export function MonthGrid() {
                 onClick={() => setSelected(iso)}
                 aria-pressed={isSelected}
                 aria-current={isToday ? 'date' : undefined}
-                aria-label={`${format(day, 'MMMM d')}, ${dayTasks.length} ${dayTasks.length === 1 ? 'task' : 'tasks'}`}
+                aria-label={
+                  loading
+                    ? format(day, 'MMMM d')
+                    : `${format(day, 'MMMM d')}, ${dayTasks.length} ${dayTasks.length === 1 ? 'task' : 'tasks'}`
+                }
                 className={cn(
                   'bg-card flex min-h-[54px] min-w-0 flex-col gap-1 p-1.5 text-left transition-colors sm:min-h-[88px] sm:p-2',
                   !inMonth && 'bg-bg-sunken text-muted-foreground/60',
@@ -184,7 +191,7 @@ export function MonthGrid() {
         <div className="flex-1 scrollbar-thin overflow-y-auto p-3">
           {selectedTasks.length === 0 ? (
             <div className="text-muted-foreground px-2 py-6 text-center text-xs">
-              Nothing scheduled.
+              {loading ? 'Loading tasks.' : 'Nothing scheduled.'}
             </div>
           ) : (
             <ul className="flex flex-col gap-1.5">
