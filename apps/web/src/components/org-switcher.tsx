@@ -115,7 +115,11 @@ export function OrgSwitcher() {
       count: taskCounts?.personal ?? 0,
     },
   ];
-  const current = lanes.find((l) => l.ctx === ctx) ?? lanes[0]!;
+  // Until the organizations are read, a saved organization lane is not in the
+  // list yet. Falling back to the first lane showed "All work" and announced
+  // "Current workspace: All work" on every load, then the real lane after.
+  const current = lanes.find((l) => l.ctx === ctx) ?? (orgs === undefined ? undefined : lanes[0]!);
+  const shown = mounted ? current : undefined;
 
   function moveMenuFocus(event: React.KeyboardEvent<HTMLDivElement>) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -149,7 +153,7 @@ export function OrgSwitcher() {
       }}
     >
       <span role="status" aria-live="polite" className="sr-only">
-        {mounted ? `Current workspace: ${current.label}` : ''}
+        {shown ? `Current workspace: ${shown.label}` : ''}
       </span>
       <button
         ref={triggerRef}
@@ -157,18 +161,18 @@ export function OrgSwitcher() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={mounted ? `Switch context, current ${current.label}` : 'Switch context'}
-        title={mounted ? `Current workspace: ${current.label}` : 'Switch context'}
+        aria-label={shown ? `Switch context, current ${shown.label}` : 'Switch context'}
+        title={shown ? `Current workspace: ${shown.label}` : 'Switch context'}
         className="hairline bg-card text-foreground hover:bg-accent inline-flex h-11 max-w-28 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-colors sm:max-w-40 lg:h-9"
       >
-        {mounted ? (
+        {shown ? (
           <>
             <span
               aria-hidden
               className="size-2 shrink-0 rounded-full"
-              style={{ background: current.color }}
+              style={{ background: shown.color }}
             />
-            <span className="max-w-16 truncate sm:max-w-28">{current.label}</span>
+            <span className="max-w-16 truncate sm:max-w-28">{shown.label}</span>
           </>
         ) : (
           <Layers className="text-muted-foreground size-3.5" aria-hidden />

@@ -22,13 +22,19 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   getDb: () => ({
     tasks: { toArray: async () => [] },
     projects: { toArray: async () => [] },
-    organizations: { toArray: async () => [] },
+    organizations: { toArray: async () => organizations },
   }),
 }));
+let organizations: unknown[] = [];
 
 const { OrgSwitcher } = await import('./org-switcher');
+const { useOrgStore } = await import('@/lib/org-store');
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  organizations = [];
+  useOrgStore.setState({ ctx: 'all' });
+});
 
 async function openMenu() {
   render(
@@ -66,5 +72,19 @@ describe('OrgSwitcher', () => {
     const item = screen.getByRole('menuitemradio', { name: /^All work/ });
     expect(item.textContent).toContain('0 open tasks');
     expect(item.querySelector('[aria-label]')).toBeNull();
+  });
+});
+
+describe('OrgSwitcher before the organizations load', () => {
+  it('does not name All work as the current lane while a saved organization loads', async () => {
+    organizations = [{ id: 'org-1', name: 'Acme', color: '#ff0000', order: 1 }];
+    useOrgStore.setState({ ctx: 'org-1' });
+    render(createElement(OrgSwitcher));
+
+    expect(screen.queryByText(/All work/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Switch context' })).toBeTruthy();
+
+    expect(await screen.findByText('Current workspace: Acme')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch context, current Acme' })).toBeTruthy();
   });
 });
