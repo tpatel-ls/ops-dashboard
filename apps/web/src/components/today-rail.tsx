@@ -63,9 +63,12 @@ export function TodayRail() {
             Next block
           </div>
           <div className="text-muted-foreground mt-0.5 truncate text-xs">
-            {nextBlock
-              ? `${format(new Date(nextBlock.startAt!), 'HH:mm')} · ${nextBlock.title}`
-              : 'No upcoming time block'}
+            {/* Before the first read this said there was no upcoming block. */}
+            {blocks === undefined
+              ? 'Loading'
+              : nextBlock
+                ? `${format(new Date(nextBlock.startAt!), 'HH:mm')} · ${nextBlock.title}`
+                : 'No upcoming time block'}
           </div>
         </div>
       </div>

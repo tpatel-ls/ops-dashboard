@@ -29,6 +29,22 @@ afterEach(() => {
 });
 
 describe('TodayRail', () => {
+  it('does not claim there is no upcoming block before the tasks load', () => {
+    render(createElement(TodayRail));
+
+    expect(screen.queryByText('No upcoming time block')).toBeNull();
+    expect(screen.getByText('Next block').nextElementSibling?.textContent).toBe('Loading');
+  });
+
+  it('says there is no upcoming block once the tasks load', () => {
+    mocks.blocks = [block('Write report', 9)];
+    render(createElement(TodayRail));
+
+    expect(screen.getByText('Next block').nextElementSibling?.textContent).toBe(
+      'No upcoming time block',
+    );
+  });
+
   it('marks a finished block as done and names the next open one', () => {
     mocks.blocks = [block('Write report', 13, 'done'), block('Call vendor', 15)];
     render(createElement(TodayRail));
