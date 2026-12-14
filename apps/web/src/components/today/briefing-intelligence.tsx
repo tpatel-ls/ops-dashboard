@@ -17,6 +17,7 @@ import {
 } from '@/lib/briefing';
 import { useToday } from '@/lib/use-today';
 import { useNow } from '@/lib/use-now';
+import { LoadingStatus } from '@/components/loading-status';
 
 export function BriefingIntelligence() {
   const today = useToday();
@@ -50,7 +51,9 @@ export function BriefingIntelligence() {
   if (!briefing) {
     return (
       <section className="surface-flat overflow-hidden">
-        <div className="bg-bg-sunken h-32 animate-pulse" />
+        <LoadingStatus label="Loading briefing">
+          <div className="bg-bg-sunken h-32 animate-pulse" />
+        </LoadingStatus>
       </section>
     );
   }

@@ -18,6 +18,7 @@ import {
 } from '@/lib/task-dates';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus } from '@/lib/use-removal-focus';
+import { LoadingStatus } from '@/components/loading-status';
 
 const PRIORITY_COLOR: Record<Priority, string> = {
   0: 'transparent',
@@ -121,15 +122,17 @@ export function OpenTasks() {
       {!collapsed && (
         <>
           {tasks === undefined ? (
-            <ul className="flex flex-col gap-1.5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <li
-                  key={i}
-                  className="surface-flat h-12 animate-pulse"
-                  style={{ animationDelay: `${i * 80}ms` }}
-                />
-              ))}
-            </ul>
+            <LoadingStatus label="Loading open tasks">
+              <ul className="flex flex-col gap-1.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <li
+                    key={i}
+                    className="surface-flat h-12 animate-pulse"
+                    style={{ animationDelay: `${i * 80}ms` }}
+                  />
+                ))}
+              </ul>
+            </LoadingStatus>
           ) : tasks.length === 0 ? (
             <div className="os-panel flex min-h-[118px] flex-col items-center justify-center gap-2 rounded-lg p-6 text-center">
               <span className="text-subtle-foreground relative font-mono text-[10px] tracking-[0.22em] uppercase">

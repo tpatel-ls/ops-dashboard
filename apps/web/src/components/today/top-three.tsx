@@ -11,6 +11,7 @@ import { DAILY_MISSION_SLOTS, dailyMissionTasks } from '@/lib/task-dates';
 import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus } from '@/lib/use-removal-focus';
+import { LoadingStatus } from '@/components/loading-status';
 
 const PRIORITY_COLOR: Record<number, string> = {
   0: 'transparent',
@@ -81,7 +82,9 @@ export function TopThree() {
       ) : null}
 
       {tasks === undefined ? (
-        <div className="surface-flat h-[96px] animate-pulse" />
+        <LoadingStatus label="Loading top tasks">
+          <div className="surface-flat h-[96px] animate-pulse" />
+        </LoadingStatus>
       ) : tasks.length === 0 ? (
         <div className="surface flex min-h-[80px] items-center justify-center gap-2 px-5 py-4 text-center">
           <Star className="text-muted-foreground size-4" aria-hidden />

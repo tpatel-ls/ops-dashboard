@@ -38,6 +38,7 @@ import { appendTranscript, useVoiceInput } from '@/lib/use-voice-input';
 import { useToday } from '@/lib/use-today';
 import { ViewShell } from '@/components/view-shell';
 import { saveErrorMessage } from '@/lib/save-error';
+import { LoadingStatus } from '@/components/loading-status';
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const MEAL_LABEL: Record<MealType, string> = {
@@ -149,7 +150,9 @@ export function FoodView() {
 
         <div ref={containerRef} tabIndex={-1}>
           {dayLogs === undefined ? (
-            <div className="surface-flat bg-bg-sunken h-24 animate-pulse rounded-[14px]" />
+            <LoadingStatus label="Loading food log">
+              <div className="surface-flat bg-bg-sunken h-24 animate-pulse rounded-[14px]" />
+            </LoadingStatus>
           ) : dayLogs.length === 0 ? (
             <EmptyDay />
           ) : (
