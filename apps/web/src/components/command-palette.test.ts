@@ -17,14 +17,18 @@ Element.prototype.scrollIntoView = () => {};
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('./org-switcher', () => ({ useActiveOrgs: () => [] }));
+const orgs = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock('./org-switcher', () => ({ useActiveOrgs: () => orgs.list }));
 
 const { useAppStore } = await import('@/lib/app-store');
+const { useOrgStore } = await import('@/lib/org-store');
 const { CommandPalette } = await import('./command-palette');
 
 afterEach(() => {
   cleanup();
   act(() => useAppStore.getState().closePalette());
+  orgs.list = [];
+  useOrgStore.setState({ ctx: 'all' });
 });
 
 describe('CommandPalette create task', () => {
@@ -103,5 +107,27 @@ describe('CommandPalette static entries', () => {
 
     expect(screen.getByText('Review today')).toBeTruthy();
     expect(screen.queryByText('Settings')).toBeNull();
+  });
+});
+
+describe('CommandPalette create destination', () => {
+  function typeTitle() {
+    act(() => useAppStore.getState().openPalette());
+    render(createElement(CommandPalette));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Call vendor' } });
+    return screen.getByText('Create task').closest('[cmdk-item]')!;
+  }
+
+  it('names Personal under All work, where the task is saved', () => {
+    const row = typeTitle();
+    expect(row.textContent).toContain('Personal');
+    expect(row.textContent).not.toContain('All work');
+  });
+
+  it('names the organization the task is saved to', () => {
+    orgs.list = [{ id: 'org-1', name: 'Acme', color: '#ff0000' }];
+    useOrgStore.setState({ ctx: 'org-1' });
+
+    expect(typeTitle().textContent).toContain('Acme');
   });
 });
