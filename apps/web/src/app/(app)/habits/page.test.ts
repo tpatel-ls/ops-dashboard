@@ -7,8 +7,9 @@ import type { ShareOutcome } from '@/lib/share';
 
 const shareOrCopy = vi.fn<() => Promise<ShareOutcome>>();
 vi.mock('@/lib/share', () => ({ shareOrCopy }));
-// Off by default so the share tests never touch the database. A test that
-// turns it on gets a hook that re-runs its query when the deps change.
+// Off by default so a test can look at the page before its reads resolve. A
+// test that turns it on gets a hook that re-runs its query when the deps
+// change, against the empty tables below.
 const live = vi.hoisted(() => ({ run: false }));
 vi.mock('dexie-react-hooks', async () => {
   const { useEffect, useState } = await import('react');
@@ -23,6 +24,16 @@ vi.mock('dexie-react-hooks', async () => {
     },
   };
 });
+const emptyTable = {
+  get: async () => undefined,
+  toArray: async () => [],
+  filter: () => ({ toArray: async () => [] }),
+};
+vi.mock('@ops-dashboard/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
+  getDb: () =>
+    new Proxy({}, { get: (_target, prop) => (prop === 'then' ? undefined : emptyTable) }),
+}));
 const loadActivity = vi.fn(async () => []);
 vi.mock('@/lib/activity', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/activity')>()),
@@ -31,6 +42,15 @@ vi.mock('@/lib/activity', async (importOriginal) => ({
 vi.mock('@/components/activity-heatmap', () => ({ ActivityHeatmap: () => null }));
 
 const { default: HabitsPage } = await import('./page');
+
+/** Renders the page and waits until its reads resolve and Share is enabled. */
+async function renderLoaded() {
+  live.run = true;
+  render(createElement(HabitsPage));
+  const share = await screen.findByRole<HTMLButtonElement>('button', { name: 'Share score' });
+  await vi.waitFor(() => expect(share.disabled).toBe(false));
+  return share;
+}
 
 afterEach(() => {
   cleanup();
@@ -82,9 +102,7 @@ describe('HabitsPage outline', () => {
 describe('HabitsPage share score', () => {
   it('confirms when the score was copied instead of shared', async () => {
     shareOrCopy.mockResolvedValue('copied');
-    render(createElement(HabitsPage));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Share score' }));
+    fireEvent.click(await renderLoaded());
 
     expect(await screen.findByText('Score copied to the clipboard.')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Score copied to the clipboard.');
@@ -92,18 +110,14 @@ describe('HabitsPage share score', () => {
 
   it('reports a share that could neither share nor copy', async () => {
     shareOrCopy.mockResolvedValue('failed');
-    render(createElement(HabitsPage));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Share score' }));
+    fireEvent.click(await renderLoaded());
 
     expect(await screen.findByText('Could not share or copy your score.')).toBeTruthy();
   });
 
   it('stays quiet when the user cancels the share sheet', async () => {
     shareOrCopy.mockResolvedValue('cancelled');
-    render(createElement(HabitsPage));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Share score' }));
+    fireEvent.click(await renderLoaded());
 
     await vi.waitFor(() => expect(shareOrCopy).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('status').textContent).toBe('');
@@ -113,12 +127,12 @@ describe('HabitsPage share score', () => {
 describe('HabitsPage weekly active days', () => {
   it('labels the rolling count apart from the calendar-week cards', async () => {
     shareOrCopy.mockResolvedValue('shared');
-    render(createElement(HabitsPage));
+    const share = await renderLoaded();
 
     expect(screen.getByText('of the last 7 days')).toBeTruthy();
     expect(screen.queryByText('days this week')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share score' }));
+    fireEvent.click(share);
     await act(async () => {});
     expect(shareOrCopy).toHaveBeenCalledWith(
       expect.objectContaining({ text: expect.stringContaining('Active on 0 of the last 7 days') }),
@@ -127,14 +141,33 @@ describe('HabitsPage weekly active days', () => {
 
   it('shares the running streak under the name its card uses', async () => {
     shareOrCopy.mockResolvedValue('shared');
-    render(createElement(HabitsPage));
+    const share = await renderLoaded();
     expect(screen.getByText('Current streak')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share score' }));
+    fireEvent.click(share);
     await act(async () => {});
 
     const [{ text }] = shareOrCopy.mock.calls[0] as unknown as [{ text: string }];
     expect(text).toContain('0-day current streak');
     expect(text).not.toContain('best streak');
+  });
+});
+
+describe('HabitsPage before the first read', () => {
+  it('shows no score or stats and cannot share until the activity is read', () => {
+    render(createElement(HabitsPage));
+
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Share score' }).disabled).toBe(
+      true,
+    );
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByText('0%')).toBeNull();
+  });
+
+  it('shows the score and stats once the activity is read', async () => {
+    await renderLoaded();
+
+    expect(screen.getAllByText('0%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0').length).toBeGreaterThan(0);
   });
 });
