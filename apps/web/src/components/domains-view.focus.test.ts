@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Domain } from '@ops-dashboard/core';
 
 let domains: Partial<Domain>[] = [];
+let tableReads = 0;
 // Calling `refresh()` re-runs every live query, as a Dexie write would.
 const liveQueries = new Set<() => void>();
 const refresh = () => liveQueries.forEach((rerun) => rerun());
@@ -32,7 +33,12 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   getDb: () => ({
     domains: { toArray: async () => domains },
     projects: { toArray: async () => [] },
-    tasks: { toArray: async () => [] },
+    tasks: {
+      toArray: async () => {
+        tableReads += 1;
+        return [];
+      },
+    },
   }),
 }));
 const { archiveDomain } = vi.hoisted(() => ({ archiveDomain: vi.fn() }));
@@ -46,6 +52,7 @@ const { DomainsView } = await import('./domains-view');
 afterEach(() => {
   cleanup();
   domains = [];
+  tableReads = 0;
   archiveDomain.mockReset();
 });
 
@@ -105,5 +112,16 @@ describe('DomainsView focus after a domain is archived', () => {
     await confirmArchive('Health');
 
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Archive Health' }));
+  });
+});
+
+describe('DomainsView counts', () => {
+  it('reads the tasks once for the whole list, not once per domain', async () => {
+    domains = [domain('d1', 'Health', 1), domain('d2', 'Work', 2), domain('d3', 'Home', 3)];
+    render(createElement(DomainsView));
+    await screen.findByText('Home');
+
+    expect(tableReads).toBe(1);
+    expect(screen.getAllByText('0 open tasks')).toHaveLength(3);
   });
 });

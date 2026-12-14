@@ -57,11 +57,16 @@ function normalizeDomainPatch(patch: Partial<Domain>): Partial<Domain> {
   return normalized;
 }
 
+export interface DomainWorkCounts {
+  projects: number;
+  tasks: number;
+}
+
 export function countDomainWork(
   domainId: string,
   projects: Project[],
   tasks: Task[],
-): { projects: number; tasks: number } {
+): DomainWorkCounts {
   const activeProjects = projects.filter(
     (project) =>
       !project.deletedAt &&

@@ -10,6 +10,7 @@ import {
   archiveDomain,
   compareDomains,
   countDomainWork,
+  type DomainWorkCounts,
   createDomain,
   updateDomain,
 } from '@/lib/domains';
@@ -17,6 +18,7 @@ import { cn } from '@ops-dashboard/ui';
 import { saveErrorMessage } from '@/lib/save-error';
 import { LoadingStatus } from '@/components/loading-status';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
+import { countLabel } from '@/lib/count-label';
 
 const PRESET_COLORS = [
   { label: 'Amber', value: 'oklch(0.65 0.18 38)' },
@@ -138,15 +140,17 @@ export function DomainForm({ initial, onSave, onCancel }: DomainFormProps) {
   );
 }
 
-function DomainCard({ domain, removalFocus }: { domain: Domain; removalFocus?: RemovalFocus }) {
+function DomainCard({
+  domain,
+  counts,
+  removalFocus,
+}: {
+  domain: Domain;
+  counts: DomainWorkCounts;
+  removalFocus?: RemovalFocus;
+}) {
   const [editing, setEditing] = useState(false);
   const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
-
-  const counts = useLiveQuery(async () => {
-    const db = getDb();
-    const [projects, tasks] = await Promise.all([db.projects.toArray(), db.tasks.toArray()]);
-    return countDomainWork(domain.id, projects, tasks);
-  }, [domain.id]);
 
   // The archived list has no restore action, so archiving is one way from
   // here. Ask for a second activation like a delete does.
@@ -214,11 +218,11 @@ function DomainCard({ domain, removalFocus }: { domain: Domain; removalFocus?: R
         <div className="text-subtle-foreground mt-2 flex flex-wrap items-center gap-3 text-[11px]">
           <span className="inline-flex items-center gap-1">
             <Boxes className="size-3" aria-hidden />
-            {counts?.projects ?? 0} project{counts?.projects !== 1 ? 's' : ''}
+            {countLabel(counts.projects, 'project')}
           </span>
           <span className="inline-flex items-center gap-1">
             <ListTodo className="size-3" aria-hidden />
-            {counts?.tasks ?? 0} open task{counts?.tasks !== 1 ? 's' : ''}
+            {countLabel(counts.tasks, 'open task')}
           </span>
         </div>
         {archiveError ? (
@@ -268,10 +272,23 @@ export function DomainsView() {
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
-  const domains = useLiveQuery(async () => {
-    const all = await getDb().domains.toArray();
-    return all.filter((d) => !d.deletedAt).sort(compareDomains);
+  // Each card used to run its own live query over every project and task, so
+  // one task edit re-read both tables once per domain, and until those reads
+  // resolved every card said "0 projects" and "0 open tasks". Read them once
+  // with the domains instead.
+  const data = useLiveQuery(async () => {
+    const db = getDb();
+    const [all, projects, tasks] = await Promise.all([
+      db.domains.toArray(),
+      db.projects.toArray(),
+      db.tasks.toArray(),
+    ]);
+    const domains = all.filter((d) => !d.deletedAt).sort(compareDomains);
+    const counts = new Map(domains.map((d) => [d.id, countDomainWork(d.id, projects, tasks)]));
+    return { domains, counts };
   });
+  const domains = data?.domains;
+  const countsOf = (id: string) => data?.counts.get(id) ?? { projects: 0, tasks: 0 };
 
   const active = domains?.filter((d) => !d.archivedAt) ?? [];
   const archived = domains?.filter((d) => d.archivedAt) ?? [];
@@ -339,7 +356,7 @@ export function DomainsView() {
         <ul className="flex flex-col gap-1.5">
           {active.map((d) => (
             <li key={d.id}>
-              <DomainCard domain={d} removalFocus={{ remember, forget }} />
+              <DomainCard domain={d} counts={countsOf(d.id)} removalFocus={{ remember, forget }} />
             </li>
           ))}
         </ul>
@@ -363,7 +380,7 @@ export function DomainsView() {
             <ul className="mt-2 flex flex-col gap-1.5">
               {archived.map((d) => (
                 <li key={d.id}>
-                  <DomainCard domain={d} />
+                  <DomainCard domain={d} counts={countsOf(d.id)} />
                 </li>
               ))}
             </ul>

@@ -6,8 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Domain } from '@ops-dashboard/core';
 import { createDomain } from '@/lib/domains';
 
-const mocks = vi.hoisted(() => ({ domains: [] as Partial<Domain>[], archiveDomain: vi.fn() }));
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => mocks.domains }));
+const mocks = vi.hoisted(() => ({
+  domains: [] as Partial<Domain>[],
+  counts: new Map<string, { projects: number; tasks: number }>(),
+  archiveDomain: vi.fn(),
+}));
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: () => ({ domains: mocks.domains, counts: mocks.counts }),
+}));
 vi.mock('@/lib/domains', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/domains')>()),
   archiveDomain: mocks.archiveDomain,
@@ -18,6 +24,7 @@ const { DomainForm, DomainsView } = await import('./domains-view');
 afterEach(() => {
   cleanup();
   mocks.domains = [];
+  mocks.counts = new Map();
   mocks.archiveDomain.mockClear();
 });
 
@@ -111,5 +118,16 @@ describe('DomainsView archive failure', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Could not archive this domain. Database closed',
     );
+  });
+});
+
+describe('DomainsView counts', () => {
+  it("spells out each domain's project and open task counts", () => {
+    mocks.domains = [{ id: 'd1', name: 'Atlas', color: '#000000' }];
+    mocks.counts = new Map([['d1', { projects: 1, tasks: 3 }]]);
+    render(createElement(DomainsView));
+
+    expect(screen.getByText('1 project')).toBeTruthy();
+    expect(screen.getByText('3 open tasks')).toBeTruthy();
   });
 });
