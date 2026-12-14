@@ -49,17 +49,20 @@ function StatCard({ label, value, icon: Icon, tone = 'text-primary', sub }: Stat
   );
 }
 
-function ScoreBar({ label, value }: { label: string; value: number }) {
+/** `value` is undefined until the activity has been read. */
+function ScoreBar({ label, value }: { label: string; value: number | undefined }) {
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span className="text-foreground text-xs font-medium">{label}</span>
-        <span className="text-subtle-foreground font-mono text-[10px] tabular-nums">{value}%</span>
+        <span className="text-subtle-foreground font-mono text-[10px] tabular-nums">
+          {value === undefined ? '-' : `${value}%`}
+        </span>
       </div>
       <div className="bg-bg-sunken h-2 overflow-hidden rounded-full">
         <div
           className="bg-primary h-full rounded-full transition-all"
-          style={{ width: `${value}%` }}
+          style={{ width: `${value ?? 0}%` }}
         />
       </div>
     </div>
@@ -150,6 +153,9 @@ export default function HabitsPage() {
     journalCount,
     totalPoints,
   };
+  // Until both reads resolve every input above is a stand-in 0, so the page
+  // showed a 0/100 score and empty stats, and Share sent that 0 score out.
+  const loaded = data !== undefined && stats !== undefined;
   const identityScore = computeIdentityScore(identityInput);
   const sectionScores = computeIdentitySections(identityInput);
   const band = identityBand(identityScore);
@@ -191,13 +197,15 @@ export default function HabitsPage() {
                 </div>
                 <div className="flex items-end gap-2">
                   <span className="font-mono text-6xl leading-none font-semibold tracking-tight tabular-nums md:text-7xl">
-                    {identityScore}
+                    {loaded ? identityScore : '-'}
                   </span>
                   <span className="text-subtle-foreground pb-2 font-mono text-sm">/100</span>
                 </div>
-                <div className="bg-card/65 text-primary mt-2 inline-flex rounded-full border px-3 py-1 font-mono text-[10px] tracking-[0.14em] uppercase backdrop-blur">
-                  {band}
-                </div>
+                {loaded ? (
+                  <div className="bg-card/65 text-primary mt-2 inline-flex rounded-full border px-3 py-1 font-mono text-[10px] tracking-[0.14em] uppercase backdrop-blur">
+                    {band}
+                  </div>
+                ) : null}
                 <p className="text-muted-foreground mt-3 max-w-xl text-sm leading-6">
                   Built from streak, weekly consistency, completed tasks, reflection, and the
                   year-long activity signal.
@@ -206,14 +214,16 @@ export default function HabitsPage() {
               <div className="grid min-w-[220px] grid-cols-2 gap-2">
                 <div className="bg-card/70 rounded-[14px] border p-3 backdrop-blur">
                   <div className="font-mono text-xl font-semibold tabular-nums">
-                    {weeklyActiveDays}/7
+                    {data === undefined ? '-' : weeklyActiveDays}/7
                   </div>
                   <div className="text-subtle-foreground mt-1 font-mono text-[10px] tracking-[0.14em] uppercase">
                     of the last 7 days
                   </div>
                 </div>
                 <div className="bg-card/70 rounded-[14px] border p-3 backdrop-blur">
-                  <div className="font-mono text-xl font-semibold tabular-nums">{activeDays}</div>
+                  <div className="font-mono text-xl font-semibold tabular-nums">
+                    {data === undefined ? '-' : activeDays}
+                  </div>
                   <div className="text-subtle-foreground mt-1 font-mono text-[10px] tracking-[0.14em] uppercase">
                     active days
                   </div>
@@ -222,7 +232,8 @@ export default function HabitsPage() {
               <button
                 type="button"
                 onClick={() => void shareIdentityScore()}
-                className="hairline bg-card/75 text-foreground hover:bg-accent inline-flex h-9 items-center gap-2 rounded-[10px] border px-3 text-xs font-medium transition-colors"
+                disabled={!loaded}
+                className="hairline bg-card/75 text-foreground hover:bg-accent inline-flex h-9 items-center gap-2 rounded-[10px] border px-3 text-xs font-medium transition-colors disabled:opacity-50"
               >
                 <Share2 className="text-primary size-3.5" aria-hidden />
                 Share score
@@ -255,7 +266,7 @@ export default function HabitsPage() {
                 <ScoreBar
                   key={score.label}
                   label={`${score.label} · ${score.target}`}
-                  value={score.value}
+                  value={loaded ? score.value : undefined}
                 />
               ))}
             </div>
@@ -266,28 +277,28 @@ export default function HabitsPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
             label="Current streak"
-            value={stats?.bestStreak ?? 0}
+            value={stats?.bestStreak ?? '-'}
             icon={Flame}
             tone="text-primary"
             sub={stats?.bestStreak === 1 ? 'day' : 'days'}
           />
           <StatCard
             label="Tasks done"
-            value={stats?.completedCount ?? 0}
+            value={stats?.completedCount ?? '-'}
             icon={CheckCircle2}
             tone="text-success"
             sub="this week"
           />
           <StatCard
             label="Journal entries"
-            value={stats?.journalCount ?? 0}
+            value={stats?.journalCount ?? '-'}
             icon={BookOpen}
             tone="text-priority-med"
             sub="this week"
           />
           <StatCard
             label="Activity pts"
-            value={stats?.totalPoints ?? 0}
+            value={stats?.totalPoints ?? '-'}
             icon={Sparkles}
             tone="text-warning"
             sub="last year"
