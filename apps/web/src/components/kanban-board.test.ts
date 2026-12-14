@@ -8,9 +8,11 @@ const mocks = vi.hoisted(() => ({
   addTask: vi.fn(),
   setTaskStatus: vi.fn(),
   tasks: [] as unknown[],
+  loaded: true,
 }));
 vi.mock('dexie-react-hooks', () => ({
-  useLiveQuery: () => ({ tasks: mocks.tasks, projects: [], organizations: [] }),
+  useLiveQuery: () =>
+    mocks.loaded ? { tasks: mocks.tasks, projects: [], organizations: [] } : undefined,
 }));
 vi.mock('@/lib/tasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/tasks')>()),
@@ -31,6 +33,7 @@ afterEach(() => {
   mocks.addTask.mockReset();
   mocks.setTaskStatus.mockReset();
   mocks.tasks = [];
+  mocks.loaded = true;
 });
 
 async function addToFirstLane(text: string) {
@@ -115,5 +118,23 @@ describe('KanbanBoard move failure', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Could not move this task. Database closed',
     );
+  });
+});
+
+describe('KanbanBoard before the first read', () => {
+  it('does not count or call the lanes empty before the tasks load', () => {
+    mocks.loaded = false;
+    render(createElement(KanbanBoard));
+
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3);
+    expect(screen.queryByText('No tasks here')).toBeNull();
+    expect(screen.queryByText(/\b0 tasks\b/)).toBeNull();
+  });
+
+  it('calls the lanes empty once the read finds no tasks', () => {
+    render(createElement(KanbanBoard));
+
+    expect(screen.getAllByText('No tasks here')).toHaveLength(3);
+    expect(screen.getAllByText('0 tasks').length).toBeGreaterThan(0);
   });
 });

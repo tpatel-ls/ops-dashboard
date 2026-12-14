@@ -155,9 +155,11 @@ export function KanbanBoard() {
           <span className="md:hidden">Swipe between lanes.</span>
           <span className="hidden md:inline">Drag a task to change its status.</span>
         </p>
-        <span className="bg-bg-sunken text-muted-foreground rounded-full px-2.5 py-1 text-xs tabular-nums">
-          {scopedTasks.length} {scopedTasks.length === 1 ? 'task' : 'tasks'}
-        </span>
+        {data === undefined ? null : (
+          <span className="bg-bg-sunken text-muted-foreground rounded-full px-2.5 py-1 text-xs tabular-nums">
+            {scopedTasks.length} {scopedTasks.length === 1 ? 'task' : 'tasks'}
+          </span>
+        )}
       </div>
       {moveError ? (
         <p role="alert" className="text-destructive px-1 text-xs">
@@ -178,6 +180,7 @@ export function KanbanBoard() {
               key={column.id}
               column={column}
               tasks={tasksForColumn(column.id)}
+              loading={data === undefined}
               projectsMap={projectsMap}
               organizationsMap={organizationsMap}
               showOrganization={ctx === 'all'}
@@ -196,6 +199,7 @@ export function KanbanBoard() {
 function KanbanColumn({
   column,
   tasks,
+  loading,
   projectsMap,
   organizationsMap,
   showOrganization,
@@ -206,6 +210,8 @@ function KanbanColumn({
 }: {
   column: SimpleKanbanColumn;
   tasks: Task[];
+  /** Before the first read every lane counted 0 and said "No tasks here". */
+  loading: boolean;
   projectsMap: Map<string, Project>;
   organizationsMap: Map<string, Organization>;
   showOrganization: boolean;
@@ -263,10 +269,12 @@ function KanbanColumn({
             <span className="md:hidden"> · Lane {position} of 3</span>
           </p>
         </div>
-        <span className="bg-bg-sunken text-muted-foreground ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums">
-          <span aria-hidden>{tasks.length}</span>
-          <span className="sr-only">{countLabel(tasks.length, 'task')}</span>
-        </span>
+        {loading ? null : (
+          <span className="bg-bg-sunken text-muted-foreground ml-auto rounded-full px-2 py-0.5 text-xs tabular-nums">
+            <span aria-hidden>{tasks.length}</span>
+            <span className="sr-only">{countLabel(tasks.length, 'task')}</span>
+          </span>
+        )}
       </header>
 
       <div className="flex min-h-24 flex-1 scrollbar-thin flex-col gap-2 overflow-y-auto">
@@ -283,7 +291,7 @@ function KanbanColumn({
               today={today}
             />
           ))
-        ) : (
+        ) : loading ? null : (
           <p className="text-subtle-foreground flex min-h-24 items-center justify-center rounded-lg border border-dashed px-4 text-center text-xs">
             No tasks here
           </p>
