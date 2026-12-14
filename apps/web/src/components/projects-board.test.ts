@@ -43,6 +43,14 @@ afterEach(() => {
 });
 
 describe('ProjectsBoard', () => {
+  it('does not report "0 shown" before the projects load', async () => {
+    projects = [{ id: 'p1', name: 'Atlas', kind: 'project', status: 'active' }];
+    render(createElement(ProjectsBoard));
+
+    expect(screen.queryByText('0 shown')).toBeNull();
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+  });
+
   it('puts each kind group toggle inside a level-2 heading', async () => {
     projects = [
       { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },

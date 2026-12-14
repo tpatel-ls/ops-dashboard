@@ -742,7 +742,8 @@ export function ProjectsBoard() {
               aria-live="polite"
               className="text-subtle-foreground ml-auto font-mono text-[11px] uppercase"
             >
-              {filteredCardData.length} shown
+              {/* Before the first read this said "0 shown" over a loading board. */}
+              {data === undefined ? null : `${filteredCardData.length} shown`}
             </span>
           </div>
         </section>
