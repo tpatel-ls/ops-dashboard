@@ -27,6 +27,19 @@ const views: Array<[string, () => Promise<ComponentType>, string]> = [
     async () => (await import('./projects-board')).ProjectsBoard,
     'Loading projects',
   ],
+  ['TopThree', async () => (await import('./today/top-three')).TopThree, 'Loading top tasks'],
+  [
+    'RoutineChecklist',
+    async () => (await import('./today/routine-checklist')).RoutineChecklist,
+    'Loading routines',
+  ],
+  ['OpenTasks', async () => (await import('./today/open-tasks')).OpenTasks, 'Loading open tasks'],
+  [
+    'BriefingIntelligence',
+    async () => (await import('./today/briefing-intelligence')).BriefingIntelligence,
+    'Loading briefing',
+  ],
+  ['FoodView', async () => (await import('./food-view')).FoodView, 'Loading food log'],
 ];
 
 describe('view loading skeletons', () => {

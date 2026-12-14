@@ -12,6 +12,7 @@ import { knownValue } from '@/lib/known-value';
 import { cn } from '@ops-dashboard/ui';
 import { countLabel } from '@/lib/count-label';
 import { saveErrorMessage } from '@/lib/save-error';
+import { LoadingStatus } from '@/components/loading-status';
 
 const TIME_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
 const TIME_LABEL: Record<TimeOfDay, string> = {
@@ -89,7 +90,11 @@ export function RoutineChecklist() {
   }, [today]);
 
   if (!data) {
-    return <div className="surface h-48 animate-pulse" />;
+    return (
+      <LoadingStatus label="Loading routines">
+        <div className="surface h-48 animate-pulse" />
+      </LoadingStatus>
+    );
   }
 
   const { grouped, checksByRoutine, todayDone, totalRoutines, doneToday } = data;

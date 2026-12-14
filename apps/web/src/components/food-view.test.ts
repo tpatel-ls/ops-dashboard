@@ -9,7 +9,8 @@ const processBrainDump = vi.fn<(raw: string, source: string) => Promise<unknown[
 const deleteFoodLog = vi.fn(async () => {});
 const updateFoodLog = vi.fn(async () => {});
 
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
+// The day's log has loaded and is empty, so the only status is the quick log's.
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }));
 vi.mock('@/lib/route-items', () => ({ processBrainDump }));
 vi.mock('@/lib/food-logs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/food-logs')>()),

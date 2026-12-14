@@ -23,6 +23,7 @@ import { LastSynced, SyncStatus } from '@/components/sync-status';
 import { OrganizationsManager } from '@/components/organizations-manager';
 import { DEFAULT_VIEWS, getSettings, updateSettings } from '@/lib/settings';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
+import { LoadingStatus } from '@/components/loading-status';
 
 export function SettingsForm() {
   const { theme, setTheme } = useTheme();
@@ -117,7 +118,11 @@ export function SettingsForm() {
   }, []);
 
   if (!settings) {
-    return <div className="bg-card/40 h-40 animate-pulse rounded-xl border" aria-hidden />;
+    return (
+      <LoadingStatus label="Loading settings">
+        <div className="bg-card/40 h-40 animate-pulse rounded-xl border" />
+      </LoadingStatus>
+    );
   }
 
   const workday = workdayDraft ?? settings;
