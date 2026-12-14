@@ -167,15 +167,23 @@ export function CommandPalette() {
           .map((r) => r.item)
       : [];
 
+  // Where a created task goes. The chip on the Create row used to name the
+  // current lane instead, so under All work it said "All work" while the task
+  // was saved to Personal.
+  const destination = resolveWorkDestination(
+    ctx,
+    null,
+    (orgs ?? []).map((organization) => organization.id),
+  );
+  const destinationLabel =
+    destination === 'personal'
+      ? 'Personal'
+      : (orgs?.find((organization) => organization.id === destination)?.name ?? 'Personal');
+
   function handleCreateTask() {
     const text = query.trim();
     if (!text) return;
     startAdd(async () => {
-      const destination = resolveWorkDestination(
-        ctx,
-        null,
-        (orgs ?? []).map((organization) => organization.id),
-      );
       const orgId = destinationOrgId(destination);
       setAddError(null);
       // A title over 500 characters is rejected. Thrown from a transition, that
@@ -272,7 +280,7 @@ export function CommandPalette() {
                     )}
                   </span>
                   <span className="bg-bg-sunken text-subtle-foreground hidden max-w-24 truncate rounded-md px-1.5 py-1 text-[10px] sm:inline">
-                    {lanes.find((lane) => lane.ctx === ctx)?.label ?? 'Personal'}
+                    {destinationLabel}
                   </span>
                   <span className="text-subtle-foreground font-mono text-[10px]">Enter</span>
                 </Command.Item>
