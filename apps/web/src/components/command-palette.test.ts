@@ -17,7 +17,7 @@ Element.prototype.scrollIntoView = () => {};
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-const orgs = vi.hoisted(() => ({ list: [] as unknown[] }));
+const orgs = vi.hoisted(() => ({ list: [] as unknown[] | undefined }));
 vi.mock('./org-switcher', () => ({ useActiveOrgs: () => orgs.list }));
 
 const { useAppStore } = await import('@/lib/app-store');
@@ -129,5 +129,17 @@ describe('CommandPalette create destination', () => {
     useOrgStore.setState({ ctx: 'org-1' });
 
     expect(typeTitle().textContent).toContain('Acme');
+  });
+
+  it('does not save an org task to Personal before the orgs load', () => {
+    orgs.list = undefined;
+    useOrgStore.setState({ ctx: 'org-1' });
+
+    const row = typeTitle();
+    expect(row.textContent).not.toContain('Personal');
+    expect(row.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(row);
+    expect(useAppStore.getState().paletteOpen).toBe(true);
+    expect(screen.queryByText('Adding task...')).toBeNull();
   });
 });
