@@ -17,6 +17,7 @@ import {
 import { addDays } from 'date-fns';
 import { getDb, isoDay, newId, todayIso } from '@ops-dashboard/core';
 import type { ChecklistItem, Priority, Task } from '@ops-dashboard/core';
+import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
@@ -165,7 +166,9 @@ export function TaskEditDrawer() {
           </p>
         ) : null}
         {task === undefined ? (
-          <div className="text-muted-foreground p-6 text-sm">Loading...</div>
+          <LoadingStatus label="Loading task">
+            <div className="text-muted-foreground p-6 text-sm">Loading...</div>
+          </LoadingStatus>
         ) : task ? (
           <DrawerBody key={task.id} task={task} onClose={close} />
         ) : (

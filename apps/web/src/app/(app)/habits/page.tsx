@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, CheckCircle2, Flame, Share2, ShieldCheck, Sparkles, Target } from 'lucide-react';
 import { getDb, weekStartIso } from '@ops-dashboard/core';
+import { LoadingStatus } from '@/components/loading-status';
 import { ViewShell } from '@/components/view-shell';
 import { ActivityHeatmap } from '@/components/activity-heatmap';
 import { activityTimestampWithin, loadActivity } from '@/lib/activity';
@@ -311,9 +312,11 @@ export default function HabitsPage() {
             Activity · Last 365 days
           </h2>
           {data === undefined ? (
-            <div className="surface text-muted-foreground flex h-40 animate-pulse items-center justify-center text-sm">
-              Loading…
-            </div>
+            <LoadingStatus label="Loading activity">
+              <div className="surface text-muted-foreground flex h-40 animate-pulse items-center justify-center text-sm">
+                Loading…
+              </div>
+            </LoadingStatus>
           ) : !hasActivity ? (
             <div className="surface flex h-40 flex-col items-center justify-center gap-2 text-center">
               <span className="text-2xl" aria-hidden>

@@ -48,6 +48,7 @@ import { compareOrganizations } from '@/lib/org-lanes';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '@/lib/browser-storage';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { saveErrorMessage } from '@/lib/save-error';
+import { LoadingStatus } from './loading-status';
 
 const MODE_META: Array<{
   id: WorkLoggerMode;
@@ -116,7 +117,9 @@ export function WorkLoggerDialog() {
           className="surface work-logger-panel flex h-40 w-full items-center justify-center"
           style={{ maxWidth: 680 }}
         >
-          <Loader2 className="text-primary size-5 animate-spin" aria-label="Loading logger" />
+          <LoadingStatus label="Loading logger">
+            <Loader2 className="text-primary size-5 animate-spin" />
+          </LoadingStatus>
         </div>
       </div>
     );
