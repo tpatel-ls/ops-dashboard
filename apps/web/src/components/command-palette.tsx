@@ -179,10 +179,14 @@ export function CommandPalette() {
     destination === 'personal'
       ? 'Personal'
       : (orgs?.find((organization) => organization.id === destination)?.name ?? 'Personal');
+  // Under an organization lane, the destination is only known once the orgs
+  // have loaded: before that the lane is not in the (empty) list, so the
+  // destination fell back to Personal and Enter saved an org task there.
+  const destinationPending = orgs === undefined && ctx !== 'all' && ctx !== 'personal';
 
   function handleCreateTask() {
     const text = query.trim();
-    if (!text) return;
+    if (!text || destinationPending) return;
     startAdd(async () => {
       const orgId = destinationOrgId(destination);
       setAddError(null);
@@ -263,7 +267,7 @@ export function CommandPalette() {
                   value="create-task"
                   keywords={[query]}
                   onSelect={handleCreateTask}
-                  disabled={adding}
+                  disabled={adding || destinationPending}
                   className="group text-foreground data-[selected=true]:bg-primary-soft data-[selected=true]:text-foreground flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm"
                 >
                   <span className="bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-md">
@@ -280,7 +284,7 @@ export function CommandPalette() {
                     )}
                   </span>
                   <span className="bg-bg-sunken text-subtle-foreground hidden max-w-24 truncate rounded-md px-1.5 py-1 text-[10px] sm:inline">
-                    {destinationLabel}
+                    {destinationPending ? 'Loading...' : destinationLabel}
                   </span>
                   <span className="text-subtle-foreground font-mono text-[10px]">Enter</span>
                 </Command.Item>
