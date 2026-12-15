@@ -40,6 +40,30 @@ const views: Array<[string, () => Promise<ComponentType>, string]> = [
     'Loading briefing',
   ],
   ['FoodView', async () => (await import('./food-view')).FoodView, 'Loading food log'],
+  ['HabitsPage', async () => (await import('@/app/(app)/habits/page')).default, 'Loading activity'],
+  [
+    'WhiteboardEditor',
+    async () => (await import('./whiteboard-editor')).WhiteboardEditor as ComponentType,
+    'Loading whiteboard',
+  ],
+  [
+    'TaskEditDrawer',
+    async () => {
+      const { useAppStore } = await import('@/lib/app-store');
+      useAppStore.setState({ editTaskId: 'task-1' });
+      return (await import('./task-edit-drawer')).TaskEditDrawer;
+    },
+    'Loading task',
+  ],
+  [
+    'WorkLoggerDialog',
+    async () => {
+      const { useAppStore } = await import('@/lib/app-store');
+      useAppStore.setState({ workLoggerOpen: true });
+      return (await import('./work-logger-dialog')).WorkLoggerDialog;
+    },
+    'Loading logger',
+  ],
 ];
 
 describe('view loading skeletons', () => {
@@ -47,8 +71,11 @@ describe('view loading skeletons', () => {
     '%s announces what is loading',
     async (_name, load, label) => {
       render(createElement(await load()));
-      // Some views have other status regions (a result count), so pick by text.
-      const status = screen.getAllByRole('status').find((region) => region.textContent === label);
+      // Some views have other status regions (a result count), so pick by the
+      // announced label. A placeholder may also show its own hidden text.
+      const status = screen
+        .getAllByRole('status')
+        .find((region) => region.querySelector('.sr-only')?.textContent === label);
       expect(status?.getAttribute('aria-busy')).toBe('true');
     },
     30_000,

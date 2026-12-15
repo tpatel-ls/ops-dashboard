@@ -6,13 +6,16 @@ import { useMemo, useState } from 'react';
 import { getDb } from '@ops-dashboard/core';
 import { availableWhiteboard, saveWhiteboard } from '@/lib/whiteboards';
 import { latestSingleFlight } from '@/lib/trailing-single-flight';
+import { LoadingStatus } from './loading-status';
 
 const OpsCanvas = dynamic(() => import('@ops-dashboard/whiteboard').then((m) => m.OpsCanvas), {
   ssr: false,
   loading: () => (
-    <div className="surface dot-grid text-muted-foreground flex h-[70vh] items-center justify-center text-sm">
-      Loading canvas...
-    </div>
+    <LoadingStatus label="Loading canvas">
+      <div className="surface dot-grid text-muted-foreground flex h-[70vh] items-center justify-center text-sm">
+        Loading canvas...
+      </div>
+    </LoadingStatus>
   ),
 });
 
@@ -36,9 +39,11 @@ export function WhiteboardEditor({ id }: { id: string }) {
 
   if (board === undefined) {
     return (
-      <div className="surface text-muted-foreground flex h-[70vh] items-center justify-center text-sm">
-        Loading...
-      </div>
+      <LoadingStatus label="Loading whiteboard">
+        <div className="surface text-muted-foreground flex h-[70vh] items-center justify-center text-sm">
+          Loading...
+        </div>
+      </LoadingStatus>
     );
   }
 
