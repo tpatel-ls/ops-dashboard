@@ -25,6 +25,12 @@ export interface RecurrenceRule {
   byDay?: Array<'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU'>;
   endsOn?: string;
   count?: number;
+  /**
+   * Day of the month (1-31) a monthly or yearly series falls on. Recorded when
+   * a shorter month clamps an occurrence (Jan 31 to Feb 28), so the series
+   * returns to that day instead of staying on the clamped one.
+   */
+  monthDay?: number;
 }
 
 export interface Reminder {

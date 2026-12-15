@@ -210,12 +210,19 @@ function normalizeTaskRecurrence(patch: Partial<Task>): void {
   if (value.count !== undefined && (!Number.isSafeInteger(value.count) || value.count < 1)) {
     throw new Error('Task recurrence count must be a positive integer.');
   }
+  if (
+    value.monthDay !== undefined &&
+    (!Number.isSafeInteger(value.monthDay) || value.monthDay < 1 || value.monthDay > 31)
+  ) {
+    throw new Error('Task recurrence must be valid.');
+  }
   patch.recurrence = {
     freq: value.freq,
     interval: value.interval,
     ...(byDay !== undefined ? { byDay } : {}),
     ...(value.endsOn !== undefined ? { endsOn: value.endsOn } : {}),
     ...(value.count !== undefined ? { count: value.count } : {}),
+    ...(value.monthDay !== undefined ? { monthDay: value.monthDay } : {}),
   };
 }
 

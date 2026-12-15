@@ -520,6 +520,14 @@ describe('updateTask', () => {
     );
   });
 
+  it('keeps the series day a month-end recurrence records', async () => {
+    await updateTask('task-1', { recurrence: { freq: 'monthly', interval: 1, monthDay: 31 } });
+
+    expect(mocks.put).toHaveBeenCalledWith(
+      expect.objectContaining({ recurrence: { freq: 'monthly', interval: 1, monthDay: 31 } }),
+    );
+  });
+
   it('rejects malformed recurrence rules', async () => {
     for (const recurrence of [
       null,
@@ -528,6 +536,8 @@ describe('updateTask', () => {
       { freq: 'weekly', interval: 1, byDay: ['XX'] },
       { freq: 'monthly', interval: 1, endsOn: '2026-02-30' },
       { freq: 'yearly', interval: 1, count: 0 },
+      { freq: 'monthly', interval: 1, monthDay: 0 },
+      { freq: 'monthly', interval: 1, monthDay: 31.5 },
     ]) {
       mocks.put.mockClear();
       await expect(updateTask('task-1', { recurrence } as never)).rejects.toThrow();

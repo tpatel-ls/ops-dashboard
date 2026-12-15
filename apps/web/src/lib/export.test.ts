@@ -295,6 +295,26 @@ describe('validateOpsExport', () => {
     ).toThrow('Invalid export tasks');
   });
 
+  it('keeps the series day a month-end recurrence records', () => {
+    const base = {
+      version: 1 as const,
+      exportedAt: '2026-07-30T12:00:00.000Z',
+      projects: [],
+      whiteboards: [],
+    };
+    const recurrence = { freq: 'monthly' as const, interval: 1, monthDay: 31 };
+
+    expect(
+      validateOpsExport({ ...base, tasks: [{ ...task('Rent'), recurrence }] }).tasks[0]?.recurrence,
+    ).toEqual(recurrence);
+    expect(() =>
+      validateOpsExport({
+        ...base,
+        tasks: [{ ...task('Rent'), recurrence: { ...recurrence, monthDay: 32 } }],
+      }),
+    ).toThrow('Invalid export tasks');
+  });
+
   it('rejects inverted task time blocks', () => {
     const invalid = {
       ...task('Backwards meeting'),
