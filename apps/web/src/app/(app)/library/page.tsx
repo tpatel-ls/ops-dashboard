@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { ViewShell } from '@/components/view-shell';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { JournalList } from '@/components/journal-list';
 import { JournalUpload } from '@/components/journal-upload';
 import { NotesView } from '@/components/notes-view';
@@ -41,6 +42,9 @@ export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('journal');
   const [addOpen, setAddOpen] = useState(false);
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  // Saving an entry closes the panel and unmounts the focused Save button, so
+  // focus fell to the page. Hand it back to the New entry toggle.
+  const newEntryRef = useReturnFocus<HTMLButtonElement>(addOpen);
 
   // Reset add panel when switching away from journal
   function handleTabChange(next: Tab) {
@@ -79,6 +83,7 @@ export default function LibraryPage() {
       actions={
         tab === 'journal' ? (
           <button
+            ref={newEntryRef}
             type="button"
             onClick={() => setAddOpen((v) => !v)}
             className={cn(

@@ -289,3 +289,63 @@ describe('JournalUpload photo reading', () => {
     expect(body).toMatchObject({ imageBase64: 'second.jpg', mediaType: 'image/jpeg' });
   });
 });
+
+describe('JournalUpload focus between steps', () => {
+  function extractResult() {
+    return {
+      status: 200,
+      json: async () => ({
+        ok: true,
+        result: { summary: 'A day', body: 'Walked.', mood: 'good', tags: [], habitsDone: [] },
+      }),
+    };
+  }
+
+  it('keeps focus in the card from Analyse through review and Discard', async () => {
+    let respond: (value: unknown) => void = () => {};
+    fetchWithTimeout.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    render(createElement(JournalUpload));
+    fireEvent.click(screen.getByRole('button', { name: /Paste text/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Journal text to analyze' }), {
+      target: { value: 'Walked.' },
+    });
+    const analyse = screen.getByRole('button', { name: /Analyse with AI/ });
+    analyse.focus();
+    fireEvent.click(analyse);
+
+    const status = await screen.findByRole('status');
+    expect(document.activeElement).toBe(status);
+
+    await act(async () => respond(extractResult()));
+    await screen.findByRole('group', { name: 'Entry mood' });
+    expect(document.activeElement?.textContent).toBe('AI extracted - review before saving');
+
+    // The footer Discard, not the close icon with the same name.
+    const discard = screen.getAllByRole('button', { name: 'Discard' }).at(-1)!;
+    discard.focus();
+    fireEvent.click(discard);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Paste text/ }));
+  });
+
+  it('focuses the first choice when it opens in place of a removed control', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    opener.remove();
+
+    render(createElement(JournalUpload));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Paste text/ }));
+  });
+
+  it('leaves focus alone when it opens beside a control that keeps it', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+
+    render(createElement(JournalUpload));
+
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+});

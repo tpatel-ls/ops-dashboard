@@ -5,7 +5,13 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/components/journal-list', () => ({ JournalList: () => 'journal list' }));
-vi.mock('@/components/journal-upload', () => ({ JournalUpload: () => 'journal upload' }));
+vi.mock('@/components/journal-upload', async () => {
+  const { createElement: h } = await import('react');
+  return {
+    JournalUpload: ({ onSaved }: { onSaved?: () => void }) =>
+      h('button', { type: 'button', onClick: onSaved }, 'Save entry'),
+  };
+});
 vi.mock('@/components/notes-view', () => ({ NotesView: () => 'notes view' }));
 vi.mock('@/components/quotes-view', () => ({ QuotesView: () => 'quotes view' }));
 vi.mock('@/components/books-view', () => ({ BooksView: () => 'books view' }));
@@ -46,5 +52,19 @@ describe('LibraryPage tabs', () => {
     fireEvent.keyDown(tabs[3]!, { key: 'Home' });
     expect(document.activeElement).toBe(tabs[0]);
     expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
+  });
+});
+
+describe('LibraryPage journal entry', () => {
+  it('returns focus to New entry after a save closes the panel', () => {
+    render(createElement(LibraryPage));
+    fireEvent.click(screen.getByRole('button', { name: 'New entry' }));
+    const save = screen.getByRole('button', { name: 'Save entry' });
+    save.focus();
+
+    fireEvent.click(save);
+
+    expect(screen.queryByRole('button', { name: 'Save entry' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New entry' }));
   });
 });

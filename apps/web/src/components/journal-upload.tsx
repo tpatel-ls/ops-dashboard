@@ -78,6 +78,22 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
   const readerRef = useRef<FileReader | null>(null);
+  // Each step replaces the whole card, so the button that moved the flow on
+  // (Analyse, Save entry, Discard, a mode button) unmounts and focus fell to
+  // the page. When nothing else holds focus, move it to the new step's target.
+  // Each step's root is keyed so React replaces it rather than reusing the
+  // previous step's node, which would keep focus on a node that is no longer
+  // focusable.
+  const stageTargetRef = useRef<HTMLElement | null>(null);
+  const stageKey = `${mode}:${stage}`;
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    stageTargetRef.current?.focus();
+  }, [stageKey]);
+  function stageTarget(element: HTMLElement | null) {
+    stageTargetRef.current = element;
+  }
 
   function clearImagePreview() {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -256,7 +272,12 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   // --- DONE ---
   if (stage === 'done') {
     return (
-      <div className="surface flex flex-col items-center gap-3 px-6 py-8 text-center">
+      <div
+        key="done"
+        ref={stageTarget}
+        tabIndex={-1}
+        className="surface flex flex-col items-center gap-3 px-6 py-8 text-center outline-none"
+      >
         <CheckCircle2 className="text-success size-8" />
         <p className="text-sm font-medium">Entry saved.</p>
         <button
@@ -273,11 +294,13 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   // --- CONFIRM ---
   if (stage === 'confirm' && result) {
     return (
-      <div className="surface flex flex-col gap-4 p-4">
+      <div key="confirm" className="surface flex flex-col gap-4 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="text-primary size-4" />
-            <span className="text-sm font-medium">AI extracted - review before saving</span>
+            <span ref={stageTarget} tabIndex={-1} className="text-sm font-medium outline-none">
+              AI extracted - review before saving
+            </span>
           </div>
           <button
             type="button"
@@ -414,7 +437,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   // --- MANUAL FALLBACK ---
   if (stage === 'manual-fallback') {
     return (
-      <div className="surface flex flex-col gap-4 p-4">
+      <div key="manual-fallback" className="surface flex flex-col gap-4 p-4">
         <div className="flex items-center gap-2">
           <FileText className="text-muted-foreground size-4" />
           <span className="text-sm font-medium">Write your entry</span>
@@ -458,7 +481,13 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   // --- PROCESSING ---
   if (stage === 'processing') {
     return (
-      <div className="surface flex flex-col items-center gap-3 px-6 py-8 text-center">
+      <div
+        key="processing"
+        ref={stageTarget}
+        tabIndex={-1}
+        role="status"
+        className="surface flex flex-col items-center gap-3 px-6 py-8 text-center outline-none"
+      >
         <Loader2 className="text-primary size-6 animate-spin" />
         <p className="text-muted-foreground text-sm">Analysing your entry…</p>
       </div>
@@ -468,8 +497,9 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
   // --- IDLE: mode picker ---
   if (mode === 'idle') {
     return (
-      <div className="surface-flat flex gap-2 p-3">
+      <div key="idle" className="surface-flat flex gap-2 p-3">
         <button
+          ref={stageTarget}
           type="button"
           onClick={() => setMode('text')}
           className={cn(
@@ -500,7 +530,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
 
   // --- TEXT / PHOTO INPUT ---
   return (
-    <div className="surface flex flex-col gap-4 p-4">
+    <div key={mode} className="surface flex flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-medium">
           {mode === 'text' ? (
@@ -572,6 +602,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
             </div>
           ) : (
             <button
+              ref={stageTarget}
               type="button"
               onClick={() => fileRef.current?.click()}
               className="border-border text-muted-foreground hover:border-primary hover:text-primary flex w-full flex-col items-center gap-2 rounded-[10px] border border-dashed px-4 py-8 text-sm"
