@@ -424,3 +424,70 @@ describe('shouldGenerateNext', () => {
     expect(shouldGenerateNext(rule, 0.4, new Date(2026, 1, 28, 9))).toBe(false);
   });
 });
+
+describe('monthly and yearly series near the end of the month', () => {
+  function task(scheduledFor: string, recurrence: RecurrenceRule): Task {
+    return {
+      id: 'task-1',
+      title: 'Pay rent',
+      status: 'done',
+      priority: 0,
+      order: 1,
+      tags: [],
+      scheduledFor,
+      recurrence,
+      reminders: [],
+      checklist: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      version: 1,
+      deviceId: 'device-1',
+    };
+  }
+
+  /** Completes each occurrence in turn and lists the days the series lands on. */
+  function chain(start: string, rule: RecurrenceRule, steps: number): string[] {
+    const days: string[] = [];
+    let current = task(start, rule);
+    for (let i = 0; i < steps; i += 1) {
+      const next = projectNextTask(current, new Date('2026-01-01T12:00:00'));
+      if (!next?.scheduledFor) break;
+      days.push(next.scheduledFor);
+      current = next;
+    }
+    return days;
+  }
+
+  it('returns a series on the 31st to the 31st after a shorter month', () => {
+    expect(chain('2027-01-31', { freq: 'monthly', interval: 1 }, 4)).toEqual([
+      '2027-02-28',
+      '2027-03-31',
+      '2027-04-30',
+      '2027-05-31',
+    ]);
+  });
+
+  it('returns a leap-day yearly series to Feb 29 in the next leap year', () => {
+    expect(chain('2028-02-29', { freq: 'yearly', interval: 1 }, 4)).toEqual([
+      '2029-02-28',
+      '2030-02-28',
+      '2031-02-28',
+      '2032-02-29',
+    ]);
+  });
+
+  it('follows a clamped occurrence the user moved to another day', () => {
+    const moved = task('2027-02-15', { freq: 'monthly', interval: 1, monthDay: 31 });
+    const next = projectNextTask(moved, new Date('2026-01-01T12:00:00'));
+    expect(next?.scheduledFor).toBe('2027-03-15');
+    expect(next?.recurrence).toEqual({ freq: 'monthly', interval: 1 });
+  });
+
+  it('records no series day when no month clamps the occurrence', () => {
+    const next = projectNextTask(
+      task('2027-01-15', { freq: 'monthly', interval: 1 }),
+      new Date('2026-01-01T12:00:00'),
+    );
+    expect(next?.recurrence).toEqual({ freq: 'monthly', interval: 1 });
+  });
+});

@@ -4,6 +4,7 @@ import {
   addWeeks,
   addYears,
   differenceInCalendarDays,
+  getDaysInMonth,
   isValid,
   parseISO,
 } from 'date-fns';
@@ -20,11 +21,36 @@ const DAY_INDEX: Record<NonNullable<RecurrenceRule['byDay']>[number], number> = 
   SA: 6,
 };
 
+/**
+ * The day of the month a monthly or yearly series falls on: the recorded day
+ * when a shorter month clamped `from` off it, else the day `from` is on. A
+ * recorded day is ignored once the task was moved to another day.
+ */
+function seriesDay(rule: RecurrenceRule, from: Date): number {
+  const day = rule.monthDay;
+  if (day === undefined || !Number.isSafeInteger(day) || day < 1 || day > 31) {
+    return from.getDate();
+  }
+  return from.getDate() === Math.min(day, getDaysInMonth(from)) ? day : from.getDate();
+}
+
+/**
+ * Moves a date-fns month step back onto the series day where the month allows.
+ * `addMonths` clamps Jan 31 to Feb 28, and each occurrence anchors on the one
+ * before it, so without this a series on the 31st stayed on the 28th for good.
+ */
+function onSeriesDay(date: Date, day: number): Date {
+  if (!isValid(date) || date.getDate() >= day) return date;
+  const next = new Date(date);
+  next.setDate(Math.min(day, getDaysInMonth(date)));
+  return next;
+}
+
 export function nextOccurrence(rule: RecurrenceRule, from: Date): Date {
   const interval = Number.isFinite(rule.interval) ? Math.max(1, Math.floor(rule.interval)) : 1;
   if (rule.freq === 'daily') return addDays(from, interval);
-  if (rule.freq === 'monthly') return addMonths(from, interval);
-  if (rule.freq === 'yearly') return addYears(from, interval);
+  if (rule.freq === 'monthly') return onSeriesDay(addMonths(from, interval), seriesDay(rule, from));
+  if (rule.freq === 'yearly') return onSeriesDay(addYears(from, interval), seriesDay(rule, from));
   if (rule.freq === 'weekly') {
     if (!Array.isArray(rule.byDay) || rule.byDay.length === 0) {
       return addWeeks(from, interval);
@@ -123,10 +149,16 @@ export function projectNextTask(task: Task, now: Date = new Date()): Task | null
   }
   const dueAt = dueAtSource ? validIso(nextDue) : undefined;
   const nowIso = now.toISOString();
+  // Record the series day only while a shorter month holds an occurrence off it.
+  const rule: RecurrenceRule = { ...task.recurrence };
+  delete rule.monthDay;
+  const day =
+    rule.freq === 'monthly' || rule.freq === 'yearly' ? seriesDay(task.recurrence, anchor) : 0;
+  const clampedDay = day && next.getDate() !== day ? { monthDay: day } : {};
   const recurrence =
-    task.recurrence.count === undefined
-      ? task.recurrence
-      : { ...task.recurrence, count: task.recurrence.count - 1 };
+    rule.count === undefined
+      ? { ...rule, ...clampedDay }
+      : { ...rule, ...clampedDay, count: rule.count - 1 };
   const checklist = Array.isArray(task.checklist) ? task.checklist : [];
   const projected: Task = {
     ...task,

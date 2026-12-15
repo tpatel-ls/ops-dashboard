@@ -89,7 +89,11 @@ function isRecurrence(value: unknown): boolean {
         new Set(value.byDay).size === value.byDay.length)) &&
     isOptionalCalendarDay(value.endsOn) &&
     (value.count === undefined ||
-      (Number.isSafeInteger(value.count) && (value.count as number) >= 1))
+      (Number.isSafeInteger(value.count) && (value.count as number) >= 1)) &&
+    (value.monthDay === undefined ||
+      (Number.isSafeInteger(value.monthDay) &&
+        (value.monthDay as number) >= 1 &&
+        (value.monthDay as number) <= 31))
   );
 }
 
