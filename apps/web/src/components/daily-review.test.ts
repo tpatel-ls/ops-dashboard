@@ -128,6 +128,28 @@ describe('DailyReviewDialog', () => {
     expect(dayOf('Renew passport')).toBe('Today');
   });
 
+  it('previews the longest slipped tasks first', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 20, 18, 0));
+    // Ten slipped tasks, created newest-slip first; only eight rows show.
+    tasks = Array.from({ length: 10 }, (_, i) => ({
+      id: `t${i}`,
+      title: `Task from Nov ${19 - i}`,
+      status: 'todo' as const,
+      scheduledFor: `2026-11-${String(19 - i).padStart(2, '0')}`,
+    }));
+    useAppStore.setState({ reviewOpen: true });
+
+    render(createElement(DailyReviewDialog));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+
+    const rows = screen.getAllByRole('listitem').map((row) => row.firstElementChild?.nextSibling);
+    expect(rows.map((title) => title?.textContent)).toEqual(
+      Array.from({ length: 8 }, (_, i) => `Task from Nov ${10 + i}`),
+    );
+    expect(screen.getByText('And 2 more.')).toBeTruthy();
+  });
+
   it('rolls the other tasks and names the one whose recurrence ends today', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 5, 18, 0));

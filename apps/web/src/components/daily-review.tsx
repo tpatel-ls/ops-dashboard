@@ -11,7 +11,7 @@ import { wrapTabFocus } from '@/lib/focus-trap';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { rollForwardTasks, taskCompletedOn, taskNeedsRollForward } from '@/lib/daily-review';
 import { saveErrorMessage } from '@/lib/save-error';
-import { taskCommitmentDay } from '@/lib/task-dates';
+import { compareTasksByCommitment, taskCommitmentDay } from '@/lib/task-dates';
 import { taskDateLabel } from '@/lib/task-presentation';
 import { updateTask } from '@/lib/tasks';
 
@@ -36,7 +36,11 @@ function DailyReview({ onClose }: { onClose: () => void }) {
   const summary = useLiveQuery(async () => {
     const all = await getDb().tasks.toArray();
     const completedToday = all.filter((task) => taskCompletedOn(task, today));
-    const slipped = all.filter((task) => taskNeedsRollForward(task, today));
+    // Longest slipped first, then by priority. The list shows eight rows, and in
+    // database order those were whichever tasks were created first.
+    const slipped = all
+      .filter((task) => taskNeedsRollForward(task, today))
+      .sort(compareTasksByCommitment);
     return { completedToday, slipped };
   });
   const [rolling, setRolling] = useState(false);
