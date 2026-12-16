@@ -3,12 +3,14 @@
 import type { DragEndEvent } from '@dnd-kit/core';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { format } from 'date-fns';
+import { isoDay } from '@ops-dashboard/core';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   onDragEnd: undefined as ((event: DragEndEvent) => void) | undefined,
   rescheduleTask: vi.fn(),
+  tasks: [] as unknown[],
 }));
 vi.mock('dexie-react-hooks', async () => {
   const { useEffect, useState } = await import('react');
@@ -27,7 +29,7 @@ vi.mock('dexie-react-hooks', async () => {
 vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({
-    tasks: { toArray: async () => [] },
+    tasks: { toArray: async () => mocks.tasks },
     projects: { toArray: async () => [] },
     organizations: { toArray: async () => [] },
     settings: { get: async () => undefined },
@@ -54,6 +56,7 @@ const { WeekBoard } = await import('./week-board');
 afterEach(() => {
   cleanup();
   mocks.rescheduleTask.mockReset();
+  mocks.tasks = [];
 });
 
 function drop(day: string) {
@@ -108,5 +111,32 @@ describe('WeekBoard day columns', () => {
     expect(screen.queryByText('No scheduled work')).toBeNull();
 
     expect(await screen.findAllByText('No scheduled work')).toHaveLength(7);
+  });
+});
+
+describe('WeekBoard day order', () => {
+  // A day listed its tasks in database order, so a task created first at
+  // 14:00 sat above one at 09:00 even though each card shows its time.
+  it('lists a day by start time, with untimed tasks after the timed ones', async () => {
+    const now = new Date();
+    const at = (hour: number) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour).toISOString();
+    const base = { status: 'todo', priority: 0, scheduledFor: isoDay(now) };
+    mocks.tasks = [
+      { ...base, id: 'a', title: 'Untimed errand' },
+      { ...base, id: 'b', title: 'Afternoon review', startAt: at(14) },
+      { ...base, id: 'c', title: 'Morning standup', startAt: at(9) },
+    ];
+    render(createElement(WeekBoard));
+
+    await screen.findByRole('button', { name: 'Open Morning standup' });
+    const titles = screen
+      .getAllByRole('button', { name: /^Open / })
+      .map((card) => card.getAttribute('aria-label'));
+    expect(titles).toEqual([
+      'Open Morning standup',
+      'Open Afternoon review',
+      'Open Untimed errand',
+    ]);
   });
 });

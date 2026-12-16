@@ -20,7 +20,7 @@ import { saveErrorMessage } from '@/lib/save-error';
 import { taskScheduledOn } from '@/lib/task-dates';
 import { useAppStore } from '@/lib/app-store';
 import { DRAG_ANNOUNCEMENTS } from '@/lib/drag-announcements';
-import { calendarInstant } from '@/lib/calendar-agenda';
+import { calendarInstant, compareCalendarTasks } from '@/lib/calendar-agenda';
 import { OrgLaneLegend, useOrgLanes } from '@/components/org-legend';
 import { cn } from '@ops-dashboard/ui';
 import { useLiveSettings } from '@/lib/use-settings';
@@ -136,7 +136,11 @@ export function WeekBoard() {
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:min-h-[420px] sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
           {days.map((day) => {
             const dayIso = isoDay(day);
-            const dayTasks = visibleTasks.filter((t) => taskScheduledOn(t, dayIso));
+            // Timed tasks by start time, then the rest, as the calendar agenda
+            // orders a day. Database order put a 14:00 task above a 09:00 one.
+            const dayTasks = visibleTasks
+              .filter((t) => taskScheduledOn(t, dayIso))
+              .sort(compareCalendarTasks);
             return (
               <DayColumn
                 key={dayIso}
