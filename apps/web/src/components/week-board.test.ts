@@ -31,25 +31,40 @@ const task = {
   deviceId: 'device-1',
 } as Task;
 
-function renderCard() {
+function renderCard(card: Task = task) {
   const openEdit = vi.fn();
   useAppStore.setState({ openEdit });
   render(
     createElement(
       DndContext,
       null,
-      createElement(WeekTaskCard, { task, projectsMap: new Map(), laneColor: 'red' }),
+      createElement(WeekTaskCard, { task: card, projectsMap: new Map(), laneColor: 'red' }),
     ),
   );
-  return { openEdit, card: screen.getByRole('button', { name: 'Open Draft launch notes' }) };
+  return { openEdit };
 }
 
 describe('WeekTaskCard', () => {
   it.each(['Enter', ' '])('opens the task editor from the keyboard with %j', (key) => {
-    const { openEdit, card } = renderCard();
+    const { openEdit } = renderCard();
+    const card = screen.getByRole('button', { name: 'Open Draft launch notes' });
 
     fireEvent.keyDown(card, { key });
 
     expect(openEdit).toHaveBeenCalledWith('task-1');
+  });
+
+  // The board keeps finished tasks but drew them exactly like open work.
+  it('marks a finished task as done', () => {
+    renderCard({ ...task, status: 'done', completedAt: '2026-09-28T15:00:00.000Z' });
+
+    screen.getByRole('button', { name: 'Open Draft launch notes, done' });
+    expect(screen.getByText('Draft launch notes').className).toContain('line-through');
+  });
+
+  it('leaves an open task unmarked', () => {
+    renderCard();
+
+    expect(screen.getByText('Draft launch notes').className).not.toContain('line-through');
   });
 });

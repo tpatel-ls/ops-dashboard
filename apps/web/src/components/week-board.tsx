@@ -255,6 +255,9 @@ export function WeekTaskCard({
   // A synced row can carry an unparseable `startAt`, and date-fns `format`
   // throws `RangeError` on the Invalid Date that produces.
   const startsAt = calendarInstant(task.startAt);
+  // The board keeps finished tasks so the week reads as it went, like the
+  // Today rail, but drew them exactly like open work.
+  const done = task.status === 'done';
 
   return (
     <div
@@ -262,7 +265,7 @@ export function WeekTaskCard({
       style={style}
       {...listeners}
       {...attributes}
-      aria-label={`Open ${task.title}`}
+      aria-label={`Open ${task.title}${done ? ', done' : ''}`}
       onClick={(e) => {
         e.stopPropagation();
         openEdit(task.id);
@@ -279,6 +282,7 @@ export function WeekTaskCard({
       className={cn(
         'surface-flat relative min-w-0 cursor-grab touch-none px-2 py-1.5 text-[12px] select-none',
         'hover:border-border-strong',
+        done && 'text-muted-foreground',
         isDragging && 'cursor-grabbing opacity-80 shadow-lg',
       )}
     >
@@ -293,7 +297,7 @@ export function WeekTaskCard({
           className="size-1.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]"
           style={{ background: laneColor }}
         />
-        <span className="min-w-0 truncate">{task.title}</span>
+        <span className={cn('min-w-0 truncate', done && 'line-through')}>{task.title}</span>
       </div>
       <div className="mt-0.5 ml-2 flex min-w-0 items-center gap-1.5">
         {startsAt ? (
