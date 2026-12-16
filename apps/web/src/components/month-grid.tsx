@@ -165,7 +165,9 @@ export function MonthGrid() {
                         className="size-1.5 rounded-full"
                         style={{ background: lanes.colorOf(lanes.laneOf(t)) }}
                       />
-                      <span className="truncate">{t.title}</span>
+                      <span className={cn('truncate', t.status === 'done' && 'line-through')}>
+                        {t.title}
+                      </span>
                     </span>
                   ))}
                   {dayTasks.length > 3 ? (
@@ -197,12 +199,18 @@ export function MonthGrid() {
             <ul className="flex flex-col gap-1.5">
               {selectedTasks.map((t) => {
                 const project = t.projectId ? projectsMap?.get(t.projectId) : undefined;
+                // The grid keeps finished tasks, but listed them exactly like
+                // open work.
+                const done = t.status === 'done';
                 return (
                   <li key={t.id}>
                     <button
                       type="button"
                       onClick={() => openEdit(t.id)}
-                      className="surface-flat hover:border-border-strong flex w-full flex-col gap-1 px-2.5 py-2 text-left text-sm"
+                      className={cn(
+                        'surface-flat hover:border-border-strong flex w-full flex-col gap-1 px-2.5 py-2 text-left text-sm',
+                        done && 'text-muted-foreground',
+                      )}
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -210,7 +218,10 @@ export function MonthGrid() {
                           className="size-1.5 shrink-0 rounded-full"
                           style={{ background: lanes.colorOf(lanes.laneOf(t)) }}
                         />
-                        <span className="truncate">{t.title}</span>
+                        <span className={cn('truncate', done && 'line-through')}>
+                          {t.title}
+                          {done ? <span className="sr-only">, done</span> : null}
+                        </span>
                       </div>
                       {project ? (
                         <div className="text-subtle-foreground ml-3.5 flex items-center gap-1 text-[10px]">

@@ -2,6 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { format } from 'date-fns';
+import { isoDay } from '@ops-dashboard/core';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,10 +20,11 @@ vi.mock('dexie-react-hooks', async () => {
     },
   };
 });
+const mocks = vi.hoisted(() => ({ tasks: [] as unknown[] }));
 vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({
-    tasks: { toArray: async () => [] },
+    tasks: { toArray: async () => mocks.tasks },
     projects: { toArray: async () => [] },
     organizations: { toArray: async () => [] },
     settings: { get: async () => undefined },
@@ -34,6 +36,7 @@ const { MonthGrid } = await import('./month-grid');
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  mocks.tasks = [];
 });
 
 function dayButton(day: Date) {
@@ -87,5 +90,27 @@ describe('MonthGrid', () => {
 
     expect(await screen.findByText('Nothing scheduled.')).toBeTruthy();
     expect(dayButton(today)).toBeTruthy();
+  });
+
+  // The grid keeps finished tasks but drew them exactly like open work, in
+  // both the day cell and the day detail list.
+  it('marks a finished task as done in the day cell and the day detail', async () => {
+    const today = isoDay(new Date());
+    const base = { status: 'todo', priority: 0, scheduledFor: today };
+    mocks.tasks = [
+      { ...base, id: 'a', title: 'Send invoice', status: 'done' },
+      { ...base, id: 'b', title: 'Book flights' },
+    ];
+    render(createElement(MonthGrid));
+
+    await screen.findAllByText('Book flights');
+    // jsdom pads nested spans with spaces when it computes a name, so compare
+    // the text a screen reader reads out instead.
+    const detail = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(detail).toContain('Send invoice, done');
+    expect(detail).toContain('Book flights');
+    // The day cell preview and the detail list each strike the title through.
+    const struck = [...document.querySelectorAll('.line-through')].map((el) => el.textContent);
+    expect(struck).toEqual(['Send invoice', 'Send invoice, done']);
   });
 });
