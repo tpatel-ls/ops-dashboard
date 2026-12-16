@@ -46,6 +46,24 @@ describe('TagsIndex', () => {
     expect(screen.getByText('Shelved one').className).not.toContain('line-through');
   });
 
+  it('lists open tasks before finished and archived ones', () => {
+    mocks.tasks = [
+      task('Old shelved', ['home'], 'archived'),
+      task('Old done', ['home'], 'done'),
+      task('Later open', ['home']),
+      { ...task('Due open', ['home']), dueAt: '2026-01-05T12:00:00.000Z' },
+    ];
+    render(createElement(TagsIndex));
+
+    const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+    expect(rows).toEqual([
+      'Due open#home',
+      'Later open#home',
+      'Old donedone#home',
+      'Old shelvedarchived#home',
+    ]);
+  });
+
   it('says the tags are loading instead of claiming there are none', () => {
     render(createElement(TagsIndex));
 
