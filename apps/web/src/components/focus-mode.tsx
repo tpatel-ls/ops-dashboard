@@ -8,7 +8,7 @@ import type { Task } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
-import { taskScheduledOn } from '@/lib/task-dates';
+import { taskNeedsAttentionBy } from '@/lib/task-dates';
 import {
   accumulatedFocusMinutes,
   elapsedSessionMinutes,
@@ -44,7 +44,10 @@ export function FocusMode() {
           !t.deletedAt &&
           t.status !== 'done' &&
           t.status !== 'archived' &&
-          (taskScheduledOn(t, today) || t.status === 'doing'),
+          // Today's tasks as the Today stats count them: planned for today,
+          // or due today or earlier. Reading the plan alone left out a task
+          // that was only given a deadline.
+          (taskNeedsAttentionBy(t, today) || t.status === 'doing'),
       )
       .sort((a, b) => safeTaskPriority(b.priority) - safeTaskPriority(a.priority));
   }, [today]);

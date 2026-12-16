@@ -131,6 +131,27 @@ describe('FocusMode countdown', () => {
     expect(screen.getByRole('button', { name: /Tomorrow task/ })).toBeTruthy();
   });
 
+  it('offers a task due today that has no planned day', async () => {
+    liveQuery.impl = useDepsAwareLiveQuery;
+    vi.setSystemTime(new Date(2026, 10, 5, 9, 0));
+    tasks = [
+      {
+        id: 't1',
+        title: 'Pay invoice',
+        status: 'todo',
+        priority: 1,
+        dueAt: new Date(2026, 10, 5, 17, 0).toISOString(),
+      },
+      { id: 't2', title: 'Plan Q1', status: 'todo', priority: 1, dueAt: '2026-11-12' },
+    ];
+    render(createElement(FocusMode));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+
+    const group = screen.getByRole('group', { name: 'Choose a focus task' });
+    expect(within(group).getByRole('button', { name: /Pay invoice/ })).toBeTruthy();
+    expect(within(group).queryByRole('button', { name: /Plan Q1/ })).toBeNull();
+  });
+
   it('groups the task choices under their label', async () => {
     liveQuery.impl = useDepsAwareLiveQuery;
     tasks = [{ id: 't1', title: 'Draft brief', status: 'doing', priority: 1 }];
