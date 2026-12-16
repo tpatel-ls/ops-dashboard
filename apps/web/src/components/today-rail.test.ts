@@ -58,6 +58,22 @@ describe('TodayRail', () => {
     );
   });
 
+  // Every block spanned the rail's full width, so one that overlapped another
+  // was drawn on top of it and hid it.
+  it('sets overlapping blocks side by side and leaves the others full width', () => {
+    mocks.blocks = [block('Standup', 9), block('Review', 9), block('Lunch', 12)];
+    render(createElement(TodayRail));
+
+    const card = (title: string) => screen.getByText(title).parentElement!;
+    // jsdom rewrites calc() text, so compare the blocks with each other.
+    expect(card('Standup').style.left).not.toBe(card('Review').style.left);
+    expect(card('Standup').style.width).toBe(card('Review').style.width);
+    expect([card('Standup').style.left, card('Review').style.left]).toContain(
+      card('Lunch').style.left,
+    );
+    expect(card('Lunch').style.width).not.toBe(card('Standup').style.width);
+  });
+
   it('keeps its clock and next block current on a page left open', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 8, 21, 12, 59, 0));

@@ -14,6 +14,7 @@ import {
   tasksForTodayRail,
   validRailEnd,
 } from '@/lib/today-rail';
+import { timeBlockColumns } from '@/lib/time-block-columns';
 
 const HOUR_HEIGHT = 44;
 
@@ -38,6 +39,20 @@ export function TodayRail() {
   const minutesIntoDay = (d: Date) => (d.getHours() - startHour) * 60 + d.getMinutes();
   const nowOffset = (minutesIntoDay(now) / 60) * HOUR_HEIGHT;
   const nextBlock = blocks ? nextRailBlock(blocks, now) : undefined;
+  // Where each block is drawn, in pixels down the rail.
+  const placed = (blocks ?? []).map((t) => {
+    const start = new Date(t.startAt!);
+    const end = validRailEnd(t.startAt!, t.endAt);
+    const top = (minutesIntoDay(start) / 60) * HOUR_HEIGHT;
+    const height = end
+      ? Math.max(20, (railBlockMinutes(start, end, endHour) / 60) * HOUR_HEIGHT)
+      : 32;
+    return { task: t, start, end, top, height };
+  });
+  // Overlapping blocks share the rail's width instead of covering each other.
+  const columns = timeBlockColumns(
+    placed.map(({ task, top, height }) => ({ id: task.id, start: top, end: top + height })),
+  );
 
   return (
     <div className="surface flex h-full flex-col overflow-hidden">
@@ -85,23 +100,25 @@ export function TodayRail() {
               </span>
             </div>
           ))}
-          {blocks?.map((t) => {
-            const start = new Date(t.startAt!);
-            const end = validRailEnd(t.startAt!, t.endAt);
-            const top = (minutesIntoDay(start) / 60) * HOUR_HEIGHT;
-            const height = end
-              ? Math.max(20, (railBlockMinutes(start, end, endHour) / 60) * HOUR_HEIGHT)
-              : 32;
+          {placed.map(({ task: t, start, end, top, height }) => {
             const done = t.status === 'done';
+            const { column, columns: shared } = columns.get(t.id) ?? { column: 0, columns: 1 };
             return (
               <div
                 key={t.id}
                 className={cn(
-                  'border-primary/30 bg-primary/15 text-foreground absolute right-2 left-14 rounded-md border px-2 py-1 text-[11px]',
+                  'border-primary/30 bg-primary/15 text-foreground absolute rounded-md border px-2 py-1 text-[11px]',
                   'shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]',
                   done && 'border-border bg-bg-sunken text-muted-foreground',
                 )}
-                style={{ top, height }}
+                // The rail's blocks sit between 3.5rem on the left and 0.5rem on
+                // the right.
+                style={{
+                  top,
+                  height,
+                  left: `calc(3.5rem + (100% - 4rem) * ${column} / ${shared})`,
+                  width: `calc((100% - 4rem) / ${shared} - ${shared > 1 ? 2 : 0}px)`,
+                }}
               >
                 <div className={cn('truncate font-medium', done && 'line-through')}>{t.title}</div>
                 <div className="text-muted-foreground font-mono text-[10px]">
