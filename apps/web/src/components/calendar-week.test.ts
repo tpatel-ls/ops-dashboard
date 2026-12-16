@@ -31,6 +31,15 @@ const tasks: Task[] = [
     title: 'Standup',
     startAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 30).toISOString(),
   }),
+  task({
+    title: 'Review',
+    startAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 45).toISOString(),
+    endAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 15).toISOString(),
+  }),
+  task({
+    title: 'Lunch',
+    startAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0).toISOString(),
+  }),
 ];
 
 vi.mock('dexie-react-hooks', async () => {
@@ -81,6 +90,23 @@ describe('CalendarWeek desktop grid', () => {
 
     const day = format(now, 'EEEE, MMMM d');
     expect(await screen.findByRole('button', { name: `Standup, ${day}, 09:30` })).toBeTruthy();
+  });
+
+  // Every block spanned the full day width, so a block overlapping another was
+  // drawn on top of it and the one underneath could not be read or clicked.
+  it('sets overlapping blocks side by side and leaves the others full width', async () => {
+    render(createElement(CalendarWeek));
+
+    const day = format(now, 'EEEE, MMMM d');
+    const standup = await screen.findByRole('button', { name: `Standup, ${day}, 09:30` });
+    const review = screen.getByRole('button', { name: `Review, ${day}, 09:45` });
+    const lunch = screen.getByRole('button', { name: `Lunch, ${day}, 12:00` });
+
+    // jsdom rewrites calc() text, so compare the blocks with each other.
+    expect(standup.style.left).not.toBe(review.style.left);
+    expect(standup.style.width).toBe(review.style.width);
+    expect(lunch.style.left).toBe(standup.style.left);
+    expect(lunch.style.width).not.toBe(standup.style.width);
   });
 });
 
