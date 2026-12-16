@@ -113,4 +113,24 @@ describe('MonthGrid', () => {
     const struck = [...document.querySelectorAll('.line-through')].map((el) => el.textContent);
     expect(struck).toEqual(['Send invoice', 'Send invoice, done']);
   });
+
+  it('orders a day by start time in the day detail, with untimed tasks last', async () => {
+    const now = new Date();
+    const at = (hour: number) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour).toISOString();
+    const base = { status: 'todo', priority: 0, scheduledFor: isoDay(now) };
+    mocks.tasks = [
+      { ...base, id: 'a', title: 'Untimed errand' },
+      { ...base, id: 'b', title: 'Afternoon review', startAt: at(14) },
+      { ...base, id: 'c', title: 'Morning standup', startAt: at(9) },
+    ];
+    render(createElement(MonthGrid));
+
+    const list = (await screen.findAllByRole('list')).at(-1)!;
+    expect([...list.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
+      'Morning standup',
+      'Afternoon review',
+      'Untimed errand',
+    ]);
+  });
 });

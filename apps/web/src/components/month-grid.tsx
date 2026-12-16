@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getDb, isoDay, monthGrid } from '@ops-dashboard/core';
 import type { Project } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
+import { compareCalendarTasks } from '@/lib/calendar-agenda';
 import { taskOnScheduleGrid, taskScheduledOn } from '@/lib/task-dates';
 import { OrgLaneLegend, useOrgLanes } from '@/components/org-legend';
 import { cn } from '@ops-dashboard/ui';
@@ -31,7 +32,10 @@ export function MonthGrid() {
   });
 
   const lanes = useOrgLanes(projectsMap);
-  const visibleTasks = (tasks ?? []).filter((t) => lanes.visible(t));
+  // Timed tasks by start time, then the rest, as the calendar agenda orders a
+  // day. In database order a cell's three previews were whichever tasks were
+  // created first, and the day detail put 14:00 above 09:00.
+  const visibleTasks = (tasks ?? []).filter((t) => lanes.visible(t)).sort(compareCalendarTasks);
   // Before the first read every day counted 0 tasks and the detail pane said
   // "Nothing scheduled.", so leave the counts out until the tasks arrive.
   const loading = tasks === undefined;
