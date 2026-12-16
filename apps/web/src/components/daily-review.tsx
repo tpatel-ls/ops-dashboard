@@ -11,6 +11,7 @@ import { wrapTabFocus } from '@/lib/focus-trap';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { rollForwardTasks, taskCompletedOn, taskNeedsRollForward } from '@/lib/daily-review';
 import { saveErrorMessage } from '@/lib/save-error';
+import { taskCommitmentDay } from '@/lib/task-dates';
 import { taskDateLabel } from '@/lib/task-presentation';
 import { updateTask } from '@/lib/tasks';
 
@@ -208,15 +209,20 @@ function Stat({
 }
 
 function SlipRow({ task, today }: { task: Task; today: string }) {
+  // The day the task slipped from: the earlier of its plan and its deadline.
+  // Reading `scheduledFor` alone left a task that slipped on its deadline with
+  // no day at all, or with a later planned day ("Fri") that hid why it was
+  // listed.
+  const slippedDay = taskCommitmentDay(task);
   return (
     <li className="surface-flat flex items-center gap-2 px-3 py-1.5 text-sm">
       <span className="bg-priority-urgent size-1.5 rounded-full" aria-hidden />
       <span className="truncate">{task.title}</span>
-      {task.scheduledFor ? (
+      {slippedDay ? (
         // The same day label as the task lists ("Yesterday", "Overdue · Dec 3"),
         // not the stored ISO day, which read "2026-12-03" here and nowhere else.
         <span className="text-subtle-foreground ml-auto shrink-0 font-mono text-[11px]">
-          {taskDateLabel(task.scheduledFor, today, false)}
+          {taskDateLabel(slippedDay, today, false)}
         </span>
       ) : null}
     </li>

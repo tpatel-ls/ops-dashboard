@@ -100,6 +100,34 @@ describe('DailyReviewDialog', () => {
     expect(dayOf('File receipts')).toBe('Overdue · Nov 2');
   });
 
+  it('labels a task that slipped on its deadline by that day, not its later plan', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 5, 18, 0));
+    tasks = [
+      {
+        id: 't1',
+        title: 'Pay rent',
+        status: 'todo',
+        dueAt: new Date(2026, 10, 3, 17, 0).toISOString(),
+      },
+      {
+        id: 't2',
+        title: 'Renew passport',
+        status: 'todo',
+        scheduledFor: '2026-11-09',
+        dueAt: '2026-11-05',
+      },
+    ];
+    useAppStore.setState({ reviewOpen: true });
+
+    render(createElement(DailyReviewDialog));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+
+    const dayOf = (title: string) => screen.getByText(title).nextElementSibling?.textContent;
+    expect(dayOf('Pay rent')).toBe('Overdue · Nov 3');
+    expect(dayOf('Renew passport')).toBe('Today');
+  });
+
   it('rolls the other tasks and names the one whose recurrence ends today', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 5, 18, 0));
