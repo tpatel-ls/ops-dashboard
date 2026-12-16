@@ -7,6 +7,7 @@ import type { Task } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
 import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
+import { compareTasksByCommitment } from '@/lib/task-dates';
 import { matchesTaskTag, safeTaskTags, selectedTagChip, taskTagCounts } from '@/lib/task-query';
 
 const MAX_LISTED_TASKS = 200;
@@ -15,6 +16,10 @@ const MAX_LISTED_TASKS = 200;
  * The tag list includes finished and archived tasks, but listed them exactly
  * like open work, so a tag looked like it still had everything left to do.
  */
+function closedRank(status: Task['status']): number {
+  return status === 'archived' ? 2 : status === 'done' ? 1 : 0;
+}
+
 function closedLabel(status: Task['status']): string | undefined {
   if (status === 'done') return 'done';
   if (status === 'archived') return 'archived';
@@ -35,9 +40,13 @@ export function TagsIndex() {
   // list stayed on "No tasks use #tag" with no chip to tap it off. Treat a tag
   // that no longer exists as no selection.
   const activeTag = selectedTagChip(counts, selectedTag);
-  const visibleTasks = (tasks ?? []).filter(
-    (task) => safeTaskTags(task.tags).length > 0 && matchesTaskTag(task, activeTag),
-  );
+  // Open work first, most pressing first, then done, then archived. In database
+  // order the oldest tasks came first, so once a tag gathered more than
+  // MAX_LISTED_TASKS rows its finished history filled the list and pushed the
+  // open tasks into "And N more".
+  const visibleTasks = (tasks ?? [])
+    .filter((task) => safeTaskTags(task.tags).length > 0 && matchesTaskTag(task, activeTag))
+    .sort((a, b) => closedRank(a.status) - closedRank(b.status) || compareTasksByCommitment(a, b));
 
   // Before the first read, the empty task list made every tag count zero and
   // the page said "No tags yet" to someone who had plenty.
