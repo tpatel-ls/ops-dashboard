@@ -15,7 +15,8 @@ afterEach(() => {
   mocks.tasks = undefined;
 });
 
-const task = (id: string, tags: string[]) => ({ id, title: id, status: 'todo', tags }) as Task;
+const task = (id: string, tags: string[], status: Task['status'] = 'todo') =>
+  ({ id, title: id, status, tags }) as Task;
 
 describe('TagsIndex', () => {
   it('names each tag chip with what its count means', () => {
@@ -27,6 +28,22 @@ describe('TagsIndex', () => {
 
     fireEvent.click(home);
     expect(home.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('marks finished and archived tasks in the list', () => {
+    mocks.tasks = [
+      task('Open one', ['home']),
+      task('Done one', ['home'], 'done'),
+      task('Shelved one', ['home'], 'archived'),
+    ];
+    render(createElement(TagsIndex));
+
+    const row = (title: string) => screen.getByText(title).closest('button')!;
+    expect(row('Open one').textContent).toBe('Open one#home');
+    expect(row('Done one').textContent).toBe('Done onedone#home');
+    expect(screen.getByText('Done one').className).toContain('line-through');
+    expect(row('Shelved one').textContent).toBe('Shelved onearchived#home');
+    expect(screen.getByText('Shelved one').className).not.toContain('line-through');
   });
 
   it('says the tags are loading instead of claiming there are none', () => {

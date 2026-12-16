@@ -3,11 +3,23 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { getDb } from '@ops-dashboard/core';
+import type { Task } from '@ops-dashboard/core';
+import { cn } from '@ops-dashboard/ui';
 import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
 import { matchesTaskTag, safeTaskTags, selectedTagChip, taskTagCounts } from '@/lib/task-query';
 
 const MAX_LISTED_TASKS = 200;
+
+/**
+ * The tag list includes finished and archived tasks, but listed them exactly
+ * like open work, so a tag looked like it still had everything left to do.
+ */
+function closedLabel(status: Task['status']): string | undefined {
+  if (status === 'done') return 'done';
+  if (status === 'archived') return 'archived';
+  return undefined;
+}
 
 export function TagsIndex() {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -70,9 +82,19 @@ export function TagsIndex() {
               <button
                 type="button"
                 onClick={() => openEdit(t.id)}
-                className="hover:bg-accent flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                className={cn(
+                  'hover:bg-accent flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
+                  closedLabel(t.status) && 'text-muted-foreground',
+                )}
               >
-                <span className="truncate">{t.title}</span>
+                <span className={cn('truncate', t.status === 'done' && 'line-through')}>
+                  {t.title}
+                </span>
+                {closedLabel(t.status) ? (
+                  <span className="text-subtle-foreground shrink-0 text-[10px]">
+                    {closedLabel(t.status)}
+                  </span>
+                ) : null}
                 <span className="ml-auto flex max-w-[55%] flex-wrap justify-end gap-1">
                   {safeTaskTags(t.tags).map((tag) => (
                     <span
