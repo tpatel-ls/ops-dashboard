@@ -23,6 +23,8 @@ import {
   compareCalendarTasks,
 } from '@/lib/calendar-agenda';
 import { countLabel } from '@/lib/count-label';
+import { timeBlockColumns } from '@/lib/time-block-columns';
+import type { TimeBlockColumn } from '@/lib/time-block-columns';
 
 const HOUR_HEIGHT = 48;
 
@@ -51,6 +53,20 @@ export function CalendarWeek() {
   const lanes = useOrgLanes(projectsMap);
   const visibleTasks = (tasks ?? []).filter((t) => lanes.visible(t));
   const timedTasks = visibleTasks.filter((task) => calendarInstant(task.startAt));
+  // Overlapping blocks share their day's width instead of covering each other.
+  const blockColumns = new Map<string, TimeBlockColumn>();
+  for (const day of days) {
+    const dayIso = isoDay(day);
+    const spans = timedTasks.flatMap((task) => {
+      const start = calendarInstant(task.startAt)!;
+      if (isoDay(start) !== dayIso) return [];
+      const slot = calendarGridSlot(start);
+      const top = slot.hour * 60 + slot.minute;
+      const minutes = calendarGridMinutes(start, calendarInstant(task.endAt));
+      return [{ id: task.id, start: top, end: top + minutes }];
+    });
+    for (const [id, column] of timeBlockColumns(spans)) blockColumns.set(id, column);
+  }
   // Scheduled and due tasks with no time block have no hour row. The mobile
   // agenda lists them, so the desktop grid gives them an all-day row instead of
   // dropping them.
@@ -159,6 +175,7 @@ export function CalendarWeek() {
                 hour={h}
                 days={days}
                 tasks={timedTasks}
+                columns={blockColumns}
                 laneColor={(t) => lanes.colorOf(lanes.laneOf(t))}
                 onOpen={openEdit}
               />
@@ -332,12 +349,14 @@ function Hour({
   hour,
   days,
   tasks,
+  columns,
   laneColor,
   onOpen,
 }: {
   hour: number;
   days: Date[];
   tasks: Task[];
+  columns: Map<string, TimeBlockColumn>;
   laneColor: (t: Task) => string;
   onOpen: (id: string) => void;
 }) {
@@ -367,6 +386,7 @@ function Hour({
               const top = (calendarGridSlot(start).minute / 60) * HOUR_HEIGHT;
               const height = (minutes / 60) * HOUR_HEIGHT - 2;
               const color = laneColor(t);
+              const { column, columns: shared } = columns.get(t.id) ?? { column: 0, columns: 1 };
               return (
                 <button
                   key={t.id}
@@ -375,10 +395,12 @@ function Hour({
                   // The grid cell carries no day of its own, so without this a
                   // repeated block read as the same "Standup 09:00" every day.
                   aria-label={`${t.title}, ${format(start, 'EEEE, MMMM d, HH:mm')}`}
-                  className="text-foreground absolute right-0.5 left-0.5 truncate rounded-md border px-1.5 py-1 text-left text-[11px] transition-all hover:brightness-110"
+                  className="text-foreground absolute truncate rounded-md border px-1.5 py-1 text-left text-[11px] transition-all hover:brightness-110"
                   style={{
                     top,
                     height,
+                    left: `calc(2px + (100% - 4px) * ${column} / ${shared})`,
+                    width: `calc((100% - 4px) / ${shared} - ${shared > 1 ? 2 : 0}px)`,
                     background: `color-mix(in oklch, ${color} 16%, transparent)`,
                     borderColor: `color-mix(in oklch, ${color} 40%, transparent)`,
                   }}
