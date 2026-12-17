@@ -13,7 +13,7 @@ import {
   X,
   ChevronDown,
 } from 'lucide-react';
-import { getDb } from '@ops-dashboard/core';
+import { getDb, localDay } from '@ops-dashboard/core';
 import type { Content, ContentType, ContentStatus, Domain } from '@ops-dashboard/core';
 import {
   compareContentOrder,
@@ -113,7 +113,9 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
   const [status, setStatus] = useState<ContentStatus>(item.status);
   const [channel, setChannel] = useState(item.channel ?? '');
   const [url, setUrl] = useState(item.url ?? '');
-  const [publishDate, setPublishDate] = useState(item.publishDate ?? '');
+  // A synced publishDate can be a full timestamp. Sending it back unchanged
+  // was refused by the validator, so no edit to the item could be saved.
+  const [publishDate, setPublishDate] = useState(localDay(item.publishDate) ?? '');
   const [domainId, setDomainId] = useState(item.domainId ?? '');
   const [outline, setOutline] = useState(item.outline ?? '');
   const [saving, setSaving] = useState(false);
