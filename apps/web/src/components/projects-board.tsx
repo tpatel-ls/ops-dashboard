@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDistance, isValid, parseISO } from 'date-fns';
-import { getDb, matchesOrgContext, PERSONAL_COLOR } from '@ops-dashboard/core';
+import { getDb, localDay, matchesOrgContext, PERSONAL_COLOR } from '@ops-dashboard/core';
 import type {
   Domain,
   Organization,
@@ -315,12 +315,11 @@ function ProjectCard({
   const parsedLastWorked = project.lastWorkedAt ? parseISO(project.lastWorkedAt) : null;
   const lastWorked = parsedLastWorked && isValid(parsedLastWorked) ? parsedLastWorked : null;
   const isSlipping = projectIsSlipping(project.lastWorkedAt, slippingDays, now);
-  const parsedDueDate = project.dueDate ? parseISO(project.dueDate) : null;
-  const dueLabel =
-    project.dueDate && parsedDueDate && isValid(parsedDueDate)
-      ? shortDayLabel(project.dueDate, today)
-      : null;
-  const isOverdue = Boolean(dueLabel && project.dueDate && project.dueDate < today);
+  // A synced dueDate can be a full timestamp, and comparing that to today as
+  // a string disagreed with the local day the label showed.
+  const dueDay = localDay(project.dueDate);
+  const dueLabel = dueDay ? shortDayLabel(dueDay, today) : null;
+  const isOverdue = Boolean(dueDay && dueDay < today);
 
   return (
     <article
