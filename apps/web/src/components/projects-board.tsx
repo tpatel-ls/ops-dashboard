@@ -440,6 +440,8 @@ function ProjectCard({
             <span className={cn('inline-flex items-center gap-1', isOverdue && 'text-destructive')}>
               <CalendarClock className="size-3" aria-hidden />
               Due {dueLabel}
+              {/* Red alone told only sighted users the date had passed. */}
+              {isOverdue ? <> · overdue</> : null}
             </span>
           ) : null}
           {hoursLogged > 0 ? (
