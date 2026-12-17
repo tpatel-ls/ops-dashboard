@@ -17,7 +17,7 @@ import { getDb, isoDay, weekDays } from '@ops-dashboard/core';
 import type { Priority, Project, Task } from '@ops-dashboard/core';
 import { rescheduleTask } from '@/lib/tasks';
 import { saveErrorMessage } from '@/lib/save-error';
-import { taskScheduledOn } from '@/lib/task-dates';
+import { tasksByScheduledDay } from '@/lib/task-dates';
 import { useAppStore } from '@/lib/app-store';
 import { DRAG_ANNOUNCEMENTS } from '@/lib/drag-announcements';
 import { calendarInstant, compareCalendarTasks } from '@/lib/calendar-agenda';
@@ -59,6 +59,8 @@ export function WeekBoard() {
   });
   const lanes = useOrgLanes(projectsMap);
   const visibleTasks = (tasks ?? []).filter((t) => lanes.visible(t));
+  // One pass over every task instead of one per day column.
+  const tasksByDay = tasksByScheduledDay(visibleTasks);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -138,9 +140,7 @@ export function WeekBoard() {
             const dayIso = isoDay(day);
             // Timed tasks by start time, then the rest, as the calendar agenda
             // orders a day. Database order put a 14:00 task above a 09:00 one.
-            const dayTasks = visibleTasks
-              .filter((t) => taskScheduledOn(t, dayIso))
-              .sort(compareCalendarTasks);
+            const dayTasks = [...(tasksByDay.get(dayIso) ?? [])].sort(compareCalendarTasks);
             return (
               <DayColumn
                 key={dayIso}
