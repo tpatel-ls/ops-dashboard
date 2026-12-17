@@ -144,12 +144,6 @@ export function matchesTaskTag(task: Task, selectedTag: string | null): boolean 
 }
 
 /**
- * Tag chips with the number of tasks carrying each tag, grouped the way
- * `matchesTaskTag` matches: case and Unicode form do not split a tag. Each
- * chip keeps the first spelling seen, and a task counts once per tag even if
- * it stores two spellings. Most-used first, ties by label.
- */
-/**
  * The chip in `counts` that a tag selection refers to, or null once no task
  * carries it. Matching uses the same NFKC, case-folded key as the counts, so a
  * chip whose label changes spelling (the first tagged task was renamed) keeps
@@ -165,6 +159,12 @@ export function selectedTagChip(
   return counts.find(([tag]) => taskFilterText(tag) === key)?.[0] ?? null;
 }
 
+/**
+ * Tag chips with the number of tasks carrying each tag, grouped the way
+ * `matchesTaskTag` matches: case and Unicode form do not split a tag. Each
+ * chip keeps the first spelling seen, and a task counts once per tag even if
+ * it stores two spellings. Most-used first, ties by label.
+ */
 export function taskTagCounts(tasks: Task[]): Array<[tag: string, count: number]> {
   const groups = new Map<string, { label: string; count: number }>();
   for (const task of tasks) {
