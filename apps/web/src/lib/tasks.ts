@@ -509,7 +509,10 @@ async function nextOccurrenceExists(task: Task, projected: Task): Promise<boolea
 }
 
 function recurrenceAnchor(task: Task): number | undefined {
-  const value = task.scheduledFor ? `${task.scheduledFor}T00:00:00` : (task.startAt ?? task.dueAt);
+  // Read scheduledFor as its local day: a synced one can be a full timestamp,
+  // and appending a clock time to that made it unparseable.
+  const scheduledDay = localDay(task.scheduledFor);
+  const value = scheduledDay ? `${scheduledDay}T00:00:00` : (task.startAt ?? task.dueAt);
   if (!value) return undefined;
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? timestamp : undefined;
