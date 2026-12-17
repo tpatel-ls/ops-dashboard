@@ -174,6 +174,22 @@ describe('MetaSection due date', () => {
     );
   });
 
+  // A synced dueDate can be a full timestamp, which a date input cannot show,
+  // so the field read as empty while the card showed a due date.
+  it('shows a timestamp due date as its local day', () => {
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      dueDate: new Date(2026, 10, 20, 10).toISOString(),
+    } as Project;
+    render(createElement(MetaSection, { project, domains: [] }));
+
+    expect((screen.getByLabelText('Project due date') as HTMLInputElement).value).toBe(
+      '2026-11-20',
+    );
+  });
+
   it('shows a synced status this build does not know and lets it be changed to Active', async () => {
     const project = { id: 'p-1', name: 'Launch', status: 'blocked' } as unknown as Project;
     const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null as never);

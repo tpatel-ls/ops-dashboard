@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { Check, CheckSquare, ChevronRight, Layers, ListChecks, Plus, Timer, X } from 'lucide-react';
-import { getDb, newId } from '@ops-dashboard/core';
+import { getDb, localDay, newId } from '@ops-dashboard/core';
 import type {
   ChecklistItem,
   Domain,
@@ -951,7 +951,9 @@ export function MetaSection({ project, domains }: { project: Project; domains: D
           <input
             type="date"
             aria-label="Project due date"
-            value={project.dueDate ?? ''}
+            // A synced dueDate can be a full timestamp, which a date input
+            // cannot show.
+            value={localDay(project.dueDate) ?? ''}
             onChange={(e) => set('dueDate', e.target.value || undefined)}
             className="input flex-1"
           />
