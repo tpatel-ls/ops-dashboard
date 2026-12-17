@@ -98,13 +98,10 @@ function parseValidInstant(value: unknown): Date | undefined {
 }
 
 function recurrenceAnchor(task: Task, fallback: Date): Date | undefined {
-  if (
-    typeof task.scheduledFor === 'string' &&
-    task.scheduledFor &&
-    localDay(task.scheduledFor) === task.scheduledFor
-  ) {
-    return parseISO(`${task.scheduledFor}T00:00:00`);
-  }
+  // A synced scheduledFor can be a full timestamp, so read it as its local day
+  // rather than requiring the date-only form.
+  const scheduledDay = localDay(task.scheduledFor);
+  if (scheduledDay) return parseISO(`${scheduledDay}T00:00:00`);
   const start = parseValidInstant(task.startAt);
   if (start) return start;
   const due = parseValidInstant(task.dueAt);

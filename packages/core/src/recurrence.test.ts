@@ -125,6 +125,31 @@ describe('projectNextTask', () => {
     expect(new Date(projected?.endAt ?? '').getHours()).toBe(10);
   });
 
+  // Synced rows reach Dexie through fromRow, which casts without validating,
+  // so scheduledFor can arrive as a full timestamp. Only a date-only value was
+  // accepted as the anchor, and with no start or due time to fall back on the
+  // series ended silently when the task was completed.
+  it('anchors on a timestamp scheduledFor by its local day', () => {
+    const task = {
+      id: 'task-1',
+      title: 'Water plants',
+      status: 'done',
+      priority: 0,
+      scheduledFor: new Date(2026, 2, 1, 10).toISOString(),
+      tags: [],
+      order: 1,
+      recurrence: { freq: 'daily', interval: 2 },
+      reminders: [],
+      checklist: [],
+      createdAt: '2026-03-01T14:00:00.000Z',
+      updatedAt: '2026-03-01T16:00:00.000Z',
+      version: 1,
+      deviceId: 'test',
+    } satisfies Task;
+
+    expect(projectNextTask(task, new Date(2026, 2, 1, 18))?.scheduledFor).toBe('2026-03-03');
+  });
+
   it('advances due timestamps with the recurring task', () => {
     const dueAt = new Date(2026, 6, 31, 17, 30);
     const task = {
