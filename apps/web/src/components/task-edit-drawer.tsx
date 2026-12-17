@@ -34,7 +34,9 @@ import { cancelReminder, scheduleReminder } from '@/lib/notifications';
 import { routedTag } from '@/lib/brain-dump-result';
 import { timeBlockOnDay } from '@/lib/task-dates';
 import {
+  taskClockDay,
   taskClockTime,
+  taskEndClockDay,
   taskFocusedLabel,
   taskReminderLabel,
   taskStartTimePatch,
@@ -434,7 +436,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   type="time"
                   value={taskClockTime(task.startAt)}
                   onChange={(e) => {
-                    const day = task.scheduledFor ?? todayIso();
+                    const day = taskClockDay(task, todayIso());
                     const patch = taskStartTimePatch(task, day, e.target.value);
                     void save(e.target.value ? withClockDay(patch, day) : patch);
                   }}
@@ -446,7 +448,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   type="time"
                   value={taskClockTime(task.endAt)}
                   onChange={(e) => {
-                    const day = task.scheduledFor ?? todayIso();
+                    const day = taskEndClockDay(task, todayIso());
                     if (!e.target.value) {
                       void save({ endAt: undefined });
                       return;

@@ -8,6 +8,8 @@ import {
   taskResultSummary,
   taskSearchStatus,
   taskStartTimePatch,
+  taskClockDay,
+  taskEndClockDay,
 } from './task-presentation';
 
 describe('taskPlanningTimestamp', () => {
@@ -105,6 +107,32 @@ describe('taskSearchStatus', () => {
   it('keeps an archived task with a past date from reading as overdue', () => {
     const { closed } = taskSearchStatus('archived');
     expect(taskDateLabel('2026-07-24', '2026-07-26', closed)).toBe('Jul 24');
+  });
+});
+
+describe('taskClockDay', () => {
+  const tomorrowAt3 = new Date(2026, 10, 26, 15).toISOString();
+
+  it('places times on the scheduled day, read as a local day', () => {
+    expect(taskClockDay({ scheduledFor: '2026-12-02' }, '2026-11-25')).toBe('2026-12-02');
+    expect(
+      taskClockDay({ scheduledFor: new Date(2026, 11, 2, 10).toISOString() }, '2026-11-25'),
+    ).toBe('2026-12-02');
+  });
+
+  it('keeps an unscheduled block on the day it starts, else uses today', () => {
+    expect(taskClockDay({ startAt: tomorrowAt3 }, '2026-11-25')).toBe('2026-11-26');
+    expect(taskClockDay({}, '2026-11-25')).toBe('2026-11-25');
+    expect(taskClockDay({ scheduledFor: 'nope', startAt: 'nope' }, '2026-11-25')).toBe(
+      '2026-11-25',
+    );
+  });
+
+  it('puts an end on the day its start is on', () => {
+    expect(
+      taskEndClockDay({ scheduledFor: '2026-11-25', startAt: tomorrowAt3 }, '2026-11-24'),
+    ).toBe('2026-11-26');
+    expect(taskEndClockDay({ scheduledFor: '2026-11-25' }, '2026-11-24')).toBe('2026-11-25');
   });
 });
 
