@@ -826,6 +826,27 @@ describe('projectRecurringReminders', () => {
     expect(projectRecurringReminders(previous, projected, 'task-new')).toEqual([]);
   });
 
+  // A synced scheduledFor can be a full timestamp. Appending T00:00:00 to one
+  // made it unparseable, so the next occurrence lost every reminder.
+  it('carries reminders forward from a timestamp scheduledFor', () => {
+    const previous = {
+      scheduledFor: new Date(2026, 7, 1, 10).toISOString(),
+      reminders: [
+        {
+          id: 'reminder-old',
+          taskId: 'task-old',
+          triggerAt: new Date(2026, 7, 1, 8).toISOString(),
+          delivered: false,
+        },
+      ],
+    } as Task;
+    const projected = { scheduledFor: '2026-08-03' } as Task;
+
+    expect(projectRecurringReminders(previous, projected, 'task-new')).toMatchObject([
+      { taskId: 'task-new', triggerAt: new Date(2026, 7, 3, 8).toISOString(), delivered: false },
+    ]);
+  });
+
   it('preserves reminder wall-clock time when a recurrence crosses daylight saving time', () => {
     const previousTimezone = process.env.TZ;
     process.env.TZ = 'America/Chicago';
