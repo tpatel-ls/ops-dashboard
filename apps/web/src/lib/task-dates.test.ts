@@ -12,6 +12,7 @@ import {
   taskScheduledOn,
   taskNeedsAttentionBy,
   taskOnScheduleGrid,
+  tasksByScheduledDay,
 } from './task-dates';
 
 describe('task calendar dates', () => {
@@ -296,6 +297,28 @@ describe('taskScheduledOn', () => {
   it('never matches when the requested day is not a real calendar day', () => {
     expect(taskScheduledOn({ scheduledFor: '2026-09-19' }, '2026-02-30')).toBe(false);
     expect(taskScheduledOn({ scheduledFor: '2026-09-19' }, 'today')).toBe(false);
+  });
+});
+
+describe('tasksByScheduledDay', () => {
+  it('groups tasks exactly as taskScheduledOn matches them, in input order', () => {
+    const tasks = [
+      { id: 'a', scheduledFor: '2026-09-19' },
+      { id: 'b', scheduledFor: new Date(2026, 8, 19, 9, 0).toISOString() },
+      { id: 'c', scheduledFor: '2026-09-20' },
+      { id: 'd', scheduledFor: '2026-02-30' },
+      { id: 'e', scheduledFor: 'not-a-day' },
+      { id: 'f' },
+    ];
+    const byDay = tasksByScheduledDay(tasks);
+
+    expect([...byDay.keys()].sort()).toEqual(['2026-09-19', '2026-09-20']);
+    for (const day of ['2026-09-19', '2026-09-20', '2026-02-30']) {
+      expect((byDay.get(day) ?? []).map((t) => t.id)).toEqual(
+        tasks.filter((t) => taskScheduledOn(t, day)).map((t) => t.id),
+      );
+    }
+    expect(byDay.get('2026-09-19')!.map((t) => t.id)).toEqual(['a', 'b']);
   });
 });
 

@@ -8,7 +8,7 @@ import { getDb, isoDay, monthGrid } from '@ops-dashboard/core';
 import type { Project } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
 import { compareCalendarTasks } from '@/lib/calendar-agenda';
-import { taskOnScheduleGrid, taskScheduledOn } from '@/lib/task-dates';
+import { taskOnScheduleGrid, tasksByScheduledDay } from '@/lib/task-dates';
 import { OrgLaneLegend, useOrgLanes } from '@/components/org-legend';
 import { cn } from '@ops-dashboard/ui';
 import { useLiveSettings } from '@/lib/use-settings';
@@ -39,11 +39,14 @@ export function MonthGrid() {
   // Before the first read every day counted 0 tasks and the detail pane said
   // "Nothing scheduled.", so leave the counts out until the tasks arrive.
   const loading = tasks === undefined;
+  // One pass over the tasks instead of one per cell: the list holds every
+  // scheduled task, not just this month's.
+  const tasksByDay = tasksByScheduledDay(visibleTasks);
 
   const today = useToday();
   const [selected, setSelected] = useState<string | null>(null);
   const selectedDay = selected ?? today;
-  const selectedTasks = visibleTasks.filter((t) => taskScheduledOn(t, selectedDay));
+  const selectedTasks = tasksByDay.get(selectedDay) ?? [];
   const openEdit = useAppStore((s) => s.openEdit);
 
   function moveMonth(amount: number) {
@@ -105,7 +108,7 @@ export function MonthGrid() {
           ))}
           {days.map((day) => {
             const iso = isoDay(day);
-            const dayTasks = visibleTasks.filter((t) => taskScheduledOn(t, iso));
+            const dayTasks = tasksByDay.get(iso) ?? [];
             const inMonth = isSameMonth(day, anchor);
             const isToday = iso === today;
             const isSelected = iso === selectedDay;
