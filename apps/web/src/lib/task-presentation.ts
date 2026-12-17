@@ -61,6 +61,31 @@ export function taskClockTime(value: string | undefined): string {
 }
 
 /**
+ * Local day the drawer places a typed Start time on: the scheduled day, else
+ * the day the task's time block already starts on, else `today`.
+ *
+ * The drawer built `${scheduledFor ?? today}T${clock}` directly. "Clear date"
+ * keeps the time block, so an unscheduled task can still start on another
+ * day, and its new times were put on today: the start moved the block, and an
+ * end landed before the start and was refused. A synced `scheduledFor` can
+ * also carry a full timestamp, which made an Invalid Date that threw.
+ */
+export function taskClockDay(task: Pick<Task, 'scheduledFor' | 'startAt'>, today: string): string {
+  return localDay(task.scheduledFor) ?? localDay(task.startAt) ?? today;
+}
+
+/**
+ * Local day the drawer places a typed End time on: the start's own day, so
+ * the end follows the block it closes.
+ */
+export function taskEndClockDay(
+  task: Pick<Task, 'scheduledFor' | 'startAt'>,
+  today: string,
+): string {
+  return localDay(task.startAt) ?? taskClockDay(task, today);
+}
+
+/**
  * Patch for a new start clock time from the drawer. Moving the start to or past
  * the current end would fail the time-range check, so the end moves with it and
  * keeps the block's previous length. Without this, rescheduling a 09:00-10:00

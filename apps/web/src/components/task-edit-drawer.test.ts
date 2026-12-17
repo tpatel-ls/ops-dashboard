@@ -326,6 +326,65 @@ describe('TaskEditDrawer times', () => {
       startAt: new Date('2026-12-02T09:30:00').toISOString(),
     });
   });
+  // "Clear date" keeps the time block, so an unscheduled task can still start
+  // on another day. Its times were put on today: a new end landed a day
+  // before the start and was refused, and a new start moved the block.
+  it('keeps an unscheduled time block on its own day', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-25T08:00:00'), toFake: ['Date'] });
+    try {
+      vi.mocked(updateTask).mockClear();
+      vi.mocked(updateTask).mockResolvedValue(undefined as never);
+      liveTask = {
+        id: 'task-1',
+        title: 'Ship it',
+        status: 'todo',
+        startAt: new Date('2026-11-26T15:00:00').toISOString(),
+      } as unknown as Task;
+      useAppStore.setState({ editTaskId: 'task-1' });
+      render(createElement(TaskEditDrawer));
+
+      await screen.findByLabelText('Task notes');
+      const [start, end] = Array.from(
+        document.querySelectorAll<HTMLInputElement>('input[type="time"]'),
+      );
+      fireEvent.change(end!, { target: { value: '16:00' } });
+      expect(updateTask).toHaveBeenLastCalledWith('task-1', {
+        endAt: new Date('2026-11-26T16:00:00').toISOString(),
+        scheduledFor: '2026-11-26',
+      });
+
+      fireEvent.change(start!, { target: { value: '14:00' } });
+      expect(updateTask).toHaveBeenLastCalledWith('task-1', {
+        startAt: new Date('2026-11-26T14:00:00').toISOString(),
+        scheduledFor: '2026-11-26',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Synced rows can carry a timestamp in scheduledFor. Building
+  // `${scheduledFor}T09:30:00` from one made an Invalid Date, and toISOString
+  // threw inside the change handler, so the time was never saved.
+  it('reads a timestamp scheduledFor as its local day', async () => {
+    vi.mocked(updateTask).mockClear();
+    vi.mocked(updateTask).mockResolvedValue(undefined as never);
+    liveTask = {
+      id: 'task-1',
+      title: 'Ship it',
+      status: 'todo',
+      scheduledFor: new Date('2026-12-02T10:00:00').toISOString(),
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    await screen.findByLabelText('Task notes');
+    const [start] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="time"]'));
+    fireEvent.change(start!, { target: { value: '09:30' } });
+    expect(updateTask).toHaveBeenLastCalledWith('task-1', {
+      startAt: new Date('2026-12-02T09:30:00').toISOString(),
+    });
+  });
 });
 
 describe('TaskEditDrawer repeat', () => {
