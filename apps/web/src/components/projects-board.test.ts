@@ -105,6 +105,17 @@ describe('ProjectsBoard', () => {
     expect(screen.getByText(/Worked 11 minutes ago/)).toBeTruthy();
   });
 
+  it('says in text that a due date has passed, not only in red', async () => {
+    projects = [
+      { id: 'p1', name: 'Atlas', kind: 'project', status: 'active', dueDate: '2020-01-02' },
+      { id: 'p2', name: 'Borealis', kind: 'project', status: 'active', dueDate: '2999-01-02' },
+    ];
+    render(createElement(ProjectsBoard));
+
+    expect((await screen.findByText(/Due Jan 2, 2020/)).textContent).toContain('overdue');
+    expect(screen.getByText(/Due Jan 2, 2999/).textContent).not.toContain('overdue');
+  });
+
   it('names each card action after its project', async () => {
     projects = [
       { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },
