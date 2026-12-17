@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { addDays } from 'date-fns';
-import { getDb, isoDay, newId, todayIso } from '@ops-dashboard/core';
+import { getDb, isoDay, localDay, newId, todayIso } from '@ops-dashboard/core';
 import type { ChecklistItem, Priority, Task } from '@ops-dashboard/core';
 import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
@@ -269,6 +269,9 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
     return task.scheduledFor ? patch : { ...patch, scheduledFor: day };
   }
 
+  // A synced scheduledFor can be a full timestamp, which a date input cannot
+  // show and which never equals a quick date, so read it as its local day.
+  const scheduledDay = localDay(task.scheduledFor);
   const currentRecurrence = task.recurrence?.freq ?? 'none';
   const focusedLabel = taskFocusedLabel(task.actualMinutes);
   const tags = safeTaskTags(task.tags);
@@ -393,11 +396,11 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 <button
                   key={option.label}
                   type="button"
-                  aria-pressed={task.scheduledFor === option.value}
+                  aria-pressed={scheduledDay === option.value}
                   onClick={() => saveDay(option.value)}
                   className={cn(
                     'min-h-9 rounded-md border px-2.5 text-xs font-medium transition-colors',
-                    task.scheduledFor === option.value
+                    scheduledDay === option.value
                       ? 'border-primary bg-primary/10 text-foreground'
                       : 'bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
                   )}
@@ -411,7 +414,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 <input
                   type="date"
                   aria-label="Task scheduled date"
-                  value={task.scheduledFor ?? ''}
+                  value={scheduledDay ?? ''}
                   onChange={(e) => saveDay(e.target.value || undefined)}
                   className="input"
                 />

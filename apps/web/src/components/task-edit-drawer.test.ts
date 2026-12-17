@@ -137,6 +137,31 @@ describe('TaskEditDrawer quick dates', () => {
     vi.mocked(updateTask).mockReset();
   });
 
+  // A synced row can carry a full timestamp in scheduledFor. The date field
+  // was bound to the raw value, which a date input cannot show, so it read as
+  // empty and neither quick date was marked even on the task's own day.
+  it('shows a timestamp scheduledFor as its local day', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-25T08:00:00'), toFake: ['Date'] });
+    try {
+      liveTask = {
+        id: 'task-1',
+        title: 'Ship it',
+        status: 'todo',
+        scheduledFor: new Date('2026-11-25T10:00:00').toISOString(),
+      } as unknown as Task;
+      useAppStore.setState({ editTaskId: 'task-1' });
+      render(createElement(TaskEditDrawer));
+
+      const date = (await screen.findByLabelText('Task scheduled date')) as HTMLInputElement;
+      expect(date.value).toBe('2026-11-25');
+      expect(screen.getByRole('button', { name: 'Today' }).getAttribute('aria-pressed')).toBe(
+        'true',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('files "Today" under the new day when the drawer stays open past midnight', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     vi.setSystemTime(new Date(2026, 10, 17, 23, 59, 30));
