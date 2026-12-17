@@ -83,6 +83,30 @@ export function taskScheduledOn(task: Pick<Task, 'scheduledFor'>, day: string): 
 }
 
 /**
+ * Tasks grouped by the local calendar day they are scheduled on, keeping the
+ * input order within each day. A task matches a day here exactly when
+ * `taskScheduledOn` would match it.
+ *
+ * Grid views used to call `taskScheduledOn` for every task in every cell. Each
+ * call parses both dates, and the task list is every scheduled task ever, not
+ * just the visible range, so a 42-cell month did 42 full passes per render.
+ * Grouping once makes a cell a map lookup.
+ */
+export function tasksByScheduledDay<T extends Pick<Task, 'scheduledFor'>>(
+  tasks: readonly T[],
+): Map<string, T[]> {
+  const byDay = new Map<string, T[]>();
+  for (const task of tasks) {
+    const day = localDay(task.scheduledFor);
+    if (!day) continue;
+    const list = byDay.get(day);
+    if (list) list.push(task);
+    else byDay.set(day, [task]);
+  }
+  return byDay;
+}
+
+/**
  * Whether a task belongs on a scheduling grid such as the month view.
  *
  * Archived tasks are put away: the week board, calendar week, kanban, and task
