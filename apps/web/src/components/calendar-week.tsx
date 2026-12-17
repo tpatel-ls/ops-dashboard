@@ -24,7 +24,7 @@ import {
 } from '@/lib/calendar-agenda';
 import { countLabel } from '@/lib/count-label';
 import { timeBlockColumns } from '@/lib/time-block-columns';
-import type { TimeBlockColumn } from '@/lib/time-block-columns';
+import type { TimeBlockColumn, TimeBlockSpan } from '@/lib/time-block-columns';
 
 const HOUR_HEIGHT = 48;
 
@@ -52,25 +52,45 @@ export function CalendarWeek() {
 
   const lanes = useOrgLanes(projectsMap);
   const visibleTasks = (tasks ?? []).filter((t) => lanes.visible(t));
-  const timedTasks = visibleTasks.filter((task) => calendarInstant(task.startAt));
+  // Each time block's hour cell, worked out once. The hour rows used to filter
+  // every open dated task (not just this week's) for each of their 126 cells,
+  // parsing its start every time.
+  const weekDayIsos = new Set(days.map(isoDay));
+  const blocksByCell = new Map<string, Task[]>();
+  const spansByDay = new Map<string, TimeBlockSpan[]>();
+  for (const task of visibleTasks) {
+    const start = calendarInstant(task.startAt);
+    if (!start) continue;
+    const dayIso = isoDay(start);
+    if (!weekDayIsos.has(dayIso)) continue;
+    const slot = calendarGridSlot(start);
+    const cell = hourCellKey(dayIso, slot.hour);
+    const cellBlocks = blocksByCell.get(cell);
+    if (cellBlocks) cellBlocks.push(task);
+    else blocksByCell.set(cell, [task]);
+    const top = slot.hour * 60 + slot.minute;
+    const minutes = calendarGridMinutes(start, calendarInstant(task.endAt));
+    const spans = spansByDay.get(dayIso) ?? [];
+    spans.push({ id: task.id, start: top, end: top + minutes });
+    spansByDay.set(dayIso, spans);
+  }
   // Overlapping blocks share their day's width instead of covering each other.
   const blockColumns = new Map<string, TimeBlockColumn>();
-  for (const day of days) {
-    const dayIso = isoDay(day);
-    const spans = timedTasks.flatMap((task) => {
-      const start = calendarInstant(task.startAt)!;
-      if (isoDay(start) !== dayIso) return [];
-      const slot = calendarGridSlot(start);
-      const top = slot.hour * 60 + slot.minute;
-      const minutes = calendarGridMinutes(start, calendarInstant(task.endAt));
-      return [{ id: task.id, start: top, end: top + minutes }];
-    });
+  for (const spans of spansByDay.values()) {
     for (const [id, column] of timeBlockColumns(spans)) blockColumns.set(id, column);
+  }
+  // The mobile agenda's days, grouped in the same single pass style.
+  const agendaByDay = new Map<string, Task[]>();
+  for (const task of visibleTasks) {
+    const dayIso = calendarDateOf(task);
+    if (!dayIso || !weekDayIsos.has(dayIso)) continue;
+    const dayTasks = agendaByDay.get(dayIso);
+    if (dayTasks) dayTasks.push(task);
+    else agendaByDay.set(dayIso, [task]);
   }
   // Scheduled and due tasks with no time block have no hour row. The mobile
   // agenda lists them, so the desktop grid gives them an all-day row instead of
   // dropping them.
-  const weekDayIsos = new Set(days.map(isoDay));
   const allDayTasks = visibleTasks
     .filter((task) => !calendarInstant(task.startAt) && weekDayIsos.has(calendarDateOf(task) ?? ''))
     .sort(compareCalendarTasks);
@@ -129,7 +149,7 @@ export function CalendarWeek() {
             key={isoDay(day)}
             day={day}
             today={today}
-            tasks={visibleTasks}
+            tasks={agendaByDay.get(isoDay(day)) ?? []}
             loading={tasks === undefined}
             laneColor={(t) => lanes.colorOf(lanes.laneOf(t))}
             onOpen={openEdit}
@@ -174,7 +194,7 @@ export function CalendarWeek() {
                 key={h}
                 hour={h}
                 days={days}
-                tasks={timedTasks}
+                blocksByCell={blocksByCell}
                 columns={blockColumns}
                 laneColor={(t) => lanes.colorOf(lanes.laneOf(t))}
                 onOpen={openEdit}
@@ -197,6 +217,7 @@ function MobileDayAgenda({
 }: {
   day: Date;
   today: string;
+  /** This day's tasks. */
   tasks: Task[];
   /** Before the first read: say nothing about the day rather than "No scheduled work". */
   loading: boolean;
@@ -204,7 +225,7 @@ function MobileDayAgenda({
   onOpen: (id: string) => void;
 }) {
   const dayIso = isoDay(day);
-  const blocks = tasks.filter((task) => calendarDateOf(task) === dayIso).sort(compareCalendarTasks);
+  const blocks = [...tasks].sort(compareCalendarTasks);
   const isToday = dayIso === today;
 
   if (blocks.length === 0) {
@@ -345,17 +366,21 @@ function AllDay({
   );
 }
 
+function hourCellKey(dayIso: string, hour: number): string {
+  return `${dayIso}|${hour}`;
+}
+
 function Hour({
   hour,
   days,
-  tasks,
+  blocksByCell,
   columns,
   laneColor,
   onOpen,
 }: {
   hour: number;
   days: Date[];
-  tasks: Task[];
+  blocksByCell: Map<string, Task[]>;
   columns: Map<string, TimeBlockColumn>;
   laneColor: (t: Task) => string;
   onOpen: (id: string) => void;
@@ -367,12 +392,7 @@ function Hour({
       </div>
       {days.map((day) => {
         const dayIso = isoDay(day);
-        const blocks = tasks.filter((t) => {
-          const start = calendarInstant(t.startAt);
-          return Boolean(
-            start && isoDay(start) === dayIso && calendarGridSlot(start).hour === hour,
-          );
-        });
+        const blocks = blocksByCell.get(hourCellKey(dayIso, hour)) ?? [];
         return (
           <div
             key={`${dayIso}-${hour}`}

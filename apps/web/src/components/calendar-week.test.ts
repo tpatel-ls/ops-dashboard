@@ -37,6 +37,13 @@ const tasks: Task[] = [
     endAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 15).toISOString(),
   }),
   task({
+    title: 'Far block',
+    startAt: addDays(
+      new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 30),
+      60,
+    ).toISOString(),
+  }),
+  task({
     title: 'Lunch',
     startAt: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0).toISOString(),
   }),
@@ -107,6 +114,14 @@ describe('CalendarWeek desktop grid', () => {
     expect(standup.style.width).toBe(review.style.width);
     expect(lunch.style.left).toBe(standup.style.left);
     expect(lunch.style.width).not.toBe(standup.style.width);
+  });
+
+  it('draws only the time blocks that start in the shown week', async () => {
+    render(createElement(CalendarWeek));
+
+    const day = format(now, 'EEEE, MMMM d');
+    expect(await screen.findByRole('button', { name: `Standup, ${day}, 09:30` })).toBeTruthy();
+    expect(screen.queryByText('Far block')).toBeNull();
   });
 });
 
