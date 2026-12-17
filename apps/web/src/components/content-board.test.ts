@@ -127,6 +127,33 @@ describe('ContentEditor synced values', () => {
       updateContent.mockRestore();
     }
   });
+
+  // A synced publishDate can be a full timestamp. The editor sent it back
+  // unchanged on every save, and the validator only accepts a calendar day,
+  // so no edit to the item could be saved.
+  it('saves a timestamp publish date as its local day', async () => {
+    const updateContent = vi.spyOn(contentLib, 'updateContent');
+    const item = {
+      id: 'c-1',
+      title: 'Pilot episode',
+      type: 'video',
+      status: 'idea',
+      publishDate: new Date(2026, 10, 20, 10).toISOString(),
+      checklist: [],
+    } as unknown as Content;
+    const onClose = vi.fn();
+    try {
+      updateContent.mockResolvedValue(undefined as never);
+      render(createElement(ContentEditor, { item, domains: [], onClose }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(updateContent.mock.calls[0]![1].publishDate).toBe('2026-11-20');
+    } finally {
+      updateContent.mockRestore();
+    }
+  });
 });
 
 describe('ContentCard', () => {
