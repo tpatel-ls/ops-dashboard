@@ -116,6 +116,33 @@ describe('ProjectsBoard', () => {
     expect(screen.getByText(/Due Jan 2, 2999/).textContent).not.toContain('overdue');
   });
 
+  // Synced rows can carry a full timestamp in dueDate. Comparing it to today
+  // as a string missed one whose UTC day is today but whose local day has
+  // already gone: the card read "Due" yesterday's date and was not overdue.
+  it('reads a timestamp due date by its local day', async () => {
+    const previousTimezone = process.env.TZ;
+    process.env.TZ = 'America/Chicago';
+    try {
+      const now = new Date();
+      const lateYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23);
+      projects = [
+        {
+          id: 'p1',
+          name: 'Atlas',
+          kind: 'project',
+          status: 'active',
+          dueDate: lateYesterday.toISOString(),
+        },
+      ];
+      render(createElement(ProjectsBoard));
+
+      expect((await screen.findByText(/^Due [A-Z][a-z]{2} \d/)).textContent).toContain('overdue');
+    } finally {
+      if (previousTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTimezone;
+    }
+  });
+
   it('names each card action after its project', async () => {
     projects = [
       { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },
