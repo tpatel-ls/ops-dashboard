@@ -139,6 +139,14 @@ describe('fixedRoutineProgressLabel', () => {
     );
   });
 
+  it('counts from the local day of a synced start timestamp', () => {
+    const startDate = new Date(2026, 7, 1, 18, 0).toISOString();
+    expect(fixedRoutineProgressLabel({ ...routine, startDate }, '2026-08-01')).toBe('day 1 / 30');
+    expect(fixedRoutineProgressLabel({ ...routine, startDate }, '2026-08-31')).toBe(
+      'finished · 30 days',
+    );
+  });
+
   it('has no badge for an ongoing routine or an unreadable start day', () => {
     expect(
       fixedRoutineProgressLabel({ ...routine, kind: 'ongoing' }, '2026-08-05'),
