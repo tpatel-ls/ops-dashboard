@@ -71,10 +71,17 @@ export function isProjectStatus(status: unknown): status is Project['status'] {
   return typeof status === 'string' && PROJECT_STATUSES.has(status as Project['status']);
 }
 
+/**
+ * Milestones a view can show and resave. A synced `dueAt` can be a timestamp;
+ * it is read as the local day it resolves to (the form the write validator
+ * accepts) rather than dropped, because a dropped milestone vanished from the
+ * project and the next toggle saved the list without it.
+ */
 export function safeProjectMilestones(value: unknown): Milestone[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
-  return value.slice(0, MAX_PROJECT_MILESTONES).filter((milestone): milestone is Milestone => {
+  const milestones: Milestone[] = [];
+  for (const milestone of value.slice(0, MAX_PROJECT_MILESTONES) as unknown[]) {
     if (
       !milestone ||
       typeof milestone !== 'object' ||
@@ -82,24 +89,30 @@ export function safeProjectMilestones(value: unknown): Milestone[] {
       typeof (milestone as Milestone).title !== 'string' ||
       typeof (milestone as Milestone).done !== 'boolean'
     ) {
-      return false;
+      continue;
     }
     const id = (milestone as Milestone).id.trim();
     const title = (milestone as Milestone).title.trim();
+    const { dueAt } = milestone as Milestone;
+    const dueDay = localDay(dueAt);
     if (
       !id ||
       !title ||
       !withinCharacters(id, MAX_PROJECT_NESTED_ID_LENGTH) ||
       !withinCharacters(title, MAX_PROJECT_NESTED_TEXT_LENGTH) ||
       seen.has(id) ||
-      ((milestone as Milestone).dueAt !== undefined &&
-        localDay((milestone as Milestone).dueAt) !== (milestone as Milestone).dueAt)
+      (dueAt !== undefined && !dueDay)
     ) {
-      return false;
+      continue;
     }
     seen.add(id);
-    return true;
-  });
+    milestones.push(
+      dueAt === undefined || dueDay === dueAt
+        ? (milestone as Milestone)
+        : { ...(milestone as Milestone), dueAt: dueDay },
+    );
+  }
+  return milestones;
 }
 
 export function safeProjectChecklists(value: unknown): NamedChecklist[] {
