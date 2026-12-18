@@ -53,6 +53,20 @@ function task(id: string, patch: Partial<Task> = {}): Task {
 }
 
 describe('projectTaskProgress', () => {
+  it('keeps a milestone synced with a timestamp due date, read as its local day', () => {
+    const milestones = safeProjectMilestones([
+      { id: 'beta', title: 'Beta', done: false, dueAt: new Date(2026, 11, 6, 21, 0).toISOString() },
+      { id: 'spec', title: 'Spec', done: true, dueAt: '2026-12-01' },
+    ]);
+
+    // Dropping it hid the milestone and the next toggle resaved the list without it.
+    expect(milestones).toEqual([
+      { id: 'beta', title: 'Beta', done: false, dueAt: '2026-12-06' },
+      { id: 'spec', title: 'Spec', done: true, dueAt: '2026-12-01' },
+    ]);
+    expect(() => updateProject('project-test', { milestones })).not.toThrow();
+  });
+
   it('keeps malformed synced project collections out of detail views', () => {
     expect(safeProjectMilestones(null)).toEqual([]);
     expect(
