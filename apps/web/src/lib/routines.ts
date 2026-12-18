@@ -138,7 +138,10 @@ export function fixedRoutineProgressLabel(
 ): string | undefined {
   const durationDays = fixedRoutineDuration(routine);
   if (durationDays === undefined) return undefined;
-  const elapsedDays = routineElapsedDays(routine.startDate, today);
+  // Sync can deliver the start as a timestamp; isRoutineActiveOn already reads
+  // it by local day, so the badge must too or it vanishes for that routine.
+  const startDay = localDay(routine.startDate);
+  const elapsedDays = startDay ? routineElapsedDays(startDay, today) : null;
   if (elapsedDays === null) return undefined;
   if (elapsedDays >= durationDays) return `finished · ${countLabel(durationDays, 'day')}`;
   return `day ${Math.max(0, elapsedDays) + 1} / ${durationDays}`;
