@@ -51,8 +51,10 @@ export function compareJournalEntries(
   left: Pick<JournalEntry, 'id' | 'date' | 'createdAt'>,
   right: Pick<JournalEntry, 'id' | 'date' | 'createdAt'>,
 ): number {
-  const leftDate = localDay(left.date) === left.date ? left.date : undefined;
-  const rightDate = localDay(right.date) === right.date ? right.date : undefined;
+  // Resolve each date the way the label and range filter do, so a synced
+  // timestamp sorts under its local day instead of after every valid entry.
+  const leftDate = localDay(left.date);
+  const rightDate = localDay(right.date);
   if (leftDate && rightDate && leftDate !== rightDate) return rightDate.localeCompare(leftDate);
   if (Boolean(leftDate) !== Boolean(rightDate)) return leftDate ? -1 : 1;
 

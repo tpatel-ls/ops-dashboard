@@ -50,6 +50,20 @@ describe('compareJournalEntries', () => {
     ]);
   });
 
+  it('orders a synced timestamp entry by the local day it resolves to', () => {
+    const entries = [
+      { id: 'older', date: '2026-08-24', createdAt: '2026-08-24T15:00:00Z' },
+      { id: 'timestamp', date: new Date(2026, 7, 26, 21, 0).toISOString(), createdAt: 'invalid' },
+      { id: 'newer', date: '2026-08-25', createdAt: '2026-08-25T15:00:00Z' },
+    ];
+
+    expect(entries.sort(compareJournalEntries).map((entry) => entry.id)).toEqual([
+      'timestamp',
+      'newer',
+      'older',
+    ]);
+  });
+
   it('uses creation instants and ids to break same-day ties', () => {
     const entries = [
       { id: 'zulu', date: '2026-08-25', createdAt: 'invalid' },
