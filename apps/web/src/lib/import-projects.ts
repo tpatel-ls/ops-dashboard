@@ -472,6 +472,19 @@ function recordKey(value: unknown): string {
   return typeof value === 'string' ? value.trim().normalize('NFKC').toLocaleLowerCase('en-US') : '';
 }
 
+/**
+ * The live project a portfolio name refers to, matched the way the import
+ * matches it (trimmed, NFKC, case-insensitive), so a view finds the same
+ * project the setup upgraded. A synced row with a non-text name never matches.
+ */
+export function findPortfolioProject<T extends { name: unknown }>(
+  projects: T[],
+  name: string,
+): T | undefined {
+  const key = recordKey(name);
+  return projects.find((project) => recordKey(project.name) === key);
+}
+
 export function mergeImportedTags(current: string[], next: string[] | undefined): string[] {
   if (!next?.length) return current;
   const merged = [...current];

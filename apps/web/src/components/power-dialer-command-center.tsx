@@ -29,6 +29,7 @@ import { getDb } from '@ops-dashboard/core';
 import type { Task, TaskStatus } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
 import { ViewShell } from '@/components/view-shell';
+import { findPortfolioProject } from '@/lib/import-projects';
 import { syncLsgLaunchPlan } from '@/lib/lsg-work-setup';
 import { safeTaskTags } from '@/lib/task-query';
 import { countLabel } from '@/lib/count-label';
@@ -203,8 +204,11 @@ export function PowerDialerCommandCenter() {
       db.projects.toArray().then((all) => all.filter((p) => !p.deletedAt && !p.archivedAt)),
       db.tasks.toArray().then((all) => all.filter((t) => !t.deletedAt && t.status !== 'archived')),
     ]);
-    const powerDialer = projects.find((p) => p.name.trim().toLowerCase() === 'power dialer');
-    const blueText = projects.find((p) => p.name.trim().toLowerCase() === 'blue text');
+    // Match as the launch-plan import does: a raw trim() threw on a synced row
+    // with a non-text name, and a different rule could miss the project the
+    // import had just upgraded.
+    const powerDialer = findPortfolioProject(projects, 'Power Dialer');
+    const blueText = findPortfolioProject(projects, 'Blue Text');
     const projectIds = new Set([powerDialer?.id, blueText?.id].filter(Boolean));
     const launchTasks = tasks.filter((task) => task.projectId && projectIds.has(task.projectId));
     return { projects, powerDialer, blueText, launchTasks };
