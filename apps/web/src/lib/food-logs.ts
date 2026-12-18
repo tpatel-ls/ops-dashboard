@@ -106,6 +106,27 @@ export function foodLogsForDay(logs: FoodLog[], day: string): FoodLog[] {
     .sort(compareFoodLogCreation);
 }
 
+/**
+ * Calories per requested day, keyed in the order given. Each log is placed on
+ * the local day its stored date resolves to, the same rule `foodLogsForDay`
+ * uses, so a synced timestamp date counts toward the bar for the day that
+ * lists it instead of being dropped by an exact key match.
+ */
+export function foodCaloriesByDay(
+  logs: Array<Pick<FoodLog, 'date' | 'deletedAt' | 'totalCalories'>>,
+  days: string[],
+): Map<string, number> {
+  const byDay = new Map<string, number>(days.map((day) => [day, 0]));
+  for (const log of logs) {
+    if (log.deletedAt) continue;
+    const day = localDay(log.date);
+    const total = day === undefined ? undefined : byDay.get(day);
+    if (total === undefined) continue;
+    byDay.set(day!, addFoodTotal(total, foodEstimate(log.totalCalories)));
+  }
+  return byDay;
+}
+
 const MEAL_TYPES = new Set<MealType>(['breakfast', 'lunch', 'dinner', 'snack']);
 const CAPTURE_SOURCES = new Set<CaptureSource>(['text', 'voice', 'watch', 'journal', 'notepad']);
 const MAX_FOOD_ITEMS = 100;
