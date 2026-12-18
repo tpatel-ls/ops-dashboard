@@ -463,8 +463,13 @@ function taskSchedulePatch(def: SeedTask): Partial<Task> {
   return patch;
 }
 
-function recordKey(value: string): string {
-  return value.trim().normalize('NFKC').toLocaleLowerCase('en-US');
+/**
+ * Matching key for a stored or seed name. Synced rows reach Dexie unvalidated,
+ * so a stored name or title can be any type; it gets an empty key, which no
+ * seed name produces, instead of throwing and aborting the whole setup.
+ */
+function recordKey(value: unknown): string {
+  return typeof value === 'string' ? value.trim().normalize('NFKC').toLocaleLowerCase('en-US') : '';
 }
 
 export function mergeImportedTags(current: string[], next: string[] | undefined): string[] {
@@ -501,7 +506,7 @@ function mergeProjectStructure(project: Project, def: SeedProject): Partial<Proj
   if (!project.description && def.description) patch.description = def.description;
 
   if (def.milestones?.length) {
-    const current = project.milestones ?? [];
+    const current = Array.isArray(project.milestones) ? project.milestones : [];
     const seen = new Set(current.map((m) => recordKey(m.title)));
     const missing = def.milestones
       .filter((m) => !seen.has(recordKey(m.title)))
@@ -515,7 +520,7 @@ function mergeProjectStructure(project: Project, def: SeedProject): Partial<Proj
   }
 
   if (def.checklists?.length) {
-    const current = project.checklists ?? [];
+    const current = Array.isArray(project.checklists) ? project.checklists : [];
     const seen = new Set(current.map((c) => recordKey(c.name)));
     const missing = def.checklists
       .filter((c) => !seen.has(recordKey(c.name)))
@@ -642,8 +647,9 @@ export async function importPortfolioProjects(
       if (project.orgId && !existing.orgId) patch.orgId = project.orgId;
       if (taskDef.notes && !existing.notes) patch.notes = taskDef.notes;
 
-      const tags = mergeImportedTags(existing.tags, taskDef.tags);
-      if (tags.length !== existing.tags.length) patch.tags = tags;
+      const storedTags = Array.isArray(existing.tags) ? existing.tags : [];
+      const tags = mergeImportedTags(storedTags, taskDef.tags);
+      if (tags.length !== storedTags.length) patch.tags = tags;
 
       for (const key of ['scheduledFor', 'dueAt', 'startAt', 'endAt', 'estimateMinutes'] as const) {
         if (existing[key] === undefined && schedulePatch[key] !== undefined) {
