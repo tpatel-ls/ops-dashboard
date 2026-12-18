@@ -434,6 +434,18 @@ describe('shouldGenerateNext', () => {
     expect(shouldGenerateNext(rule, 1, new Date(2026, 3, 28, 9))).toBe(false);
   });
 
+  it('reads a synced timestamp end date as its local day', () => {
+    const rule = {
+      freq: 'daily',
+      interval: 1,
+      endsOn: new Date(2026, 3, 27, 20, 0).toISOString(),
+    } as const;
+
+    expect(shouldGenerateNext(rule, 1, new Date(2026, 3, 20, 9))).toBe(true);
+    expect(shouldGenerateNext(rule, 1, new Date(2026, 3, 27, 17, 30))).toBe(true);
+    expect(shouldGenerateNext(rule, 1, new Date(2026, 3, 28, 9))).toBe(false);
+  });
+
   it('stops recurrences with malformed end dates', () => {
     const rule = { freq: 'daily', interval: 1, endsOn: '2026-02-30' } as const;
 
