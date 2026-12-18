@@ -66,7 +66,10 @@ export function buildWorkContext({
       const parts = [`[${kind}/${status}]`, contextText(project.name)];
       if (organization) parts.push(`organization:${contextText(organization.name)}`);
       if (domain) parts.push(`domain:${contextText(domain.name)}`);
-      if (project.dueDate) parts.push(`due:${project.dueDate}`);
+      // Read through localDay like the task dates below: the synced value can be
+      // a timestamp, or unvalidated text that would otherwise skip contextText.
+      const projectDueDay = localDay(project.dueDate);
+      if (projectDueDay) parts.push(`due:${projectDueDay}`);
       if (project.description) parts.push(`description:${contextText(project.description, 120)}`);
       lines.push(`- ${parts.join(' | ')}`);
     }
