@@ -340,7 +340,11 @@ function assertTaskTimeRange(task: Pick<Task, 'startAt' | 'endAt'>): void {
 function assertTaskRecurrenceRange(
   task: Pick<Task, 'scheduledFor' | 'startAt' | 'dueAt' | 'recurrence'>,
 ): void {
-  const endsOn = task.recurrence?.endsOn;
+  // A stored rule synced with a timestamp end is read by its local day, as
+  // shouldGenerateNext reads it. Comparing the raw string used the UTC date,
+  // which refused a move onto the last day east of UTC and let a move past the
+  // end through west of it.
+  const endsOn = localDay(task.recurrence?.endsOn);
   if (!endsOn) return;
   const anchor = localDay(task.scheduledFor) ?? localDay(task.startAt) ?? localDay(task.dueAt);
   if (anchor && endsOn < anchor) {
