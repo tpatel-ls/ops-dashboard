@@ -125,11 +125,17 @@ describe('contentPublishLabel', () => {
     expect(contentPublishLabel('2026-01-01', today)).toBe(short(new Date(2026, 0, 1)));
   });
 
+  it('labels a synced timestamp by its local day, as the editor shows it', () => {
+    // Concatenating 'T00:00:00' onto a timestamp once rendered "Invalid Date";
+    // the card now reads it the way the edit form's date field does.
+    expect(contentPublishLabel(new Date(2026, 8, 19, 22, 0).toISOString(), today)).toBe(
+      short(new Date(2026, 8, 19)),
+    );
+  });
+
   it('has no label for a value the write path would have rejected', () => {
     expect(contentPublishLabel(undefined, today)).toBeUndefined();
     expect(contentPublishLabel('', today)).toBeUndefined();
-    // A full timestamp: concatenating 'T00:00:00' onto this rendered "Invalid Date".
-    expect(contentPublishLabel('2026-09-19T10:00:00.000Z', today)).toBeUndefined();
     expect(contentPublishLabel('2026-02-30', today)).toBeUndefined();
     expect(contentPublishLabel('not-a-day', today)).toBeUndefined();
   });

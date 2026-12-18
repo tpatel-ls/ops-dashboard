@@ -49,14 +49,17 @@ export function compareContentOrder(
  * `fromRow`, which casts without validating. The card built its date by
  * concatenating `+ 'T00:00:00'` onto the stored value, so a full timestamp or
  * any other non-day string produced an Invalid Date and the chip rendered the
- * literal text "Invalid Date".
+ * literal text "Invalid Date". Only a value that resolves to no day at all now
+ * goes without a label.
  */
 export function contentPublishLabel(value: string | undefined, today: string): string | undefined {
-  if (!value || localDay(value) !== value) return undefined;
+  // Resolve a synced timestamp to its local day, the day the edit form shows.
+  const day = localDay(value);
+  if (!day) return undefined;
   // Published pieces stay on the board for years, so a date outside the
   // current year carries its year rather than reading as this year's.
-  const sameYear = localDay(today) === today && today.slice(0, 4) === value.slice(0, 4);
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+  const sameYear = localDay(today) === today && today.slice(0, 4) === day.slice(0, 4);
+  return new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
     ...(sameYear ? {} : { year: 'numeric' }),
