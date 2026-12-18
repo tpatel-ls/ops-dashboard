@@ -397,6 +397,26 @@ describe('updateTask', () => {
     expect(mocks.put).not.toHaveBeenCalled();
   });
 
+  it('reads a synced timestamp recurrence end as its local day', async () => {
+    const stored = await mocks.get();
+    const endingOn = (endsOn: Date) =>
+      mocks.get.mockResolvedValue({
+        ...stored,
+        recurrence: { freq: 'daily', interval: 1, endsOn: endsOn.toISOString() },
+      });
+
+    // Late on the 19th locally: the 20th is past the end, whatever the UTC date says.
+    endingOn(new Date(2026, 7, 19, 23, 30));
+    await expect(updateTask('task-1', { scheduledFor: '2026-08-20' })).rejects.toThrow(
+      'Task recurrence end date cannot precede its first occurrence',
+    );
+
+    // Just after midnight on the 20th locally: the 20th is the last day, not past it.
+    endingOn(new Date(2026, 7, 20, 0, 30));
+    await expect(updateTask('task-1', { scheduledFor: '2026-08-20' })).resolves.toBeUndefined();
+    expect(mocks.put).toHaveBeenCalledTimes(1);
+  });
+
   it('normalizes optional notes and relationship identifiers', async () => {
     await updateTask('task-1', {
       notes: '  Confirm the owner  ',
