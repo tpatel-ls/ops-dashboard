@@ -77,8 +77,11 @@ export function shouldGenerateNext(rule: RecurrenceRule, count: number, next: Da
   if (!isValid(next)) return false;
   if (rule.endsOn) {
     // endsOn is a local calendar day, so a timed occurrence later on that day
-    // is still eligible.
-    if (localDay(rule.endsOn) !== rule.endsOn || isoDay(next) > rule.endsOn) return false;
+    // is still eligible. A synced timestamp is read as the day it resolves to;
+    // requiring the literal form ended the series at once, however far off
+    // the end was. Only a value that names no day stops it.
+    const endDay = localDay(rule.endsOn);
+    if (!endDay || isoDay(next) > endDay) return false;
   }
   if (rule.count !== undefined) {
     if (!Number.isSafeInteger(rule.count) || rule.count <= 0) return false;
