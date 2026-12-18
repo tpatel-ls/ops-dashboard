@@ -37,11 +37,14 @@ export function safeJournalTags(value: unknown): string[] {
  * `date` is meant to be a local `YYYY-MM-DD`, but sync writes rows into Dexie
  * without validating them, and date-fns `format` throws `RangeError` on the
  * Invalid Date a bad value produces. Confirming the value is a real calendar
- * day first makes the `parseISO` below total. Anything else falls back to the
- * raw string, which is still the most informative thing to show the reader.
+ * day first makes the `parseISO` below total. A synced timestamp is shown as
+ * the local day it resolves to, the day `journalEntriesBetween` files it under.
+ * Anything else falls back to the raw string, which is still the most
+ * informative thing to show the reader.
  */
 export function journalDateLabel(date: string, pattern: string): string {
-  return localDay(date) === date ? format(parseISO(`${date}T00:00:00`), pattern) : date;
+  const day = localDay(date);
+  return day ? format(parseISO(`${day}T00:00:00`), pattern) : date;
 }
 
 export function compareJournalEntries(

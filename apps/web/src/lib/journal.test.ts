@@ -144,10 +144,13 @@ describe('journalDateLabel', () => {
     expect(journalDateLabel('2026-13-01', 'MMM d, yyyy')).toBe('2026-13-01');
   });
 
-  it('falls back to the raw value for a non calendar-day string', () => {
-    expect(journalDateLabel('2026-07-28T10:00:00.000Z', 'MMM d, yyyy')).toBe(
-      '2026-07-28T10:00:00.000Z',
+  it('labels a synced timestamp by its local day, as the range filter reads it', () => {
+    expect(journalDateLabel(new Date(2026, 6, 28, 22, 0).toISOString(), 'MMM d, yyyy')).toBe(
+      'Jul 28, 2026',
     );
+  });
+
+  it('falls back to the raw value for a non calendar-day string', () => {
     expect(journalDateLabel('not-a-date', 'MMM d, yyyy')).toBe('not-a-date');
     expect(journalDateLabel('', 'MMM d, yyyy')).toBe('');
   });
