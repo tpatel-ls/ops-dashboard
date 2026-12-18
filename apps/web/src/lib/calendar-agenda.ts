@@ -21,7 +21,9 @@ export function calendarKindOf(
   task: Pick<Task, 'startAt' | 'scheduledFor' | 'dueAt'>,
 ): CalendarTaskKind | undefined {
   if (calendarInstant(task.startAt)) return 'time-block';
-  if (task.scheduledFor && localDay(task.scheduledFor) === task.scheduledFor) return 'scheduled';
+  // Same rule calendarDateOf uses to place the task: a synced timestamp still
+  // names a scheduled day.
+  if (localDay(task.scheduledFor)) return 'scheduled';
   if (validTimestamp(task.dueAt) !== undefined) return 'due';
   return undefined;
 }

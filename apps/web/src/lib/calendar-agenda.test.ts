@@ -52,6 +52,18 @@ describe('calendar agenda', () => {
     expect(calendarKindOf(task('due', { dueAt: '2026-07-20' }))).toBe('due');
   });
 
+  it('calls a task scheduled by a synced timestamp scheduled, matching its placement', () => {
+    const scheduled = task('scheduled', {
+      scheduledFor: new Date(2026, 6, 20, 21, 0).toISOString(),
+      dueAt: '2026-07-24',
+    });
+
+    // calendarDateOf files it under the scheduled day, so a "Due" badge there
+    // would mark a deadline that falls days later.
+    expect(calendarDateOf(scheduled)).toBe('2026-07-20');
+    expect(calendarKindOf(scheduled)).toBe('scheduled');
+  });
+
   it('places timestamped tasks on the browser-local calendar day', () => {
     const timestamp = '2026-07-20T00:30:00+14:00';
 
