@@ -407,6 +407,27 @@ describe('updateProject', () => {
     expect(mocks.put).not.toHaveBeenCalled();
   });
 
+  it('accepts a due date on the local day of a synced start timestamp', async () => {
+    mocks.get.mockResolvedValue({
+      id: 'project-test',
+      name: 'Launch',
+      color: '#fff',
+      kind: 'project',
+      status: 'active',
+      startDate: new Date(2026, 7, 20, 18, 0).toISOString(),
+      milestones: [],
+      checklists: [],
+      createdAt: '2026-07-01T12:00:00.000Z',
+      updatedAt: '2026-07-01T12:00:00.000Z',
+      version: 1,
+      deviceId: 'device-test',
+    });
+
+    await updateProject('project-test', { dueDate: '2026-08-20' });
+
+    expect(mocks.put).toHaveBeenCalledWith(expect.objectContaining({ dueDate: '2026-08-20' }));
+  });
+
   it('rejects invalid project detail values', () => {
     expect(() => updateProject('project-test', { status: 'missing' as never })).toThrow(
       'Project status must be valid',
