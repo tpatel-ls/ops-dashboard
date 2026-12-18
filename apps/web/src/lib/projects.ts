@@ -454,8 +454,15 @@ export async function renameProject(id: string, name: string): Promise<void> {
   await enqueueOp({ table: 'projects', recordId: id, op: 'put', payload: next });
 }
 
+/**
+ * A synced row can hold either date as a timestamp. Compare the local days the
+ * values resolve to: a raw string compare put "2026-08-20" before
+ * "2026-08-20T23:00:00.000Z" and refused a due date on the start day.
+ */
 function assertProjectDateRange(project: Pick<Project, 'startDate' | 'dueDate'>): void {
-  if (project.startDate && project.dueDate && project.dueDate < project.startDate) {
+  const startDay = localDay(project.startDate);
+  const dueDay = localDay(project.dueDate);
+  if (startDay && dueDay && dueDay < startDay) {
     throw new Error('Project due date must not precede its start date.');
   }
 }
