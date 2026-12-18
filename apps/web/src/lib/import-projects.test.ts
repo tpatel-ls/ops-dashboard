@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mergeImportedTags, portfolioNeedsDefaultOrganization } from './import-projects';
+import {
+  findPortfolioProject,
+  mergeImportedTags,
+  portfolioNeedsDefaultOrganization,
+} from './import-projects';
 
 describe('portfolioNeedsDefaultOrganization', () => {
   it('seeds the work organization only when an LSG project is requested', () => {
@@ -33,5 +37,17 @@ describe('mergeImportedTags canonical form', () => {
 
   it('keeps already-stored tags untouched', () => {
     expect(mergeImportedTags(['Café'], ['café'])).toEqual(['Café']);
+  });
+});
+
+describe('findPortfolioProject', () => {
+  it('matches the way the import does and skips a synced row with no text name', () => {
+    const projects = [
+      { id: 'bad', name: null as unknown },
+      { id: 'width', name: 'Ｂｌｕｅ Text ' },
+    ];
+
+    expect(findPortfolioProject(projects, 'Blue Text')?.id).toBe('width');
+    expect(findPortfolioProject(projects, 'Power Dialer')).toBeUndefined();
   });
 });
