@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  tables: {} as Record<string, unknown[]>,
+  patchRecord: vi.fn(async (_table: string, _id: string, patch: object) => patch),
+  addTask: vi.fn(async (title: string) => ({ id: `task-${title}`, title })),
+  createDomain: vi.fn(async ({ name }: { name: string }) => ({ id: `domain-${name}`, name })),
+  createOrganization: vi.fn(async () => ({ id: 'org-seed' })),
+}));
+
+vi.mock('@ops-dashboard/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@ops-dashboard/core')>();
+  const table = (name: string) => ({
+    toArray: async () => mocks.tables[name] ?? [],
+    where: () => ({ equals: () => ({ toArray: async () => mocks.tables[name] ?? [] }) }),
+  });
+  return {
+    ...actual,
+    getDb: () => ({
+      table,
+      ...Object.fromEntries(
+        ['projects', 'domains', 'organizations', 'tasks'].map((name) => [name, table(name)]),
+      ),
+    }),
+  };
+});
+vi.mock('./records', () => ({ patchRecord: mocks.patchRecord }));
+vi.mock('./tasks', () => ({ addTask: mocks.addTask }));
+vi.mock('./domains', () => ({ createDomain: mocks.createDomain }));
+vi.mock('./organizations', () => ({ createOrganization: mocks.createOrganization }));
+vi.mock('./projects', () => ({ createProject: vi.fn() }));
+
+const { importPortfolioProjects } = await import('./import-projects');
+
+beforeEach(() => {
+  mocks.patchRecord.mockClear();
+  mocks.addTask.mockClear();
+});
+
+describe('importPortfolioProjects with malformed synced records', () => {
+  it('upgrades the stored project instead of throwing on a non-text name or title', async () => {
+    const strayMilestone = { id: 'm-bad', title: 42, done: false };
+    mocks.tables = {
+      organizations: [{ id: 'org-bad', name: null }],
+      domains: [{ id: 'domain-bad', name: 7 }],
+      projects: [
+        { id: 'project-bad', name: null },
+        {
+          id: 'project-blue',
+          name: 'Blue Text',
+          milestones: [strayMilestone],
+          checklists: [{ id: 'c-bad', name: null, items: [] }],
+        },
+      ],
+      tasks: [
+        { id: 'task-bad', title: null, tags: null },
+        { id: 'task-blue', title: 'Blue texting capabilities air-tight', tags: null },
+      ],
+    };
+
+    await expect(importPortfolioProjects(['Blue Text'])).resolves.toMatchObject({
+      projectsUpdated: 1,
+    });
+
+    const [, id, patch] = mocks.patchRecord.mock.calls[0]!;
+    expect(id).toBe('project-blue');
+    // Stored entries are kept as they were; the seed adds its own beside them.
+    expect((patch as { milestones: unknown[] }).milestones[0]).toBe(strayMilestone);
+    expect((patch as { milestones: unknown[] }).milestones).toHaveLength(4);
+    expect(mocks.addTask).toHaveBeenCalled();
+    expect(mocks.patchRecord).toHaveBeenCalledWith(
+      'tasks',
+      'task-blue',
+      expect.objectContaining({ tags: ['blue-text', 'apple', 'reliability'] }),
+    );
+  });
+});
