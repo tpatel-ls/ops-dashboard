@@ -26,6 +26,7 @@ import { longDayLabel } from '@/lib/calendar-label';
 import { knownValue } from '@/lib/known-value';
 import {
   deleteFoodLog,
+  foodCaloriesByDay,
   foodEstimate,
   foodLogsForDay,
   safeFoodItems,
@@ -332,15 +333,12 @@ function WeekTrend({
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDaysISO(today, i - 6));
 
-  const logs = useLiveQuery(async () => {
-    const rows = await getDb().foodLogs.where('date').anyOf(days).toArray();
-    return rows.filter((r) => !r.deletedAt);
-  }, [today]);
+  // Read every row rather than an exact index match on `date`: a synced
+  // timestamp date would miss the index and leave its day's bar empty while
+  // the day list (foodLogsForDay) still shows the meal.
+  const logs = useLiveQuery(() => getDb().foodLogs.toArray(), []);
 
-  const byDay = new Map<string, number>(days.map((d) => [d, 0]));
-  for (const log of logs ?? []) {
-    byDay.set(log.date, (byDay.get(log.date) ?? 0) + foodEstimate(log.totalCalories));
-  }
+  const byDay = foodCaloriesByDay(logs ?? [], days);
   const max = Math.max(1, ...byDay.values());
 
   return (

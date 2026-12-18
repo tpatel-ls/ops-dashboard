@@ -12,6 +12,7 @@ vi.mock('./records', () => ({
 import {
   compareFoodLogCreation,
   createFoodLog,
+  foodCaloriesByDay,
   foodLogsForDay,
   foodEstimate,
   safeFoodItems,
@@ -85,6 +86,26 @@ describe('foodLogsForDay', () => {
 
   it('returns no rows for an invalid requested day', () => {
     expect(foodLogsForDay([], '2026-02-30')).toEqual([]);
+  });
+});
+
+describe('foodCaloriesByDay', () => {
+  it('counts a synced timestamp date on the local day the day list shows it', () => {
+    const rows = [
+      { id: 'timestamp', date: new Date(2026, 7, 24, 20, 0).toISOString(), totalCalories: 300 },
+      { id: 'plain', date: '2026-08-24', totalCalories: 200 },
+      { id: 'next', date: '2026-08-25', totalCalories: 50 },
+      { id: 'deleted', date: '2026-08-24', totalCalories: 999, deletedAt: '2026-08-24T14:00:00Z' },
+      { id: 'outside', date: '2026-08-20', totalCalories: 400 },
+    ] as never;
+
+    const byDay = foodCaloriesByDay(rows, ['2026-08-24', '2026-08-25', '2026-08-26']);
+
+    expect([...byDay]).toEqual([
+      ['2026-08-24', 500],
+      ['2026-08-25', 50],
+      ['2026-08-26', 0],
+    ]);
   });
 });
 
