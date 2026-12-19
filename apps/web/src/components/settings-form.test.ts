@@ -136,6 +136,35 @@ describe('SettingsForm appearance', () => {
   });
 });
 
+describe('SettingsForm save failures', () => {
+  it('says a setting was not saved instead of leaving an unhandled rejection', async () => {
+    updateSettings.mockRejectedValueOnce(new DOMException('Quota', 'QuotaExceededError'));
+    render(createElement(SettingsForm));
+    const weekStart = await screen.findByRole('combobox', { name: 'Week starts on' });
+
+    await act(async () => fireEvent.change(weekStart, { target: { value: '0' } }));
+
+    expect(updateSettings).toHaveBeenCalledWith({ weekStartsOn: 0 });
+    expect(screen.getByRole('alert').textContent).toBe('Could not save that setting.');
+  });
+
+  it('clears the failure once a later change saves', async () => {
+    updateSettings
+      .mockRejectedValueOnce(new Error('Settings could not be read.'))
+      .mockImplementation(async (patch: object) => ({ ...DEFAULT_SETTINGS, ...patch }));
+    render(createElement(SettingsForm));
+    const weekStart = await screen.findByRole('combobox', { name: 'Week starts on' });
+
+    await act(async () => fireEvent.change(weekStart, { target: { value: '0' } }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save that setting. Settings could not be read.',
+    );
+
+    await act(async () => fireEvent.change(weekStart, { target: { value: '0' } }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('SettingsForm reminders', () => {
   it('explains how to unblock notifications instead of offering a request that cannot prompt', async () => {
     requestNotifications.mockResolvedValue('denied');

@@ -24,6 +24,7 @@ import { OrganizationsManager } from '@/components/organizations-manager';
 import { DEFAULT_VIEWS, getSettings, updateSettings } from '@/lib/settings';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { LoadingStatus } from '@/components/loading-status';
+import { saveErrorMessage } from '@/lib/save-error';
 
 export function SettingsForm() {
   const { theme, setTheme } = useTheme();
@@ -32,6 +33,7 @@ export function SettingsForm() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dataMessage, setDataMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,10 +57,18 @@ export function SettingsForm() {
     }
   }
 
+  // Every field saves as it changes and nothing awaited this, so a refused
+  // write (storage full) was an unhandled rejection: the control snapped back
+  // to the stored value with no word of why.
   async function patch(update: Partial<Settings>) {
     if (!settings) return;
-    const next = await updateSettings(update);
-    setSettings(next);
+    try {
+      const next = await updateSettings(update);
+      setSaveError(null);
+      setSettings(next);
+    } catch (err) {
+      setSaveError(saveErrorMessage('Could not save that setting.', err));
+    }
   }
 
   // `normalizeSettings` replaces a workday that ends before it starts with
@@ -131,6 +141,14 @@ export function SettingsForm() {
 
   return (
     <div className="grid w-full items-start gap-4 lg:grid-cols-2">
+      {saveError ? (
+        <p
+          role="alert"
+          className="bg-card text-destructive rounded-md border px-3 py-2 text-sm lg:col-span-2"
+        >
+          {saveError}
+        </p>
+      ) : null}
       <Section title="Appearance" description="Light, dark, or follow the system.">
         <div
           role="group"
