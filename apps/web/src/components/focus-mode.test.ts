@@ -163,6 +163,31 @@ describe('FocusMode countdown', () => {
   });
 });
 
+describe('FocusMode start', () => {
+  afterEach(() => {
+    setTaskStatus.mockReset();
+    setTaskStatus.mockImplementation(async () => {});
+  });
+
+  it('says so when the chosen task cannot be marked as doing', async () => {
+    setTaskStatus.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+    liveQuery.impl = useDepsAwareLiveQuery;
+    tasks = [
+      { id: 't1', title: 'Draft brief', status: 'todo', priority: 1, scheduledFor: '2026-11-05' },
+    ];
+    render(createElement(FocusMode));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Draft brief/ })));
+
+    expect(setTaskStatus).toHaveBeenCalledWith('t1', 'doing');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not mark "Draft brief" as doing. The focus timer is still running.',
+    );
+    expect(screen.getByRole('button', { name: /pause/i })).toBeTruthy();
+  });
+});
+
 describe('FocusMode exit', () => {
   async function focusFiveMinutes() {
     liveQuery.impl = useDepsAwareLiveQuery;
