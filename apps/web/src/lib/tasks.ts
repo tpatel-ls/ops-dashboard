@@ -169,14 +169,15 @@ function normalizeTaskCollections(patch: Partial<Task>): void {
       }
       const id = item.id.trim();
       const text = item.text.trim();
-      if (
-        !id ||
-        !text ||
-        seen.has(id) ||
-        Array.from(id).length > MAX_TASK_CHECKLIST_ID_LENGTH ||
-        Array.from(text).length > MAX_TASK_CHECKLIST_TEXT_LENGTH
-      ) {
+      if (!id || !text || seen.has(id) || Array.from(id).length > MAX_TASK_CHECKLIST_ID_LENGTH) {
         throw new Error('Task checklist must be valid.');
+      }
+      // The drawer shows this verbatim after "Could not save that change.",
+      // and the text is what the user typed, so name the limit to cut it to.
+      if (Array.from(text).length > MAX_TASK_CHECKLIST_TEXT_LENGTH) {
+        throw new Error(
+          `Task checklist step must contain at most ${MAX_TASK_CHECKLIST_TEXT_LENGTH} characters.`,
+        );
       }
       seen.add(id);
       return { id, text, done: item.done };

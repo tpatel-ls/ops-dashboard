@@ -1034,7 +1034,8 @@ describe('task field bounds', () => {
       addTask('Call supplier', {
         checklist: [{ id: 'item-1', text: 't'.repeat(501), done: false }],
       }),
-    ).rejects.toThrow('Task checklist must be valid.');
+      // The drawer shows this verbatim, so a step typed too long says so.
+    ).rejects.toThrow('Task checklist step must contain at most 500 characters.');
     await expect(
       addTask('Call supplier', {
         checklist: [{ id: 'i'.repeat(129), text: 'Confirm price', done: false }],
