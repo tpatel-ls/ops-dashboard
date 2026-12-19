@@ -152,17 +152,24 @@ function normalizeContentPatch(patch: Partial<Content>): Partial<Content> {
   if (Object.hasOwn(normalized, 'checklist')) {
     normalized.checklist = normalizeChecklist(normalized.checklist);
   }
-  for (const [key, limit] of [
-    ['channel', MAX_CONTENT_CHANNEL_LENGTH],
-    ['domainId', MAX_CONTENT_DOMAIN_ID_LENGTH],
-    ['outline', MAX_CONTENT_OUTLINE_LENGTH],
+  // The editor shows the message after "Could not save this item.", so a
+  // field the user types names itself and its limit. The domain comes from a
+  // picker, so an overlong one is a broken reference, not something to retype.
+  for (const [key, limit, label] of [
+    ['channel', MAX_CONTENT_CHANNEL_LENGTH, 'Content channel'],
+    ['domainId', MAX_CONTENT_DOMAIN_ID_LENGTH, null],
+    ['outline', MAX_CONTENT_OUTLINE_LENGTH, 'Content outline'],
   ] as const) {
     if (normalized[key] === undefined) continue;
     if (typeof normalized[key] !== 'string') throw new Error('Content details must be valid.');
     normalized[key] = normalized[key].trim() || undefined;
     const value = normalized[key];
     if (value && Array.from(value).length > limit) {
-      throw new Error('Content details must be valid.');
+      throw new Error(
+        label
+          ? `${label} must contain at most ${limit} characters.`
+          : 'Content details must be valid.',
+      );
     }
   }
   if (normalized.url !== undefined) {

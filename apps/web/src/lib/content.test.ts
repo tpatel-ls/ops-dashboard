@@ -171,14 +171,16 @@ describe('content field bounds', () => {
   });
 
   it('bounds the channel, domain reference, and outline', () => {
+    // The editor shows these messages verbatim, so a field the user typed
+    // names itself and its limit; "details" left them guessing which one.
     expect(() => createContent({ title: 'Post', channel: 'c'.repeat(201) })).toThrow(
-      'Content details must be valid.',
+      'Content channel must contain at most 200 characters.',
     );
     expect(() => createContent({ title: 'Post', domainId: 'd'.repeat(129) })).toThrow(
       'Content details must be valid.',
     );
     expect(() => updateContent('content-1', { outline: 'o'.repeat(4001) })).toThrow(
-      'Content details must be valid.',
+      'Content outline must contain at most 4000 characters.',
     );
   });
 
