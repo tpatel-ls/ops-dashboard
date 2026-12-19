@@ -185,7 +185,15 @@ export function FocusMode() {
   function start(task?: Task) {
     if (task) {
       setActiveId(task.id);
-      void setTaskStatus(task.id, 'doing');
+      // Dropped, a refused write was an unhandled rejection: the task stayed
+      // in its old column with nothing said. The timer runs either way, since
+      // the focus time is saved to the task on its own when the session ends.
+      setSaveError(null);
+      setTaskStatus(task.id, 'doing').catch((err: unknown) => {
+        setSaveError(
+          `${saveErrorMessage(`Could not mark "${task.title}" as doing.`, err)} The focus timer is still running.`,
+        );
+      });
     }
     startedRef.current = Date.now();
     deadlineRef.current = startedRef.current + secondsLeft * 1000;
