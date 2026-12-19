@@ -208,6 +208,20 @@ describe('getSettings', () => {
     expect(settings.updatedAt).toBe('2026-08-01T12:00:00.000Z');
     expect(mocks.put).not.toHaveBeenCalled();
   });
+
+  it('still returns the settings it read when the repaired copy cannot be written', async () => {
+    // With storage full, a failed write-back left the Settings page (where
+    // Export JSON lives) on its loading skeleton and sent the home route to
+    // /today instead of the chosen default view.
+    mocks.get.mockResolvedValue({ ...storedSettings({ defaultView: 'tasks' }), weekStartsOn: 3 });
+    mocks.put.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+
+    const settings = await getSettings();
+
+    expect(mocks.put).toHaveBeenCalledWith(settings);
+    expect(settings.defaultView).toBe('tasks');
+    expect(settings.weekStartsOn).toBe(DEFAULT_SETTINGS.weekStartsOn);
+  });
 });
 
 describe('updateSettings', () => {
@@ -241,6 +255,13 @@ describe('updateSettings', () => {
     expect(next.defaultView).toBe(DEFAULT_SETTINGS.defaultView);
     // Clamped into the supported 1..30 range instead of stored as 0.
     expect(next.pomodoroBreakMinutes).toBe(1);
+  });
+
+  it('still reports a save that cannot be written', async () => {
+    mocks.get.mockResolvedValue(storedSettings());
+    mocks.put.mockRejectedValue(new DOMException('Quota', 'QuotaExceededError'));
+
+    await expect(updateSettings({ theme: 'dark' })).rejects.toThrow('Quota');
   });
 
   it('rejects a workday range the form could otherwise invert', async () => {
