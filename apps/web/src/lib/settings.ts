@@ -120,7 +120,17 @@ export async function getSettings(): Promise<Settings> {
   const existing = await db.settings.get('singleton');
   const normalized = normalizeSettings(existing);
   if (!existing || JSON.stringify(existing) !== JSON.stringify(normalized)) {
-    await db.settings.put(normalized);
+    // Writing the repaired copy back only saves the next reader the repair,
+    // which `useLiveSettings` repeats anyway. With storage full it rejected,
+    // and the read that had already succeeded was lost with it: the Settings
+    // page (and its Export JSON) never left the loading skeleton, and the home
+    // route skipped the chosen default view. `updateSettings` still reports a
+    // failed save, since its own write throws.
+    try {
+      await db.settings.put(normalized);
+    } catch {
+      // Keep the normalized settings that were read.
+    }
   }
   return normalized;
 }
