@@ -244,6 +244,18 @@ describe('LogWorkSection', () => {
     expect(minutes.getAttribute('aria-invalid')).toBeNull();
   });
 
+  it.each([
+    { status: 'done' },
+    { status: 'archived' },
+    { status: 'active', archivedAt: '2026-12-01T00:00:00.000Z' },
+  ])('offers no log form for a project that cannot take work (%j)', (fields) => {
+    render(createElement(LogWorkSection, { project: { ...project, ...fields } as Project }));
+
+    expect(screen.getByText('Reopen this project to log work on it.')).toBeTruthy();
+    expect(screen.queryByLabelText('Minutes worked')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log' })).toBeNull();
+  });
+
   it('reports a rejected save and keeps the entry', async () => {
     logWork.mockRejectedValue(new DOMException('Quota exceeded', 'QuotaExceededError'));
     render(createElement(LogWorkSection, { project }));
