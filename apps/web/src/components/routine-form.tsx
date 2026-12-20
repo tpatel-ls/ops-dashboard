@@ -36,6 +36,17 @@ export function RoutineForm({ onCreated }: RoutineFormProps) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    // A cleared or fractional duration used to fall back to 30 days (or be cut
+    // to a whole day) without a word, so the challenge ran for a length the
+    // user never chose.
+    const days = Number(durationDays);
+    if (
+      kind === 'fixed' &&
+      (!durationDays.trim() || !Number.isInteger(days) || days < 1 || days > 365)
+    ) {
+      setError('Enter a duration of 1 to 365 whole days.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -43,7 +54,7 @@ export function RoutineForm({ onCreated }: RoutineFormProps) {
         name: trimmed,
         timeOfDay,
         kind,
-        durationDays: kind === 'fixed' ? parseInt(durationDays, 10) || 30 : undefined,
+        durationDays: kind === 'fixed' ? days : undefined,
         domainId: domainId || undefined,
         notify,
       });
@@ -170,6 +181,8 @@ export function RoutineForm({ onCreated }: RoutineFormProps) {
               type="number"
               min={1}
               max={365}
+              step={1}
+              required
               value={durationDays}
               onChange={(e) => setDurationDays(e.target.value)}
               placeholder="30"
