@@ -28,6 +28,26 @@ describe('RoutineForm', () => {
   });
 });
 
+describe('RoutineForm duration', () => {
+  it.each(['', '2.5', '0', '366'])(
+    'refuses a fixed challenge duration of %j instead of picking a length',
+    async (value) => {
+      const onCreated = vi.fn();
+      render(createElement(RoutineForm, { onCreated }));
+      fireEvent.click(screen.getByRole('button', { name: 'New Routine' }));
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cold showers' } });
+      fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'fixed' } });
+      fireEvent.change(screen.getByLabelText('Duration (days)'), { target: { value } });
+      fireEvent.submit(screen.getByRole('button', { name: 'Create Routine' }).closest('form')!);
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Enter a duration of 1 to 365 whole days.',
+      );
+      expect(onCreated).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('RoutineForm focus', () => {
   it('returns focus to New Routine when the form is closed', () => {
     render(createElement(RoutineForm, {}));
