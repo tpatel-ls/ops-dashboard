@@ -288,6 +288,19 @@ describe('JournalUpload photo reading', () => {
     const body = JSON.parse(fetchWithTimeout.mock.calls[0]![1].body as string);
     expect(body).toMatchObject({ imageBase64: 'second.jpg', mediaType: 'image/jpeg' });
   });
+
+  it('names an untyped photo by its bytes instead of sending it as JPEG', async () => {
+    fetchWithTimeout.mockResolvedValue({ status: 200, json: async () => ({ ok: false }) });
+    const { choose, analyse } = setup();
+    // The reader stub returns the file name as the base64 data: a PNG signature.
+    choose('iVBORw0KGgo=', '');
+    act(() => readers[0]!.finish());
+
+    await act(async () => fireEvent.click(analyse()));
+
+    const body = JSON.parse(fetchWithTimeout.mock.calls[0]![1].body as string);
+    expect(body).toMatchObject({ imageBase64: 'iVBORw0KGgo=', mediaType: 'image/png' });
+  });
 });
 
 describe('JournalUpload focus between steps', () => {

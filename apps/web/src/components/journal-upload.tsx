@@ -27,6 +27,7 @@ import {
 import {
   JOURNAL_IMAGE_TYPES,
   journalImageProblem,
+  journalImageTypeFromBytes,
   MAX_JOURNAL_IMAGE_BYTES,
 } from '@/lib/journal-image-rules';
 
@@ -148,6 +149,9 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
       const dataUrl = ev.target?.result as string;
       // strip "data:<mime>;base64," prefix
       const base64 = dataUrl.split(',')[1] ?? '';
+      // With no reported type, name the format from the bytes: sent as JPEG,
+      // a PNG or WebP was refused by the route as unreadable.
+      if (!file.type) setMediaType(journalImageTypeFromBytes(base64) ?? 'image/jpeg');
       setImageBase64(base64);
     };
     reader.readAsDataURL(file);
