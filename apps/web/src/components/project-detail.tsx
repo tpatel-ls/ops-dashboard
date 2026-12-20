@@ -33,6 +33,7 @@ import { linkOptions } from '@/lib/link-options';
 import { useAppStore } from '@/lib/app-store';
 import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
+import { isActiveProject } from '@/lib/project-query';
 import { saveErrorMessage } from '@/lib/save-error';
 import { taskDateLabel } from '@/lib/task-presentation';
 import { useToday } from '@/lib/use-today';
@@ -750,73 +751,81 @@ export function LogWorkSection({ project }: { project: Project }) {
           </span>
         ) : null}
       </div>
-      <div className="surface-flat flex flex-col gap-2 p-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Set work minutes">
-          {['15', '30', '60'].map((value) => (
+      {/* logWork refuses a finished or archived project, so the form only
+          ever ended in "Could not log this work". */}
+      {!isActiveProject(project) ? (
+        <p className="surface-flat text-muted-foreground p-3 text-xs">
+          Reopen this project to log work on it.
+        </p>
+      ) : (
+        <div className="surface-flat flex flex-col gap-2 p-3">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Set work minutes">
+            {['15', '30', '60'].map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={minutes === value}
+                onClick={() => setMinutes(value)}
+                className={cn(
+                  'min-h-8 rounded-md border px-2.5 text-[11px] font-medium transition-colors',
+                  minutes === value
+                    ? 'border-primary bg-primary/10 text-foreground'
+                    : 'bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
+                )}
+              >
+                {value}m
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <label htmlFor={`project-${project.id}-minutes`} className="sr-only">
+              Minutes worked
+            </label>
+            <input
+              id={`project-${project.id}-minutes`}
+              type="number"
+              min={1}
+              max={1440}
+              placeholder="Minutes"
+              value={minutes}
+              onChange={(e) => {
+                setMinutes(e.target.value);
+                setMinutesInvalid(false);
+              }}
+              aria-invalid={minutesInvalid || undefined}
+              aria-errormessage={minutesInvalid ? errorId : undefined}
+              className="input w-28"
+            />
+            <label htmlFor={`project-${project.id}-note`} className="sr-only">
+              Progress note
+            </label>
+            <input
+              id={`project-${project.id}-note`}
+              placeholder="Note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="input flex-1"
+              onKeyDown={(e) => {
+                if (isComposingKeyEvent(e)) return;
+                if (e.key === 'Enter') handleLog();
+              }}
+            />
             <button
-              key={value}
               type="button"
-              aria-pressed={minutes === value}
-              onClick={() => setMinutes(value)}
-              className={cn(
-                'min-h-8 rounded-md border px-2.5 text-[11px] font-medium transition-colors',
-                minutes === value
-                  ? 'border-primary bg-primary/10 text-foreground'
-                  : 'bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
-              )}
+              onClick={handleLog}
+              disabled={saving || !minutes || parseInt(minutes, 10) <= 0}
+              className="bg-primary text-primary-foreground min-h-11 rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-50"
             >
-              {value}m
+              Log
             </button>
-          ))}
+          </div>
+          {error ? (
+            <p id={errorId} role="alert" className="text-destructive text-xs">
+              {error}
+            </p>
+          ) : null}
         </div>
-        <div className="flex gap-2">
-          <label htmlFor={`project-${project.id}-minutes`} className="sr-only">
-            Minutes worked
-          </label>
-          <input
-            id={`project-${project.id}-minutes`}
-            type="number"
-            min={1}
-            max={1440}
-            placeholder="Minutes"
-            value={minutes}
-            onChange={(e) => {
-              setMinutes(e.target.value);
-              setMinutesInvalid(false);
-            }}
-            aria-invalid={minutesInvalid || undefined}
-            aria-errormessage={minutesInvalid ? errorId : undefined}
-            className="input w-28"
-          />
-          <label htmlFor={`project-${project.id}-note`} className="sr-only">
-            Progress note
-          </label>
-          <input
-            id={`project-${project.id}-note`}
-            placeholder="Note (optional)"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            className="input flex-1"
-            onKeyDown={(e) => {
-              if (isComposingKeyEvent(e)) return;
-              if (e.key === 'Enter') handleLog();
-            }}
-          />
-          <button
-            type="button"
-            onClick={handleLog}
-            disabled={saving || !minutes || parseInt(minutes, 10) <= 0}
-            className="bg-primary text-primary-foreground min-h-11 rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-          >
-            Log
-          </button>
-        </div>
-        {error ? (
-          <p id={errorId} role="alert" className="text-destructive text-xs">
-            {error}
-          </p>
-        ) : null}
-      </div>
+      )}
     </section>
   );
 }
