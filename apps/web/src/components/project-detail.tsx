@@ -1068,14 +1068,19 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => openWorkLogger('task', project.id)}
-              className="text-primary hover:bg-primary/10 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium"
-            >
-              <Plus className="size-3.5" aria-hidden />
-              Add task
-            </button>
+            {/* The work logger lists active projects only, so from a finished
+                or archived project it saved the task with no project at all.
+                The Tasks section below still adds tasks to this project. */}
+            {isActiveProject(project) ? (
+              <button
+                type="button"
+                onClick={() => openWorkLogger('task', project.id)}
+                className="text-primary hover:bg-primary/10 inline-flex min-h-10 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium"
+              >
+                <Plus className="size-3.5" aria-hidden />
+                Add task
+              </button>
+            ) : null}
             <button
               ref={closeButtonRef}
               type="button"

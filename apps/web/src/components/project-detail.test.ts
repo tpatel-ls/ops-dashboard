@@ -571,6 +571,29 @@ describe('ProjectDetail header', () => {
   });
 });
 
+describe('ProjectDetail header Add task', () => {
+  const base = { id: 'p-1', name: 'Launch', kind: 'project', milestones: [], checklists: [] };
+
+  it('opens the work logger on an active project', () => {
+    const project = { ...base, status: 'active' } as unknown as Project;
+    render(createElement(ProjectDetail, { project, onClose: () => {}, domains: [] }));
+
+    expect(screen.getByRole('button', { name: 'Add task' })).toBeTruthy();
+  });
+
+  it.each(['done', 'archived'])(
+    'is not offered on a %s project, whose tasks the logger would leave unlinked',
+    async (status) => {
+      const project = { ...base, status } as unknown as Project;
+      render(createElement(ProjectDetail, { project, onClose: () => {}, domains: [] }));
+
+      // The Tasks section still adds tasks to the project itself.
+      expect(await screen.findByRole('textbox', { name: 'Add task to Launch' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Add task' })).toBeNull();
+    },
+  );
+});
+
 describe('add forms inside the project panel focus', () => {
   it('return focus to their add button so it does not leave the dialog', () => {
     const project = {
