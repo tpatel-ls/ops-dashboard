@@ -46,6 +46,7 @@ import { ProjectDetail } from '@/components/project-detail';
 import { cn } from '@ops-dashboard/ui';
 import {
   compareProjects,
+  isActiveProject,
   matchesProjectSearch,
   projectIsSlipping,
   type ProjectSort,
@@ -465,27 +466,31 @@ function ProjectCard({
           ) : null}
         </div>
       </button>
-      {/* Every card has these two actions, so name the project they act on. */}
-      <div className="hairline grid grid-cols-2 border-t p-1.5">
-        <button
-          type="button"
-          onClick={onAddTask}
-          className="text-primary hover:bg-primary/10 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors"
-        >
-          <Plus className="size-3.5" aria-hidden />
-          Add task
-          <span className="sr-only"> for {project.name}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onLogProgress}
-          className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors"
-        >
-          <Timer className="size-3.5" aria-hidden />
-          Log progress
-          <span className="sr-only"> for {project.name}</span>
-        </button>
-      </div>
+      {/* Every card has these two actions, so name the project they act on.
+          The work logger lists active projects only, so on a done project
+          they saved a task with no project or asked to choose one. */}
+      {isActiveProject(project) ? (
+        <div className="hairline grid grid-cols-2 border-t p-1.5">
+          <button
+            type="button"
+            onClick={onAddTask}
+            className="text-primary hover:bg-primary/10 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors"
+          >
+            <Plus className="size-3.5" aria-hidden />
+            Add task
+            <span className="sr-only"> for {project.name}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onLogProgress}
+            className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-medium transition-colors"
+          >
+            <Timer className="size-3.5" aria-hidden />
+            Log progress
+            <span className="sr-only"> for {project.name}</span>
+          </button>
+        </div>
+      ) : null}
     </article>
   );
 }

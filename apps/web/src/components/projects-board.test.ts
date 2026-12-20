@@ -155,6 +155,19 @@ describe('ProjectsBoard', () => {
     expect(screen.getByRole('button', { name: 'Log progress for Borealis' })).toBeTruthy();
   });
 
+  it('offers no logger actions on a done project, which the logger does not list', async () => {
+    projects = [
+      { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },
+      { id: 'p2', name: 'Borealis', kind: 'project', status: 'done' },
+    ];
+    render(createElement(ProjectsBoard));
+    await screen.findByText('Borealis');
+
+    expect(screen.getByRole('button', { name: 'Add task for Atlas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add task for Borealis' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Log progress for Borealis' })).toBeNull();
+  });
+
   it('leaves archived domains out of the new project form', async () => {
     domains = [
       { id: 'work', name: 'Work' },
