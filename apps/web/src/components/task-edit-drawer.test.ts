@@ -32,6 +32,10 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   }),
 }));
 vi.mock('@/lib/use-media-query', () => ({ useMediaQuery: () => false }));
+vi.mock('@/lib/notifications', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/notifications')>()),
+  cancelReminder: vi.fn(),
+}));
 vi.mock('@/lib/tasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/tasks')>()),
   setChecklist: vi.fn(),
@@ -43,6 +47,7 @@ vi.mock('@/lib/tasks', async (importOriginal) => ({
 const { DeleteTaskButton, TaskEditDrawer } = await import('./task-edit-drawer');
 const { updateTask } = await import('@/lib/tasks');
 const { useAppStore } = await import('@/lib/app-store');
+const { cancelReminder } = await import('@/lib/notifications');
 
 afterEach(() => {
   cleanup();
@@ -257,6 +262,57 @@ describe('TaskEditDrawer reminders', () => {
       await screen.findByRole('button', { name: 'Cancel reminder: Tue 10 Nov 09:00' }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel reminder: Wed 11 Nov 14:30' })).toBeTruthy();
+  });
+
+  function taskWithOneReminder(): Task {
+    return {
+      id: 'task-1',
+      title: 'Ship it',
+      status: 'todo',
+      reminders: [
+        {
+          id: 'r1',
+          taskId: 'task-1',
+          delivered: false,
+          triggerAt: new Date('2026-11-10T09:00:00').toISOString(),
+        },
+      ],
+    } as unknown as Task;
+  }
+
+  it('keeps a reminder scheduled when taking it off the task fails', async () => {
+    vi.mocked(updateTask).mockRejectedValueOnce(new Error('Task reminders must be valid.'));
+    vi.mocked(cancelReminder).mockClear();
+    liveTask = taskWithOneReminder();
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const cancel = await screen.findByRole('button', { name: 'Cancel reminder: Tue 10 Nov 09:00' });
+    await act(async () => fireEvent.click(cancel));
+
+    expect(updateTask).toHaveBeenLastCalledWith('task-1', { reminders: [] });
+    expect(cancelReminder).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save that change. Task reminders must be valid.',
+    );
+  });
+
+  it('says so when a removed reminder could not be unscheduled', async () => {
+    vi.mocked(updateTask).mockResolvedValueOnce(undefined);
+    vi.mocked(cancelReminder).mockRejectedValueOnce(
+      new DOMException('closed', 'DatabaseClosedError'),
+    );
+    liveTask = taskWithOneReminder();
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const cancel = await screen.findByRole('button', { name: 'Cancel reminder: Tue 10 Nov 09:00' });
+    await act(async () => fireEvent.click(cancel));
+
+    expect(cancelReminder).toHaveBeenCalledWith('r1');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Removed the reminder, but it may still go off on this device.',
+    );
   });
 });
 
