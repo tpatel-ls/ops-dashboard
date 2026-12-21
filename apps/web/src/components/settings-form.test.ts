@@ -11,8 +11,9 @@ const downloadJson = vi.fn();
 
 vi.mock('./theme-provider', () => ({ useTheme: () => ({ theme: 'system', setTheme: vi.fn() }) }));
 const requestNotifications = vi.hoisted(() => vi.fn<() => Promise<string>>());
+const permission = vi.hoisted(() => ({ value: 'default' }));
 vi.mock('@/lib/notifications', () => ({
-  notificationPermission: () => 'default',
+  notificationPermission: () => permission.value,
   requestNotifications,
 }));
 vi.mock('@/lib/export', () => ({
@@ -173,8 +174,21 @@ describe('SettingsForm reminders', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Request permission' }));
 
     expect(await screen.findByText(/Notifications are blocked for this site\./)).toBeTruthy();
-    expect(screen.getByText('Permission: denied')).toBeTruthy();
+    expect(screen.getByText('Notifications blocked')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Request permission' })).toBeNull();
+  });
+
+  it('says why reminders will not go off in a browser without notifications', async () => {
+    permission.value = 'unsupported';
+    try {
+      render(createElement(SettingsForm));
+
+      expect(await screen.findByText('Notifications not available')).toBeTruthy();
+      expect(screen.getByText(/This browser cannot show notifications/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Request permission' })).toBeNull();
+    } finally {
+      permission.value = 'default';
+    }
   });
 });
 
