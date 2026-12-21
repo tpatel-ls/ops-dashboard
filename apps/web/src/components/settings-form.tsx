@@ -26,6 +26,15 @@ import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { LoadingStatus } from '@/components/loading-status';
 import { saveErrorMessage } from '@/lib/save-error';
 
+// The raw browser values ("default", "unsupported") meant nothing to a reader,
+// and an unsupported browser got no word on why reminders would not go off.
+const PERMISSION_LABEL: Record<PermissionState, string> = {
+  granted: 'Notifications allowed',
+  default: 'Notifications not allowed yet',
+  denied: 'Notifications blocked',
+  unsupported: 'Notifications not available',
+};
+
 export function SettingsForm() {
   const { theme, setTheme } = useTheme();
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -329,7 +338,7 @@ export function SettingsForm() {
                       : 'var(--color-warning)',
               }}
             />
-            Permission: {perm}
+            {PERMISSION_LABEL[perm]}
           </span>
           {perm === 'denied' ? (
             // Browsers do not prompt again once permission is denied, so a
@@ -338,7 +347,11 @@ export function SettingsForm() {
               Notifications are blocked for this site. Allow them in your browser&apos;s site
               settings to get reminders.
             </p>
-          ) : perm !== 'granted' && perm !== 'unsupported' ? (
+          ) : perm === 'unsupported' ? (
+            <p className="text-muted-foreground text-xs">
+              This browser cannot show notifications, so reminders will not go off on this device.
+            </p>
+          ) : perm !== 'granted' ? (
             <button
               type="button"
               onClick={async () => setPerm(await requestNotifications())}
