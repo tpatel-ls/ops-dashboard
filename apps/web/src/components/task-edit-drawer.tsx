@@ -30,7 +30,7 @@ import {
   softDeleteTask,
   updateTask,
 } from '@/lib/tasks';
-import { cancelReminder, scheduleReminder } from '@/lib/notifications';
+import { cancelReminder, notificationPermission, scheduleReminder } from '@/lib/notifications';
 import { routedTag } from '@/lib/brain-dump-result';
 import { timeBlockOnDay } from '@/lib/task-dates';
 import {
@@ -236,6 +236,10 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
   // A reminder that has gone off stays in the task's list (the ticker marks
   // only its own scheduled copy delivered), so tell it apart from one to come.
   const now = useNow();
+  // The ticker fires nothing without notification permission, so a reminder
+  // added here would silently never go off. Read once per open drawer: the
+  // drawer is only rendered in the browser, after a task was picked.
+  const [permission] = useState(notificationPermission);
 
   // Every field saves as it changes, and `updateTask` throws on input it
   // rejects (an end time before the start, text past its length limit).
@@ -602,6 +606,13 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
 
           <Section title="Reminders" icon={<Bell className="size-3.5" />}>
             <div className="flex flex-col gap-1.5">
+              {permission === 'granted' ? null : (
+                <p className="text-muted-foreground text-xs">
+                  {permission === 'unsupported'
+                    ? 'This browser cannot show notifications, so reminders will not go off here.'
+                    : 'Notifications are off on this device, so reminders will not go off here. Turn them on in Settings.'}
+                </p>
+              )}
               {reminders.map((r) => (
                 <div
                   key={r.id}

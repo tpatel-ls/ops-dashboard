@@ -299,6 +299,43 @@ describe('TaskEditDrawer reminders', () => {
     }
   });
 
+  it('says reminders will not go off while notifications are not allowed', async () => {
+    vi.stubGlobal('Notification', { permission: 'default' });
+    try {
+      liveTask = {
+        id: 'task-1',
+        title: 'Ship it',
+        status: 'todo',
+        reminders: [],
+      } as unknown as Task;
+      useAppStore.setState({ editTaskId: 'task-1' });
+      render(createElement(TaskEditDrawer));
+      expect(
+        await screen.findByText(
+          'Notifications are off on this device, so reminders will not go off here. Turn them on in Settings.',
+        ),
+      ).toBeTruthy();
+      cleanup();
+
+      vi.stubGlobal('Notification', undefined);
+      Reflect.deleteProperty(window, 'Notification');
+      render(createElement(TaskEditDrawer));
+      expect(
+        await screen.findByText(
+          'This browser cannot show notifications, so reminders will not go off here.',
+        ),
+      ).toBeTruthy();
+      cleanup();
+
+      vi.stubGlobal('Notification', { permission: 'granted' });
+      render(createElement(TaskEditDrawer));
+      await screen.findByLabelText('Reminder date and time');
+      expect(screen.queryByText(/Notifications are off/)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   function taskWithOneReminder(): Task {
     return {
       id: 'task-1',
