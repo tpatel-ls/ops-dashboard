@@ -50,7 +50,27 @@ describe('requestNotifications', () => {
 describe('scheduleReminder', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-08-01T12:00:00.000Z'));
     mocks.tasks.get.mockResolvedValue({ id: 'task-1', title: 'Call customer', status: 'todo' });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['2026-08-01T11:59:00.000Z', '2026-08-01T12:00:00.000Z'])(
+    'rejects a time that has already come: %s',
+    async (triggerAt) => {
+      await expect(scheduleReminder('task-1', triggerAt)).rejects.toThrow(
+        'Reminder time must be in the future',
+      );
+      expect(mocks.reminders.put).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts a time a minute from now', async () => {
+    await expect(scheduleReminder('task-1', '2026-08-01T12:01:00.000Z')).resolves.toMatchObject({
+      triggerAt: '2026-08-01T12:01:00.000Z',
+    });
   });
 
   it.each(['', 'not-a-date'])('rejects an invalid trigger time: %s', async (triggerAt) => {

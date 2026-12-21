@@ -54,6 +54,13 @@ export async function scheduleReminder(taskId: string, triggerAt: string): Promi
   if (!task || task.deletedAt || task.status === 'done' || task.status === 'archived') {
     throw new Error('Task is not available for reminders.');
   }
+  // The drawer's datetime-local field accepts any time, and a reminder set for
+  // a moment that has already passed was due at once, so it fired on the next
+  // check (within 30 seconds) instead of when the user meant, usually a slip
+  // of the day or the AM/PM.
+  if (Date.parse(fields.triggerAt) <= Date.now()) {
+    throw new Error('Reminder time must be in the future.');
+  }
   const reminder: Reminder = {
     id: newId(),
     ...fields,
