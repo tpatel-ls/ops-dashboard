@@ -607,10 +607,23 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   <button
                     type="button"
                     onClick={async () => {
-                      await cancelReminder(r.id);
-                      save({
-                        reminders: reminders.filter((x) => x.id !== r.id),
-                      });
+                      // Take it off the task first. Deleting the scheduled
+                      // reminder first and then failing the save left one
+                      // still listed that would never fire, and a failed
+                      // delete was an unhandled rejection with nothing said.
+                      if (!(await save({ reminders: reminders.filter((x) => x.id !== r.id) }))) {
+                        return;
+                      }
+                      try {
+                        await cancelReminder(r.id);
+                      } catch (err) {
+                        setSaveError(
+                          saveErrorMessage(
+                            'Removed the reminder, but it may still go off on this device.',
+                            err,
+                          ),
+                        );
+                      }
                     }}
                     className="text-subtle-foreground hover:text-destructive"
                     aria-label={`Cancel reminder: ${taskReminderLabel(r.triggerAt)}`}
