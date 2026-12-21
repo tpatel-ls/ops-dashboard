@@ -264,6 +264,41 @@ describe('TaskEditDrawer reminders', () => {
     expect(screen.getByRole('button', { name: 'Cancel reminder: Wed 11 Nov 14:30' })).toBeTruthy();
   });
 
+  it('marks a reminder whose time has passed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-10T12:00:00'));
+    try {
+      liveTask = {
+        id: 'task-1',
+        title: 'Ship it',
+        status: 'todo',
+        reminders: [
+          {
+            id: 'r1',
+            taskId: 'task-1',
+            delivered: false,
+            triggerAt: new Date('2026-11-10T09:00:00').toISOString(),
+          },
+          {
+            id: 'r2',
+            taskId: 'task-1',
+            delivered: false,
+            triggerAt: new Date('2026-11-11T14:30:00').toISOString(),
+          },
+        ],
+      } as unknown as Task;
+      useAppStore.setState({ editTaskId: 'task-1' });
+      render(createElement(TaskEditDrawer));
+
+      const past = await screen.findByRole('button', { name: 'Cancel reminder: Tue 10 Nov 09:00' });
+      const upcoming = screen.getByRole('button', { name: 'Cancel reminder: Wed 11 Nov 14:30' });
+      expect(past.parentElement?.textContent).toBe('Tue 10 Nov 09:00 (past)');
+      expect(upcoming.parentElement?.textContent).toBe('Wed 11 Nov 14:30');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   function taskWithOneReminder(): Task {
     return {
       id: 'task-1',

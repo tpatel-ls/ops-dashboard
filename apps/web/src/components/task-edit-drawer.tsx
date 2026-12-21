@@ -44,6 +44,7 @@ import {
 import { safeTaskTags } from '@/lib/task-query';
 import { linkOptions } from '@/lib/link-options';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useNow } from '@/lib/use-now';
 import { useToday } from '@/lib/use-today';
 import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
@@ -232,6 +233,9 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
   // The quick dates follow the clock: computed at render, a drawer left open
   // past midnight filed "Today" under yesterday and marked the wrong button.
   const today = useToday();
+  // A reminder that has gone off stays in the task's list (the ticker marks
+  // only its own scheduled copy delivered), so tell it apart from one to come.
+  const now = useNow();
 
   // Every field saves as it changes, and `updateTask` throws on input it
   // rejects (an end time before the start, text past its length limit).
@@ -603,7 +607,12 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   key={r.id}
                   className="border-hairline bg-input flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs"
                 >
-                  <span className="font-mono">{taskReminderLabel(r.triggerAt)}</span>
+                  <span className="font-mono">
+                    {taskReminderLabel(r.triggerAt)}
+                    {Date.parse(r.triggerAt) <= now.getTime() ? (
+                      <span className="text-subtle-foreground font-sans"> (past)</span>
+                    ) : null}
+                  </span>
                   <button
                     type="button"
                     onClick={async () => {
