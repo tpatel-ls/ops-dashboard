@@ -523,10 +523,20 @@ function recurrenceAnchor(task: Task): number | undefined {
   return Number.isFinite(timestamp) ? timestamp : undefined;
 }
 
+/**
+ * The previous occurrence's reminders, shifted onto the next one.
+ *
+ * Completing an overdue occurrence projects the next one from its own day,
+ * which can still be in the past, and a reminder carried onto it was already
+ * due, so it went off within seconds of the user ticking the task off. A
+ * shifted time that has passed is kept on the task, so later occurrences
+ * still carry it forward, but is stored as delivered so it never fires.
+ */
 export function projectRecurringReminders(
   previous: Task,
   projected: Task,
   taskId: string,
+  now: Date = new Date(),
 ): Reminder[] {
   const previousAnchor = recurrenceAnchor(previous);
   const nextAnchor = recurrenceAnchor(projected);
@@ -544,7 +554,7 @@ export function projectRecurringReminders(
         id: newId(),
         taskId,
         triggerAt: shiftedTrigger.toISOString(),
-        delivered: false,
+        delivered: shiftedTrigger.getTime() <= now.getTime(),
       },
     ];
   });

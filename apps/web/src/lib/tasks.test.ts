@@ -740,8 +740,14 @@ describe('setTaskStatus', () => {
       deviceId: 'device-original',
     } satisfies Task);
     mocks.last.mockResolvedValue({ order: 1 });
-
-    await setTaskStatus('task-1', 'done');
+    // Completed on its own day, so the next reminder is still to come.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-08-01T14:00:00.000Z'));
+    try {
+      await setTaskStatus('task-1', 'done');
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(mocks.bulkPutReminders).toHaveBeenCalledWith([
       expect.objectContaining({
@@ -862,8 +868,33 @@ describe('projectRecurringReminders', () => {
     } as Task;
     const projected = { scheduledFor: '2026-08-03' } as Task;
 
-    expect(projectRecurringReminders(previous, projected, 'task-new')).toMatchObject([
+    expect(
+      projectRecurringReminders(previous, projected, 'task-new', new Date(2026, 7, 1, 12)),
+    ).toMatchObject([
       { taskId: 'task-new', triggerAt: new Date(2026, 7, 3, 8).toISOString(), delivered: false },
+    ]);
+  });
+
+  it('keeps a reminder that lands in the past but does not let it fire', () => {
+    const previous = {
+      scheduledFor: '2026-08-01',
+      reminders: [
+        {
+          id: 'reminder-old',
+          taskId: 'task-old',
+          triggerAt: new Date(2026, 7, 1, 9).toISOString(),
+          delivered: false,
+        },
+      ],
+    } as Task;
+    // A daily task completed on the 5th, four days late: the next occurrence
+    // is the 2nd, so its 9:00 reminder has already passed.
+    const projected = { scheduledFor: '2026-08-02' } as Task;
+
+    expect(
+      projectRecurringReminders(previous, projected, 'task-new', new Date(2026, 7, 5, 18)),
+    ).toMatchObject([
+      { taskId: 'task-new', triggerAt: new Date(2026, 7, 2, 9).toISOString(), delivered: true },
     ]);
   });
 
