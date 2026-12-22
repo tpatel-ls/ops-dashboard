@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from '@ops-dashboard/core';
+import { getDb, todayIso } from '@ops-dashboard/core';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
 import { ViewShell } from '@/components/view-shell';
 import { ChatPanel } from '@/components/chat-panel';
@@ -66,7 +66,9 @@ export default function AskPage() {
     const restoreQuestion = () => setInput((current) => current || question);
 
     // Build context from Dexie data
-    const context = data ? buildWorkContext(data) : '(No local data available yet.)';
+    const context = data
+      ? buildWorkContext({ ...data, today: todayIso() })
+      : '(No local data available yet.)';
 
     try {
       const res = await fetchWithTimeout('/api/chat', {
