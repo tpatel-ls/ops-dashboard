@@ -4,9 +4,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('dexie-react-hooks', () => ({
-  useLiveQuery: () => ({ organizations: [], projects: [] }),
+const live = vi.hoisted(() => ({
+  data: { organizations: [] as unknown[], projects: [] as unknown[] },
 }));
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => live.data }));
 vi.mock('@/lib/use-voice-input', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/use-voice-input')>()),
   useVoiceInput: () => ({
@@ -37,6 +38,8 @@ afterEach(() => {
   createOrganization.mockReset();
   addTask.mockReset();
   useAppStore.setState({ workLoggerOpen: false });
+  live.data = { organizations: [], projects: [] };
+  window.localStorage.clear();
 });
 
 describe('WorkLoggerDialog task priority', () => {
@@ -104,6 +107,34 @@ describe('WorkLoggerDialog new organization', () => {
     await act(async () => finish({ id: 'org-1', name: 'Acme' }));
 
     expect(createOrganization).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('WorkLoggerDialog live updates while open', () => {
+  it('keeps the typed task when a new organization reaches the live query', async () => {
+    const project = { id: 'p1', name: 'Website', status: 'active', kind: 'project' };
+    live.data = { organizations: [], projects: [project] };
+    // The last task went to this project, so the logger opens with it selected.
+    window.localStorage.setItem('ops:last-task-destination', 'personal');
+    window.localStorage.setItem('ops:last-task-project', 'p1');
+    const org = { id: 'org-1', name: 'Acme', color: '#123456' };
+    createOrganization.mockResolvedValue(org);
+    useAppStore.getState().openWorkLogger('task');
+    const view = render(createElement(WorkLoggerDialog));
+
+    fireEvent.change(screen.getByLabelText('Task'), { target: { value: 'Send the proposal' } });
+    fireEvent.click(screen.getByRole('button', { name: /Website.*Change/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add org' }));
+    const field = screen.getByLabelText('Organization name');
+    fireEvent.change(field, { target: { value: 'Acme' } });
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Enter' });
+    });
+    live.data = { organizations: [org], projects: [project] };
+    view.rerender(createElement(WorkLoggerDialog));
+
+    expect((screen.getByLabelText('Task') as HTMLTextAreaElement).value).toBe('Send the proposal');
+    expect(screen.getByRole('button', { name: 'Acme' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 
