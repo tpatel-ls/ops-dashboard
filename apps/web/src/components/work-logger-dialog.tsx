@@ -140,7 +140,11 @@ export function WorkLoggerDialog() {
 
   return (
     <WorkLoggerPanel
-      key={`${launchMode}:${initialProject?.id ?? 'none'}`}
+      // Key on what opened the logger, not on the preselected project. That is
+      // recomputed from the last-used destination on every live-query update, so
+      // adding an organization (or a sync, after switching destination) changed
+      // the key and remounted the panel, discarding everything typed so far.
+      key={`${launchMode}:${launchProjectId ?? 'none'}`}
       launchMode={launchMode}
       launchProjectId={initialProject?.id ?? null}
       initialDestination={initialDestination}
