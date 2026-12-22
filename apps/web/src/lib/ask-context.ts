@@ -1,6 +1,6 @@
 import type { Domain, Organization, Project, Task } from '@ops-dashboard/core';
 import { localDay } from '@ops-dashboard/core';
-import { safeTaskTags } from './task-query';
+import { compareTasks, safeTaskTags } from './task-query';
 
 /**
  * The most characters `/api/chat` reads from a question. The field stops at
@@ -11,6 +11,8 @@ import { safeTaskTags } from './task-query';
 export const MAX_CHAT_QUESTION_LENGTH = 4_000;
 
 const MAX_CONTEXT = 50_000;
+// Room kept for the line that counts the tasks left out.
+const OMITTED_NOTE_RESERVE = 100;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]+/g;
 
 function contextText(value: unknown, maxLength?: number): string {
@@ -99,12 +101,15 @@ export function buildWorkContext({
     lines.push('');
   }
 
-  const openTasks = tasks.filter(
-    (task) => !task.deletedAt && task.status !== 'done' && task.status !== 'archived',
-  );
+  // Dated and high-priority tasks first, so a list too long to send loses its
+  // least pressing end rather than whichever tasks were created last.
+  const openTasks = tasks
+    .filter((task) => !task.deletedAt && task.status !== 'done' && task.status !== 'archived')
+    .sort(compareTasks);
   if (openTasks.length > 0) {
     lines.push('=== OPEN TASKS ===');
-    for (const task of openTasks) {
+    let used = Array.from(lines.join('\n')).length;
+    for (const [index, task] of openTasks.entries()) {
       const project = task.projectId ? projectMap.get(task.projectId) : undefined;
       const organization = task.orgId
         ? organizationMap.get(task.orgId)
@@ -132,7 +137,16 @@ export function buildWorkContext({
       if (domain) parts.push(`domain:${contextText(domain.name)}`);
       const tags = safeTaskTags(task.tags);
       if (tags.length > 0) parts.push(`tags:${tags.map((tag) => contextText(tag)).join(',')}`);
-      lines.push(`- ${parts.join(' | ')}`);
+      const line = `- ${parts.join(' | ')}`;
+      used += Array.from(line).length + 1;
+      // Stop on a whole line and say how many are missing. The prompt answers
+      // from this block only, so a silent cut read as the complete list.
+      if (index > 0 && used > MAX_CONTEXT - OMITTED_NOTE_RESERVE) {
+        const omitted = openTasks.length - index;
+        lines.push(`(${omitted} of ${openTasks.length} open tasks not shown: list too long)`);
+        break;
+      }
+      lines.push(line);
     }
   }
 
