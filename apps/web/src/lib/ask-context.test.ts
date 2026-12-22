@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Domain, Organization, Project, Task } from '@ops-dashboard/core';
-import { buildWorkContext } from './ask-context';
+import { buildWorkContext as buildContext } from './ask-context';
+
+const today = '2026-08-20';
+const buildWorkContext = (input: Omit<Parameters<typeof buildContext>[0], 'today'>) =>
+  buildContext({ ...input, today });
 
 // `String.prototype.isWellFormed` is newer than this project's lib target, so
 // check for an unpaired surrogate directly.
@@ -43,6 +47,12 @@ describe('buildWorkContext', () => {
     expect(context).toContain('domain:Sales');
     expect(context).toContain('Make blue texting airtight');
     expect(context).not.toContain('Finished task');
+  });
+
+  it('names the current local day so relative questions can be answered', () => {
+    const context = buildWorkContext({ tasks, projects, domains, organizations });
+
+    expect(context.split('\n')[0]).toBe('TODAY: 2026-08-20 (Thursday)');
   });
 
   it('does not expose unavailable relationship names through open tasks', () => {

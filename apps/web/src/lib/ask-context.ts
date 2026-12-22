@@ -19,18 +19,27 @@ function contextText(value: unknown, maxLength?: number): string {
   return maxLength === undefined ? normalized : Array.from(normalized).slice(0, maxLength).join('');
 }
 
+function weekdayName(day: string): string {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date(`${day}T12:00:00`));
+}
+
 export function buildWorkContext({
   tasks,
   projects,
   domains,
   organizations,
+  today,
 }: {
   tasks: Task[];
   projects: Project[];
   domains: Domain[];
   organizations: Organization[];
+  /** The user's local calendar day, YYYY-MM-DD. */
+  today: string;
 }): string {
-  const lines: string[] = [];
+  // Tasks carry absolute days and the model has no clock, so without this it
+  // could only guess what "overdue" or "this week" means.
+  const lines: string[] = [`TODAY: ${today} (${weekdayName(today)})`, ''];
 
   const activeOrganizations = organizations.filter(
     (organization) => !organization.deletedAt && !organization.archivedAt,
