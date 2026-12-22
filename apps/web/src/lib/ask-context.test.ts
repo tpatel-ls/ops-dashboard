@@ -230,6 +230,37 @@ describe('buildWorkContext truncation', () => {
     expect(Array.from(context)).toHaveLength(50_000);
   });
 
+  it('drops the least pressing tasks and says how many are missing', () => {
+    const undated = Array.from({ length: 1_000 }, (_, i) => ({
+      id: `undated-${i}`,
+      title: `Someday ${i} ${'x'.repeat(100)}`,
+      status: 'todo',
+      priority: 0,
+      tags: [],
+    }));
+    const overdue = {
+      id: 'overdue',
+      title: 'Pay the invoice',
+      status: 'todo',
+      priority: 0,
+      tags: [],
+      scheduledFor: '2026-08-19',
+    };
+    const context = buildWorkContext({
+      tasks: [...undated, overdue] as unknown as Task[],
+      projects: [],
+      domains: [],
+      organizations: [],
+    });
+
+    expect(Array.from(context).length).toBeLessThanOrEqual(50_000);
+    expect(context).toContain('Pay the invoice');
+    const shown = context.match(/^- \[TODO\]/gm)!.length;
+    expect(context.split('\n').at(-1)).toBe(
+      `(${1_001 - shown} of 1001 open tasks not shown: list too long)`,
+    );
+  });
+
   it('leaves a context under the bound untouched', () => {
     const context = buildWorkContext({ tasks, projects, domains, organizations });
 
