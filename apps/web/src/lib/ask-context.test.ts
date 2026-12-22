@@ -157,6 +157,18 @@ describe('buildWorkContext', () => {
     expect(context).toMatch(/Broken block \| priority/);
   });
 
+  it('keeps the project and organization of an open task whose project is finished', () => {
+    const context = buildWorkContext({
+      tasks: [{ ...tasks[0]!, orgId: undefined }],
+      projects: [{ ...projects[0]!, status: 'done' }],
+      domains,
+      organizations,
+    });
+
+    expect(context).not.toContain('=== PROJECTS ===');
+    expect(context).toContain('| organization:LSG | project:Power Dialer | domain:Sales');
+  });
+
   it('ignores malformed synced task tags while building context', () => {
     expect(() =>
       buildWorkContext({

@@ -61,7 +61,11 @@ export function buildWorkContext({
       !project.archivedAt &&
       (project.status === 'active' || project.status === 'paused'),
   );
-  const projectMap = new Map(activeProjects.map((project) => [project.id, project]));
+  // An open task can outlive its project, so names and lanes resolve through
+  // finished projects too. Only the PROJECTS section is limited to current ones.
+  const projectMap = new Map(
+    projects.filter((project) => !project.deletedAt).map((project) => [project.id, project]),
+  );
   const domainMap = new Map(activeDomains.map((domain) => [domain.id, domain]));
   const organizationMap = new Map(
     activeOrganizations.map((organization) => [organization.id, organization]),
