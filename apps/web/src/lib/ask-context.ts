@@ -19,6 +19,16 @@ function contextText(value: unknown, maxLength?: number): string {
   return maxLength === undefined ? normalized : Array.from(normalized).slice(0, maxLength).join('');
 }
 
+/** A stored instant as the user's local day and 24-hour time. */
+function localDateTime(value: string | undefined): string | undefined {
+  const day = localDay(value);
+  // A date-only value has no time, and Date would read it as UTC midnight.
+  if (!day || day === value) return day;
+  const at = new Date(value!);
+  const clock = [at.getHours(), at.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+  return `${day} ${clock}`;
+}
+
 function weekdayName(day: string): string {
   return new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(new Date(`${day}T12:00:00`));
 }
@@ -108,6 +118,10 @@ export function buildWorkContext({
       const scheduledDay = localDay(task.scheduledFor);
       if (dueDay) parts.push(`due:${dueDay}`);
       if (scheduledDay) parts.push(`scheduled:${scheduledDay}`);
+      const start = localDateTime(task.startAt);
+      const end = localDateTime(task.endAt);
+      if (start) parts.push(`starts:${start}`);
+      if (end) parts.push(`ends:${end}`);
       if (task.priority > 0) parts.push(`priority:${task.priority}`);
       if (organization) parts.push(`organization:${contextText(organization.name)}`);
       if (project) parts.push(`project:${contextText(project.name)}`);
