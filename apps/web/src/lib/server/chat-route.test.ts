@@ -41,6 +41,24 @@ describe('chat API response', () => {
     });
   });
 
+  it('says when the answer was cut off at the token limit', async () => {
+    mocks.create.mockResolvedValue({
+      stop_reason: 'max_tokens',
+      content: [{ type: 'text', text: 'Overdue: Ship spec, Call' }],
+    });
+
+    const response = await POST(
+      new Request('https://dashboard.example/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ question: 'What is overdue?' }),
+      }),
+    );
+
+    const { answer } = (await response.json()) as { answer: string };
+    expect(answer).toMatch(/^Overdue: Ship spec, Call\n\n.*reached its length limit/);
+  });
+
   it('rejects provider responses containing only blank text', async () => {
     mocks.create.mockResolvedValue({ content: [{ type: 'text', text: '   ' }] });
 
