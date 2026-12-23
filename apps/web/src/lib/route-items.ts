@@ -63,10 +63,13 @@ interface RouteContext {
  * Inbox audit trail and an undo closure that soft-deletes what was created.
  * When the AI is unreachable, every non-empty line becomes a task (NL date
  * parsing still applies) and results are flagged aiOffline.
+ * `onFailed` gets the text of each item that could not be saved, so a caller
+ * that clears its input can hand those back.
  */
 export async function processBrainDump(
   raw: string,
   source: CaptureSource,
+  onFailed: (text: string) => void = () => {},
 ): Promise<RoutedResult[]> {
   const text = raw.trim();
   if (!text) return [];
@@ -91,12 +94,16 @@ export async function processBrainDump(
   // dump goes up in pieces; otherwise everything past the limit was dropped.
   const results: RoutedResult[] = [];
   for (const chunk of brainDumpChunks(text)) {
-    results.push(...(await processBrainDumpChunk(chunk, ctx)));
+    results.push(...(await processBrainDumpChunk(chunk, ctx, onFailed)));
   }
   return results;
 }
 
-async function processBrainDumpChunk(text: string, ctx: RouteContext): Promise<RoutedResult[]> {
+async function processBrainDumpChunk(
+  text: string,
+  ctx: RouteContext,
+  onFailed: (text: string) => void,
+): Promise<RoutedResult[]> {
   let drafts: RoutedItemDraft[] | null = null;
   try {
     const res = await fetchWithTimeout('/api/braindump', {
@@ -117,7 +124,7 @@ async function processBrainDumpChunk(text: string, ctx: RouteContext): Promise<R
     /* network error / offline -> fallback below */
   }
 
-  if (!drafts) return fallbackToTasks(text, ctx.source);
+  if (!drafts) return fallbackToTasks(text, ctx.source, onFailed);
 
   const results: RoutedResult[] = [];
   for (const draft of drafts) {
@@ -126,6 +133,7 @@ async function processBrainDumpChunk(text: string, ctx: RouteContext): Promise<R
       results.push(await routeItem(draft, ctx));
     } catch (err) {
       console.error('[route-items] failed to route an item:', err);
+      onFailed(draftText(draft));
     }
   }
   // A valid AI response means the network path worked. If every individual
@@ -133,6 +141,14 @@ async function processBrainDumpChunk(text: string, ctx: RouteContext): Promise<R
   // offline fallback: an item may have been written before a later routing
   // step failed, and replaying it can create duplicates.
   return results;
+}
+
+/** One line holding what the user said about an item, ready to route again. */
+function draftText(draft: RoutedItemDraft): string {
+  return [draft.title, draft.dueText, draft.notes]
+    .map((part) => part?.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ');
 }
 
 export function acceptedBrainDumpItems(
@@ -339,7 +355,11 @@ async function routeQuote(
 }
 
 /** AI unreachable: every non-empty line becomes a task; NL parsing still works. */
-async function fallbackToTasks(text: string, source: CaptureSource): Promise<RoutedResult[]> {
+async function fallbackToTasks(
+  text: string,
+  source: CaptureSource,
+  onFailed: (text: string) => void,
+): Promise<RoutedResult[]> {
   const lines = fallbackCaptureLines(text);
   const results: RoutedResult[] = [];
   for (const line of lines) {
@@ -364,6 +384,7 @@ async function fallbackToTasks(text: string, source: CaptureSource): Promise<Rou
       });
     } catch (err) {
       console.error('[route-items] failed to save an offline line:', err);
+      onFailed(line);
     }
   }
   return results;
