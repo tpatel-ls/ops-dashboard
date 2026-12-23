@@ -20,6 +20,10 @@ describe('journalExtractErrorMessage', () => {
     expect(journalExtractErrorMessage(400, 'invalid-image')).toContain('could not be read');
   });
 
+  it('says when the entry was too long to come back whole', () => {
+    expect(journalExtractErrorMessage(200, 'truncated')).toContain('too long');
+  });
+
   it('falls back to the generic message for other failures', () => {
     expect(journalExtractErrorMessage(200, 'error')).toBe(
       'Something went wrong. You can still write your entry below.',

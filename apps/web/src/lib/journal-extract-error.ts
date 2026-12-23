@@ -37,5 +37,8 @@ export function journalExtractErrorMessage(status: number, reason: unknown): str
   if (reason === 'invalid-image') {
     return 'That file could not be read as an image. Try another photo, or write your entry below.';
   }
+  if (reason === 'truncated') {
+    return 'This entry is too long for AI analysis to return in full. You can still write your entry below.';
+  }
   return GENERIC;
 }

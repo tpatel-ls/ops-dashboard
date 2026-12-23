@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_JOURNAL_EXTRACT_TEXT_LENGTH } from '@/lib/journal-extract-error';
 import { MAX_JOURNAL_IMAGE_BYTES } from './journal-image';
 
 const mocks = vi.hoisted(() => ({ create: vi.fn(), configured: true }));
@@ -93,5 +94,32 @@ describe('journal extract API', () => {
       },
       { type: 'text', text: 'Morning' },
     ]);
+  });
+
+  it('refuses a reply cut off at the token limit instead of returning part of the entry', async () => {
+    mocks.create.mockResolvedValue({
+      stop_reason: 'max_tokens',
+      content: [
+        {
+          type: 'tool_use',
+          name: 'extract_journal',
+          input: { summary: 'A long day.', body: 'It started with' },
+        },
+      ],
+    });
+
+    const response = await POST(extractRequest({ text: 'It started with a run, then work.' }));
+
+    await expect(response.json()).resolves.toEqual({ ok: false, reason: 'truncated' });
+  });
+
+  it('leaves room for the longest entry it accepts to come back whole', async () => {
+    mocks.create.mockResolvedValue({ content: [] });
+
+    await POST(extractRequest({ text: 'word '.repeat(1_600) }));
+
+    // Around four characters to a token, before the summary, tags, and habits.
+    const request = mocks.create.mock.calls[0]?.[0];
+    expect(request.max_tokens).toBeGreaterThan(MAX_JOURNAL_EXTRACT_TEXT_LENGTH / 4);
   });
 });
