@@ -8,6 +8,9 @@ export const runtime = 'nodejs';
 
 const MAX_CONTEXT = 60_000;
 
+const CUT_OFF_NOTE =
+  '(This answer reached its length limit and stops here. Ask about fewer items to see the rest.)';
+
 const CHAT_SYSTEM = `You are the project intelligence assistant inside Taskify. The user is asking about their organizations, projects, domains, schedules, and open tasks.
 
 Answer using ONLY the information provided in the CONTEXT block below. Be concise and direct. If the context does not contain enough information to answer, say so honestly. Do not invent data. Format your response in plain text - no markdown headers, keep lists minimal.`;
@@ -51,7 +54,12 @@ export async function POST(req: Request): Promise<Response> {
       .trim();
     if (!answer) return NextResponse.json({ ok: false, reason: 'no-result' });
 
-    return NextResponse.json({ ok: true, answer });
+    // A list that stopped at the token limit read as the complete list.
+    const cutOff = resp.stop_reason === 'max_tokens';
+    return NextResponse.json({
+      ok: true,
+      answer: cutOff ? `${answer}\n\n${CUT_OFF_NOTE}` : answer,
+    });
   } catch (err) {
     console.error('[api/chat] error:', err);
     return NextResponse.json({ ok: false, reason: 'error' });
