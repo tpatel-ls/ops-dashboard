@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FoodLog } from '@ops-dashboard/core';
 
 const processBrainDump = vi.fn<(raw: string, source: string) => Promise<unknown[]>>();
+let voiceError: string | null = null;
 const deleteFoodLog = vi.fn(async () => {});
 const updateFoodLog = vi.fn(async () => {});
 
@@ -23,7 +24,7 @@ vi.mock('@/lib/use-voice-input', async (importOriginal) => ({
     available: false,
     listening: false,
     transcribing: false,
-    error: null,
+    error: voiceError,
     toggle: vi.fn(),
   }),
 }));
@@ -45,6 +46,7 @@ const foodLog = {
 
 afterEach(() => {
   cleanup();
+  voiceError = null;
   vi.useRealTimers();
   processBrainDump.mockReset();
   deleteFoodLog.mockClear();
@@ -141,6 +143,13 @@ describe('FoodView quick log', () => {
 
     expect(input.value).toBe('2 eggs');
     expect(screen.getByRole('status').textContent).toMatch(/Nothing was logged/);
+  });
+
+  it('says why dictation failed', () => {
+    voiceError = 'Microphone access was not available.';
+    render(createElement(FoodView));
+
+    expect(screen.getByRole('alert').textContent).toBe('Microphone access was not available.');
   });
 
   it('announces when the meal was saved as a task because the AI is offline', async () => {

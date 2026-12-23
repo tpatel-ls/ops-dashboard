@@ -103,7 +103,13 @@ export function Notepad() {
   const [pending, startTransition] = useTransition();
   const taRef = useRef<HTMLTextAreaElement>(null);
 
-  const { available, listening, transcribing, toggle } = useVoiceInput({
+  const {
+    available,
+    listening,
+    transcribing,
+    error: voiceError,
+    toggle,
+  } = useVoiceInput({
     // Append instead of auto-submitting: the user may keep talking/typing.
     onTranscript: (text) =>
       setValue((v) => (v.trim() ? `${v.replace(/\s+$/, '')}\n${text}` : text)),
@@ -242,6 +248,11 @@ export function Notepad() {
           {nothingSaved ? (
             <p role="alert" className="text-destructive px-1 text-xs">
               Nothing could be saved. Your notes are still here; try again.
+            </p>
+          ) : null}
+          {voiceError ? (
+            <p role="alert" className="text-destructive px-1 text-xs">
+              {voiceError}
             </p>
           ) : null}
           <div className="flex items-center gap-2">

@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const DRAFT_KEY = 'ops:notepad-draft';
+let voiceError: string | null = null;
 let searchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({ useSearchParams: () => searchParams }));
@@ -14,6 +15,7 @@ vi.mock('@/lib/use-voice-input', () => ({
     available: false,
     listening: false,
     transcribing: false,
+    error: voiceError,
     toggle: vi.fn(),
   }),
 }));
@@ -28,6 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  voiceError = null;
   vi.useRealTimers();
   window.localStorage.clear();
 });
@@ -150,6 +153,13 @@ describe('Notepad capture', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Work notes' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'This session' })).toBeTruthy();
+  });
+
+  it('says why dictation failed', () => {
+    voiceError = 'Microphone access was not available.';
+    render(createElement(Notepad));
+
+    expect(screen.getByRole('alert').textContent).toBe('Microphone access was not available.');
   });
 
   it('keeps the notes and says so when nothing could be saved', async () => {
