@@ -57,6 +57,34 @@ describe('processBrainDump failure recovery', () => {
     expect(mocks.addTask).not.toHaveBeenCalled();
   });
 
+  it('hands back an item that failed with its date and detail', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetchWithTimeout.mockReset();
+    mocks.fetchWithTimeout.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          items: [
+            { kind: 'task', title: 'Call supplier', dueText: 'tomorrow 2pm', notes: 'Ask for Kim' },
+            { kind: 'task', title: 'Email Sam' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockRejectedValueOnce(new Error('storage unavailable'));
+    mocks.createCapture.mockResolvedValue({ id: 'capture' });
+    mocks.addTask.mockReset();
+    mocks.addTask.mockImplementation(async (title: string) => ({ id: title, title }));
+    const failed: string[] = [];
+
+    const results = await processBrainDump('both', 'notepad', (text) => failed.push(text));
+
+    expect(results.map((result) => result.title)).toEqual(['Email Sam']);
+    expect(failed).toEqual(['Call supplier tomorrow 2pm Ask for Kim']);
+  });
+
   it('sends a dump longer than the route limit in pieces so no line is lost', async () => {
     mocks.fetchWithTimeout.mockReset();
     mocks.fetchWithTimeout.mockImplementation(
@@ -110,9 +138,13 @@ describe('processBrainDump offline', () => {
       return { id: title, title };
     });
 
-    const results = await processBrainDump('one\ntwo\nthree', 'notepad');
+    const failed: string[] = [];
+    const results = await processBrainDump('one\ntwo\nthree', 'notepad', (text) =>
+      failed.push(text),
+    );
 
     expect(results.map((result) => result.title)).toEqual(['one', 'three']);
+    expect(failed).toEqual(['two']);
   });
 });
 

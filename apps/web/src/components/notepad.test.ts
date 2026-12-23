@@ -127,7 +127,7 @@ describe('Notepad capture', () => {
       fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
     });
 
-    expect(processBrainDump).toHaveBeenCalledWith('email sam', 'notepad');
+    expect(processBrainDump).toHaveBeenCalledWith('email sam', 'notepad', expect.any(Function));
     expect(field.value).toBe('');
     expect(document.activeElement).toBe(field);
   });
@@ -174,6 +174,34 @@ describe('Notepad capture', () => {
 
     expect(field.value).toBe('email sam');
     expect(screen.getByRole('alert').textContent).toMatch(/Nothing could be saved/);
+  });
+
+  it('keeps only the items that failed when the rest were saved', async () => {
+    render(createElement(Notepad));
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Work intake');
+    vi.mocked(processBrainDump).mockImplementationOnce(async (_raw, _source, onFailed) => {
+      onFailed?.('call the vendor');
+      return [
+        {
+          captureId: 'c1',
+          kind: 'task',
+          title: 'Email Sam',
+          recordType: 'task',
+          recordId: 't1',
+          undo: async () => {},
+        },
+      ];
+    });
+
+    type('email sam\ncall the vendor');
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    });
+
+    expect(screen.getByText('Email Sam')).toBeTruthy();
+    expect(field.value).toBe('call the vendor');
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBe('call the vendor');
+    expect(screen.getByRole('alert').textContent).toMatch(/Could not save 1 item\./);
   });
 
   it('reports an undo that fails and keeps the item undoable', async () => {

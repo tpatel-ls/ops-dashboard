@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { CaptureKind } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
+import { countLabel } from '@/lib/count-label';
 import { processBrainDump } from '@/lib/route-items';
 import type { RoutedResult } from '@/lib/route-items';
 import { saveErrorMessage } from '@/lib/save-error';
@@ -98,7 +99,7 @@ export function Notepad() {
     );
   }, [sharedValue]);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
-  const [nothingSaved, setNothingSaved] = useState(false);
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
   const [undoError, setUndoError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -147,11 +148,19 @@ export function Notepad() {
     if (!text || pending) return;
     refocusAfterProcess.current = document.activeElement === taRef.current;
     startTransition(async () => {
-      const results = await processBrainDump(text, 'notepad');
+      const failed: string[] = [];
+      const results = await processBrainDump(text, 'notepad', (item) => failed.push(item));
       // An empty result means every item failed to save. The text stays in the
       // field, but without a message the button looked like it did nothing.
-      setNothingSaved(results.length === 0);
-      if (results.length === 0) return;
+      if (results.length === 0) {
+        setSaveProblem('Nothing could be saved. Your notes are still here; try again.');
+        return;
+      }
+      setSaveProblem(
+        failed.length > 0
+          ? `Could not save ${countLabel(failed.length, 'item')}. What is left is still here; try again.`
+          : null,
+      );
       const entries: FeedEntry[] = results.map((r) => ({
         type: 'item',
         id: r.captureId,
@@ -166,9 +175,12 @@ export function Notepad() {
         });
       }
       setFeed((prev) => [...entries, ...prev]);
-      setValue('');
-      setDraft('');
-      saveDraft('');
+      // Keep only what failed. Clearing everything lost those items with no
+      // sign that they were missing from the list below.
+      const remaining = failed.join('\n');
+      setValue(remaining);
+      setDraft(remaining);
+      saveDraft(remaining);
     });
   }
 
@@ -245,9 +257,9 @@ export function Notepad() {
             disabled={pending || transcribing}
             spellCheck={false}
           />
-          {nothingSaved ? (
+          {saveProblem ? (
             <p role="alert" className="text-destructive px-1 text-xs">
-              Nothing could be saved. Your notes are still here; try again.
+              {saveProblem}
             </p>
           ) : null}
           {voiceError ? (
