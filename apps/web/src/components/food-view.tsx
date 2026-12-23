@@ -201,7 +201,13 @@ function QuickLog() {
     inputRef.current?.focus();
   }, [pending]);
 
-  const { available, listening, transcribing, toggle } = useVoiceInput({
+  const {
+    available,
+    listening,
+    transcribing,
+    error: voiceError,
+    toggle,
+  } = useVoiceInput({
     onTranscript: (text) => setValue((v) => appendTranscript(v, text)),
   });
 
@@ -275,6 +281,11 @@ function QuickLog() {
           Log
         </button>
       </div>
+      {voiceError ? (
+        <p role="alert" className="text-destructive px-1 text-xs">
+          {voiceError}
+        </p>
+      ) : null}
       <div role="status" className="empty:sr-only">
         {notice ? (
           <div className="border-warning/40 bg-warning/10 text-warning flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
