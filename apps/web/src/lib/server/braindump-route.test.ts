@@ -85,6 +85,23 @@ describe('braindump API', () => {
     });
   });
 
+  it('refuses a reply cut off at the token limit instead of returning part of the dump', async () => {
+    mocks.create.mockResolvedValue({
+      stop_reason: 'max_tokens',
+      content: [
+        {
+          type: 'tool_use',
+          name: 'route_items',
+          input: { items: [{ kind: 'task', title: 'Email Sam' }] },
+        },
+      ],
+    });
+
+    const response = await POST(braindumpRequest({ text: 'email sam\ncall the vendor' }));
+
+    await expect(response.json()).resolves.toEqual({ ok: false, reason: 'truncated' });
+  });
+
   it('answers no-result when the model returns no usable items', async () => {
     mocks.create.mockResolvedValue({
       content: [{ type: 'tool_use', name: 'route_items', input: { items: [{ title: '' }] } }],
