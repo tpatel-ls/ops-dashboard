@@ -77,7 +77,9 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const resp = await client.messages.create({
       model: MODELS.vision,
-      max_tokens: 1024,
+      // The reply repeats the whole entry as `body`, and the text alone may run
+      // to 8,000 characters (about 2,000 tokens), so 1024 cut long entries off.
+      max_tokens: 4096,
       system: journalExtractionSystem(routineNames),
       tool_choice: { type: 'tool', name: 'extract_journal' },
       tools: [
@@ -118,6 +120,12 @@ export async function POST(req: Request): Promise<Response> {
       ],
       messages: [{ role: 'user', content: userContent }],
     });
+
+    // A cut-off reply can still hold a summary and the start of the body, which
+    // was shown for review as if it were the whole entry.
+    if (resp.stop_reason === 'max_tokens') {
+      return NextResponse.json({ ok: false, reason: 'truncated' });
+    }
 
     const toolUse = resp.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
     const result = normalizeJournalExtraction(toolUse?.input, routineNames);
