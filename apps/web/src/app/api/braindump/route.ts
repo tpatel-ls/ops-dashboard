@@ -159,6 +159,13 @@ export async function POST(req: Request): Promise<Response> {
       messages: [{ role: 'user', content: `${contextLines}\n\nCapture:\n${text}` }],
     });
 
+    // A reply that stops at the token limit holds only the first part of the
+    // dump. Accepting it filed those items while the notepad cleared the whole
+    // text, so the rest was lost. Refuse it, and the client files every line.
+    if (resp.stop_reason === 'max_tokens') {
+      return NextResponse.json({ ok: false, reason: 'truncated' });
+    }
+
     const toolUse = resp.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
     const items = normalizeBrainDumpItems(
       (toolUse?.input as { items?: unknown } | undefined)?.items,
