@@ -97,6 +97,25 @@ describe('processBrainDump failure recovery', () => {
   });
 });
 
+describe('processBrainDump offline', () => {
+  it('saves the lines after one that cannot be saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetchWithTimeout.mockReset();
+    mocks.fetchWithTimeout.mockRejectedValue(new TypeError('offline'));
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockResolvedValue({ id: 'capture' });
+    mocks.addTask.mockReset();
+    mocks.addTask.mockImplementation(async (title: string) => {
+      if (title === 'two') throw new Error('refused');
+      return { id: title, title };
+    });
+
+    const results = await processBrainDump('one\ntwo\nthree', 'notepad');
+
+    expect(results.map((result) => result.title)).toEqual(['one', 'three']);
+  });
+});
+
 describe('processBrainDump habit routing', () => {
   it('routes a habit for a finished fixed routine to a task instead of failing', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

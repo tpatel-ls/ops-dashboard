@@ -343,21 +343,28 @@ async function fallbackToTasks(text: string, source: CaptureSource): Promise<Rou
   const lines = fallbackCaptureLines(text);
   const results: RoutedResult[] = [];
   for (const line of lines) {
-    const cap = await createCapture(line, source);
-    const task = await addTask(line);
-    await setCaptureRoute(cap.id, { type: 'task', id: task.id });
-    results.push({
-      captureId: cap.id,
-      kind: 'task',
-      title: task.title,
-      recordType: 'task',
-      recordId: task.id,
-      aiOffline: true,
-      undo: async () => {
-        await softDeleteTask(task.id);
-        await dismissCapture(cap.id);
-      },
-    });
+    // One line that cannot be saved must not stop the rest: the rejection
+    // reached the caller with the earlier lines already filed, so they were
+    // never listed and a retry filed them twice.
+    try {
+      const cap = await createCapture(line, source);
+      const task = await addTask(line);
+      await setCaptureRoute(cap.id, { type: 'task', id: task.id });
+      results.push({
+        captureId: cap.id,
+        kind: 'task',
+        title: task.title,
+        recordType: 'task',
+        recordId: task.id,
+        aiOffline: true,
+        undo: async () => {
+          await softDeleteTask(task.id);
+          await dismissCapture(cap.id);
+        },
+      });
+    } catch (err) {
+      console.error('[route-items] failed to save an offline line:', err);
+    }
   }
   return results;
 }
