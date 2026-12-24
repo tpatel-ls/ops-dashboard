@@ -12,16 +12,19 @@ vi.mock('dexie-react-hooks', () => ({
 }));
 vi.mock('@/lib/tasks', () => ({ addTask, addTaskToProject: vi.fn() }));
 vi.mock('@/lib/haptics', () => ({ hapticSuccess: vi.fn(), hapticTap: vi.fn() }));
-const voice = vi.hoisted(() => ({ onTranscript: (() => {}) as (text: string) => void }));
+const voice = vi.hoisted(() => ({
+  onTranscript: (() => {}) as (text: string) => void,
+  error: null as string | null,
+}));
 vi.mock('@/lib/use-voice-input', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/use-voice-input')>()),
   useVoiceInput: ({ onTranscript }: { onTranscript: (text: string) => void }) => {
     voice.onTranscript = onTranscript;
     return {
-      available: false,
+      available: true,
       listening: false,
       transcribing: false,
-      error: null,
+      error: voice.error,
       toggle: vi.fn(),
     };
   },
@@ -33,6 +36,7 @@ afterEach(() => {
   cleanup();
   addTask.mockReset();
   live.projects = [];
+  voice.error = null;
 });
 
 describe('QuickAdd', () => {
@@ -83,6 +87,36 @@ describe('QuickAdd', () => {
       'Could not add task. Your text is still available. Task title must contain at most 500 characters.',
     );
     expect(input.value).toBe('x'.repeat(501));
+  });
+
+  it('shows the reason on screen and clears it once the text is edited', async () => {
+    render(createElement(QuickAdd));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Quick add task' });
+    addTask.mockRejectedValue(new Error('Task title must contain at most 500 characters.'));
+    fireEvent.change(input, { target: { value: 'x'.repeat(501) } });
+    await act(async () => {
+      fireEvent.submit(input.form!);
+    });
+    expect(screen.getByRole('alert').classList.contains('sr-only')).toBe(false);
+
+    fireEvent.change(input, { target: { value: 'Short title' } });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('hides a dictation error while typing until the microphone is used again', () => {
+    voice.error = 'Microphone access was not available.';
+    render(createElement(QuickAdd));
+    expect(screen.getByRole('alert').textContent).toBe(voice.error);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quick add task' }), {
+      target: { value: 'Ship spec' },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start voice capture' }));
+    expect(screen.getByRole('alert')).toBeTruthy();
   });
 
   it('leaves focus alone when the field was not focused at submit', async () => {
