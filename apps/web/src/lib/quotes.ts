@@ -150,6 +150,7 @@ export function createQuote(input: {
   sourceType?: QuoteSourceType;
   bookId?: string;
   tags?: string[];
+  thoughts?: Thought[];
 }): Promise<Quote> {
   const fields = normalizeQuotePatch({
     text: input.text,
@@ -158,6 +159,7 @@ export function createQuote(input: {
     sourceType: input.sourceType,
     bookId: input.bookId,
     tags: input.tags ?? [],
+    thoughts: input.thoughts ?? [],
   });
 
   return putRecord(
@@ -168,7 +170,7 @@ export function createQuote(input: {
       ...(fields.source ? { source: fields.source } : {}),
       ...(fields.sourceType ? { sourceType: fields.sourceType } : {}),
       ...(fields.bookId ? { bookId: fields.bookId } : {}),
-      thoughts: [],
+      thoughts: fields.thoughts!,
       tags: fields.tags!,
     }),
   );
