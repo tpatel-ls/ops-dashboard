@@ -39,7 +39,7 @@ import { destinationOrgId, resolveWorkDestination } from '@/lib/work-logger';
 import { safeTaskTags } from '@/lib/task-query';
 import { useActiveOrgs } from './org-switcher';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
-import { matchesPaletteEntry } from '@/lib/palette-match';
+import { matchesPaletteEntry, orderTaskMatches } from '@/lib/palette-match';
 import { saveErrorMessage } from '@/lib/save-error';
 
 const NAV = [
@@ -149,6 +149,7 @@ export function CommandPalette() {
       ],
       threshold: 0.4,
       ignoreLocation: true,
+      includeScore: true,
     });
   }, [tasks]);
 
@@ -159,13 +160,7 @@ export function CommandPalette() {
   );
   const visibleNav = NAV.filter((n) => matchesPaletteEntry(query, [n.label]));
 
-  const results =
-    query && fuse
-      ? fuse
-          .search(query)
-          .slice(0, 8)
-          .map((r) => r.item)
-      : [];
+  const results = query && fuse ? orderTaskMatches(fuse.search(query)).slice(0, 8) : [];
 
   // Where a created task goes. The chip on the Create row used to name the
   // current lane instead, so under All work it said "All work" while the task
