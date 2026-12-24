@@ -93,3 +93,16 @@ describe('DevicesHub watch body', () => {
     expect(body.timeZone).toBe('America/Chicago');
   });
 });
+
+describe('DevicesHub readiness', () => {
+  it('shows notifications as blocked when the browser refuses them', async () => {
+    vi.stubGlobal('Notification', { permission: 'denied' });
+    try {
+      render(createElement(DevicesHub));
+
+      expect(await screen.findByText('Blocked')).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
