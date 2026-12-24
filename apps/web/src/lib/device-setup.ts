@@ -1,8 +1,16 @@
 import type { PermissionState } from './notifications';
+import type { SyncState } from './sync/status';
 
 export type DeviceSetupId = 's24-ultra' | 'tab-s10-ultra' | 'galaxy-watch' | 'mac' | 'windows';
 export type ReadinessState =
-  'ready' | 'installed' | 'offline' | 'unavailable' | 'not-set-up' | 'blocked';
+  | 'ready'
+  | 'installed'
+  | 'offline'
+  | 'unavailable'
+  | 'not-set-up'
+  | 'blocked'
+  | 'connecting'
+  | 'attention';
 
 export interface AppShortcut {
   name: string;
@@ -28,6 +36,7 @@ export interface CapabilityFacts {
   speechRecognition: boolean;
   notification: PermissionState;
   online: boolean;
+  syncState: SyncState;
 }
 
 export interface InstallReadiness {
@@ -193,11 +202,29 @@ const NOTIFICATION_READINESS: Record<PermissionState, ReadinessState> = {
   unsupported: 'unavailable',
 };
 
+// Being online does not mean this device syncs: it was shown as ready with
+// sync turned off, signed out, or failing.
+const SYNC_READINESS: Record<SyncState, ReadinessState> = {
+  off: 'not-set-up',
+  unconfigured: 'unavailable',
+  'signed-out': 'not-set-up',
+  connecting: 'connecting',
+  live: 'ready',
+  offline: 'offline',
+  error: 'attention',
+};
+
+function syncReadiness(state: SyncState, online: boolean): ReadinessState {
+  // The engine reports a lost connection only on its next cycle.
+  if (!online && (state === 'live' || state === 'connecting')) return 'offline';
+  return SYNC_READINESS[state];
+}
+
 export function getInstallReadiness(facts: CapabilityFacts): InstallReadiness {
   return {
     install: facts.standalone ? 'installed' : facts.serviceWorker ? 'ready' : 'unavailable',
     voice: facts.mediaRecorder || facts.speechRecognition ? 'ready' : 'unavailable',
     notifications: NOTIFICATION_READINESS[facts.notification],
-    sync: facts.online ? 'ready' : 'offline',
+    sync: syncReadiness(facts.syncState, facts.online),
   };
 }
