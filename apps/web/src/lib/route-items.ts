@@ -16,7 +16,7 @@ import { createCapture, dismissCapture, setCaptureRoute } from './captures';
 import { createFoodLog, deleteFoodLog } from './food-logs';
 import { createJournalEntry, deleteJournalEntry } from './journal';
 import { createNote, deleteNote } from './notes';
-import { createQuote, deleteQuote } from './quotes';
+import { createQuote, deleteQuote, makeThought } from './quotes';
 import { isRoutineActiveOn, toggleRoutineCheck } from './routines';
 import { addTask, addTaskToProject, softDeleteTask } from './tasks';
 import { fetchWithTimeout } from './fetch-timeout';
@@ -339,7 +339,14 @@ async function routeQuote(
   title: string,
   draft: RoutedItemDraft,
 ): Promise<RoutedResult> {
-  const quote = await createQuote({ text: title, tags: normalizeCaptureTags(draft.tags) });
+  // A quote has no notes field, so what was said around it (who said it, where
+  // it came from) was dropped. Its first thought is where the app shows that.
+  const notes = draft.notes?.trim();
+  const quote = await createQuote({
+    text: title,
+    tags: normalizeCaptureTags(draft.tags),
+    ...(notes ? { thoughts: [makeThought(notes)] } : {}),
+  });
   await setCaptureRoute(captureId, { type: 'quote', id: quote.id }, 'quote', title);
   return {
     captureId,
