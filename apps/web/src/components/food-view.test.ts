@@ -5,7 +5,8 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FoodLog } from '@ops-dashboard/core';
 
-const processBrainDump = vi.fn<(raw: string, source: string) => Promise<unknown[]>>();
+const processBrainDump =
+  vi.fn<(raw: string, source: string, onFailed?: (text: string) => void) => Promise<unknown[]>>();
 let voiceError: string | null = null;
 const deleteFoodLog = vi.fn(async () => {});
 const updateFoodLog = vi.fn(async () => {});
@@ -112,7 +113,11 @@ describe('FoodView quick log', () => {
       fireEvent.submit(input.form!);
     });
 
-    expect(processBrainDump).toHaveBeenCalledWith('(food log) 2 eggs', 'text');
+    expect(processBrainDump).toHaveBeenCalledWith(
+      '(food log) 2 eggs',
+      'text',
+      expect.any(Function),
+    );
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
   });
@@ -143,6 +148,23 @@ describe('FoodView quick log', () => {
 
     expect(input.value).toBe('2 eggs');
     expect(screen.getByRole('status').textContent).toMatch(/Nothing was logged/);
+  });
+
+  it('keeps only the items that failed when the rest were logged', async () => {
+    render(createElement(FoodView));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Log food' });
+    processBrainDump.mockImplementation(async (_raw, _source, onFailed) => {
+      onFailed?.('toast');
+      return [{ recordType: 'foodLog' }];
+    });
+
+    fireEvent.change(input, { target: { value: '2 eggs and toast' } });
+    await act(async () => {
+      fireEvent.submit(input.form!);
+    });
+
+    expect(input.value).toBe('toast');
+    expect(screen.getByRole('status').textContent).toMatch(/Could not log 1 item\./);
   });
 
   it('says why dictation failed', () => {
