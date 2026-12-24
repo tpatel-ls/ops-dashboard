@@ -33,7 +33,7 @@ import {
   sumFoodLogTotals,
   updateFoodLog,
 } from '@/lib/food-logs';
-import { processBrainDump } from '@/lib/route-items';
+import { FOOD_LOG_PREFIX, processBrainDump } from '@/lib/route-items';
 import { addDaysISO } from '@/lib/routines';
 import { appendTranscript, useVoiceInput } from '@/lib/use-voice-input';
 import { useToday } from '@/lib/use-today';
@@ -183,7 +183,7 @@ export function FoodView() {
 
 const NOTHING_LOGGED_NOTICE = 'Nothing was logged. Your entry is still here; try again.';
 
-/** One-line capture with a food bias: the "(food log) " prefix nudges the
+/** One-line capture with a food bias: FOOD_LOG_PREFIX nudges the
  *  brain to classify as food. Dumb and reliable. */
 function QuickLog() {
   const [value, setValue] = useState('');
@@ -217,7 +217,7 @@ function QuickLog() {
     if (!text || pending) return;
     refocusAfterLog.current = document.activeElement === inputRef.current;
     startTransition(async () => {
-      const results = await processBrainDump(`(food log) ${text}`, 'text');
+      const results = await processBrainDump(`${FOOD_LOG_PREFIX}${text}`, 'text');
       // An empty result means every item failed to save. Keep the text so the
       // meal is not lost, and say so instead of clearing the field silently.
       if (results.length === 0) {

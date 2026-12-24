@@ -44,7 +44,7 @@ vi.mock('./routines', async (importOriginal) => ({
 }));
 
 import { MAX_BRAIN_DUMP_TEXT_LENGTH } from './brain-dump-result';
-import { processBrainDump } from './route-items';
+import { FOOD_LOG_PREFIX, processBrainDump } from './route-items';
 
 describe('processBrainDump failure recovery', () => {
   it('does not replay accepted AI items after routing fails', async () => {
@@ -221,5 +221,20 @@ describe('processBrainDump quotes', () => {
         thoughts: [expect.objectContaining({ text: 'Sam, at the offsite' })],
       }),
     );
+  });
+});
+
+describe('processBrainDump food log offline', () => {
+  it('titles the task without the marker meant for the model', async () => {
+    mocks.fetchWithTimeout.mockReset();
+    mocks.fetchWithTimeout.mockRejectedValue(new Error('offline'));
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockResolvedValue({ id: 'capture' });
+    mocks.addTask.mockReset();
+    mocks.addTask.mockImplementation(async (title: string) => ({ id: 'task', title }));
+
+    const results = await processBrainDump(`${FOOD_LOG_PREFIX}2 eggs`, 'text');
+
+    expect(results.map((result) => result.title)).toEqual(['Log food: 2 eggs']);
   });
 });

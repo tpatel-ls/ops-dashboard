@@ -12,7 +12,7 @@ const updateFoodLog = vi.fn(async () => {});
 
 // The day's log has loaded and is empty, so the only status is the quick log's.
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => [] }));
-vi.mock('@/lib/route-items', () => ({ processBrainDump }));
+vi.mock('@/lib/route-items', () => ({ FOOD_LOG_PREFIX: '(food log) ', processBrainDump }));
 vi.mock('@/lib/food-logs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/food-logs')>()),
   deleteFoodLog,
