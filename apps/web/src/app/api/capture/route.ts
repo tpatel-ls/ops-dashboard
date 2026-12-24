@@ -94,6 +94,9 @@ async function triage(raw: string): Promise<TriageResult | null> {
   if (!client) return null;
   try {
     const resp = await client.messages.create(triageRequest(raw, MODELS.triage));
+    // A reply cut off at the token limit holds half-written fields, and filing
+    // it lost the rest of the capture. Without a result the full text is kept.
+    if (resp.stop_reason === 'max_tokens') return null;
     const toolUse = resp.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
     return normalizeTriageResult(toolUse?.input);
   } catch (err) {

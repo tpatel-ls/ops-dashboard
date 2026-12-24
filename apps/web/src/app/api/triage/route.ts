@@ -28,6 +28,10 @@ export async function POST(req: Request): Promise<Response> {
 
   try {
     const resp = await client.messages.create(triageRequest(raw, MODELS.triage));
+    // A reply cut off at the token limit holds half-written fields.
+    if (resp.stop_reason === 'max_tokens') {
+      return NextResponse.json({ ok: false, reason: 'truncated' });
+    }
     const toolUse = resp.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
     const result = normalizeTriageResult(toolUse?.input);
     if (!result) return NextResponse.json({ ok: false, reason: 'no-result' });
