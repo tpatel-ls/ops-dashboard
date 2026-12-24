@@ -96,6 +96,17 @@ describe('triage API', () => {
     await expect(response.json()).resolves.toEqual({ ok: false, reason: 'no-result' });
   });
 
+  it('refuses a reply that was cut off at the token limit', async () => {
+    mocks.create.mockResolvedValue({
+      stop_reason: 'max_tokens',
+      content: [{ type: 'tool_use', name: 'route_capture', input: { title: 'Email S' } }],
+    });
+
+    const response = await POST(triageRequest({ raw: 'email sam about the renewal' }));
+
+    await expect(response.json()).resolves.toEqual({ ok: false, reason: 'truncated' });
+  });
+
   it('answers error instead of throwing when the provider call fails', async () => {
     mocks.create.mockRejectedValue(new Error('overloaded'));
     vi.spyOn(console, 'error').mockImplementation(() => {});

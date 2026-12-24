@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  createMessage: vi.fn(),
+  aiConfigured: false,
   createAdminClient: vi.fn(),
   getSingleUserId: vi.fn(),
   requestAllowed: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/lib/server/ai', () => ({
-  getAnthropic: () => null,
+  getAnthropic: () => (mocks.aiConfigured ? { messages: { create: mocks.createMessage } } : null),
   MODELS: { triage: 'test-model' },
 }));
 vi.mock('@/lib/server/guard', () => ({
@@ -26,7 +28,9 @@ vi.mock('@/lib/server/capture-time', () => ({
 vi.mock('@/lib/server/input', () => ({
   boundedText: (value: unknown) => (typeof value === 'string' ? value.trim() : ''),
 }));
-vi.mock('@/lib/server/triage-result', () => ({ normalizeTriageResult: () => null }));
+vi.mock('@/lib/server/triage-result', () => ({
+  normalizeTriageResult: (input: unknown) => input ?? null,
+}));
 vi.mock('@/lib/journal-source', () => ({ journalEntrySource: (source: string) => source }));
 vi.mock('@/lib/sync/mapping', () => ({
   SYNC_TABLES: {
@@ -46,7 +50,10 @@ vi.mock('@/utils/supabase/server', () => ({ createClient: vi.fn().mockResolvedVa
 import { MAX_ROUTED_TITLE_LENGTH } from '@/lib/brain-dump-result';
 import { POST } from '../../app/api/capture/route';
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  mocks.aiConfigured = false;
+});
 
 describe('capture API persistence', () => {
   it('does not acknowledge watch captures when persistence is unavailable', async () => {
@@ -101,6 +108,27 @@ describe('capture API persistence', () => {
 
     expect(body.record.title).toBe('Call the customer');
     expect(body.record.notes).toBeUndefined();
+  });
+
+  it('keeps the full text when the AI reply was cut off', async () => {
+    mocks.createAdminClient.mockReturnValue(null);
+    mocks.aiConfigured = true;
+    mocks.createMessage.mockResolvedValue({
+      stop_reason: 'max_tokens',
+      content: [
+        { type: 'tool_use', name: 'route_capture', input: { kind: 'task', title: 'Call the c' } },
+      ],
+    });
+    const request = new Request('https://dashboard.example/api/capture', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ raw: 'Call the customer' }),
+    });
+
+    const body = (await (await POST(request)).json()) as { record: { title: string } };
+
+    expect(mocks.createMessage).toHaveBeenCalledOnce();
+    expect(body.record.title).toBe('Call the customer');
   });
 
   it('keeps the stored capture notification within the feed title limit', async () => {
