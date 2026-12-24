@@ -126,6 +126,18 @@ describe('tasksToMarkdown', () => {
     expect(markdown).toContain('- [ ] Fix the \\<details\\> tag \\~\\~soon\\~\\~ \\&amp;');
   });
 
+  it('prints a deadline that differs from the day the task is listed under', () => {
+    const deadlineOnly = task('File taxes');
+    deadlineOnly.dueAt = '2026-04-15';
+    const sameDay = task('Call Sam', '2026-07-28');
+    sameDay.dueAt = '2026-07-28';
+
+    const markdown = tasksToMarkdown([deadlineOnly, sameDay], 'Tasks');
+
+    expect(markdown).toContain('- [ ] File taxes (due Wednesday, April 15, 2026)');
+    expect(markdown).toMatch(/- \[ \] Call Sam$/m);
+  });
+
   it('omits deleted and archived tasks from readable exports', () => {
     const deleted = task('Deleted task');
     deleted.deletedAt = '2026-08-01T12:00:00.000Z';

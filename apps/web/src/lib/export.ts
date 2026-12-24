@@ -412,6 +412,10 @@ function markdownTag(value: string): string {
   return markdownInline(value).replace(/\s/g, '-');
 }
 
+function exportDayLabel(day: string): string {
+  return format(parseISO(`${day}T00:00:00`), 'EEEE, MMMM d, yyyy');
+}
+
 export function tasksToMarkdown(tasks: Task[], heading: string): string {
   const lines: string[] = [`# ${markdownInline(heading) || 'Tasks'}`, ''];
   const grouped: Record<string, Task[]> = {};
@@ -429,16 +433,17 @@ export function tasksToMarkdown(tasks: Task[], heading: string): string {
   // Without the year, two different days read as the same heading.
   for (const day of Object.keys(grouped).sort()) {
     const list = grouped[day]!.sort(compareTasks);
-    const label =
-      day === 'unscheduled'
-        ? 'Unscheduled'
-        : format(parseISO(`${day}T00:00:00`), 'EEEE, MMMM d, yyyy');
+    const label = day === 'unscheduled' ? 'Unscheduled' : exportDayLabel(day);
     lines.push(`## ${label}`, '');
     for (const t of list) {
       const box = t.status === 'done' ? '[x]' : '[ ]';
       const safeTags = safeTaskTags(t.tags);
       const tags = safeTags.length ? ` ${safeTags.map((x) => `#${markdownTag(x)}`).join(' ')}` : '';
-      lines.push(`- ${box} ${markdownInline(t.title)}${tags}`);
+      // Tasks are grouped by the day they are scheduled for, so a deadline on
+      // another day, or on a task with no day at all, was left out entirely.
+      const dueDay = localDay(t.dueAt);
+      const due = dueDay && dueDay !== day ? ` (due ${exportDayLabel(dueDay)})` : '';
+      lines.push(`- ${box} ${markdownInline(t.title)}${due}${tags}`);
     }
     lines.push('');
   }
