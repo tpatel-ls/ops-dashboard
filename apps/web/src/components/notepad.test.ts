@@ -176,6 +176,21 @@ describe('Notepad capture', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Nothing could be saved/);
   });
 
+  it('keeps the notes when the local database cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(createElement(Notepad));
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Work intake');
+    vi.mocked(processBrainDump).mockRejectedValueOnce(new Error('database closed'));
+
+    type('email sam');
+    await act(async () => {
+      fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    });
+
+    expect(field.value).toBe('email sam');
+    expect(screen.getByRole('alert').textContent).toMatch(/Nothing could be saved/);
+  });
+
   it('keeps only the items that failed when the rest were saved', async () => {
     render(createElement(Notepad));
     const field = screen.getByLabelText<HTMLTextAreaElement>('Work intake');

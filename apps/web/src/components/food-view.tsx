@@ -239,9 +239,17 @@ function QuickLog({ showsToday }: { showsToday: boolean }) {
     refocusAfterLog.current = document.activeElement === inputRef.current;
     startTransition(async () => {
       const failed: string[] = [];
-      const results = await processBrainDump(`${FOOD_LOG_PREFIX}${text}`, 'text', (item) =>
-        failed.push(item),
-      );
+      let results: RoutedResult[] = [];
+      // This rejects when the local database cannot be read. Inside the
+      // transition that replaced the whole page; the empty result below keeps
+      // the entry and says so.
+      try {
+        results = await processBrainDump(`${FOOD_LOG_PREFIX}${text}`, 'text', (item) =>
+          failed.push(item),
+        );
+      } catch (err) {
+        console.error('[food] could not log an entry:', err);
+      }
       // An empty result means every item failed to save. Keep the text so the
       // meal is not lost, and say so instead of clearing the field silently.
       if (results.length === 0) {
