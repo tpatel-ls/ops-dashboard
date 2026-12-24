@@ -22,6 +22,7 @@ import {
 import { getDb } from '@ops-dashboard/core';
 import type { FoodLog, MealType } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
+import { countLabel } from '@/lib/count-label';
 import { longDayLabel } from '@/lib/calendar-label';
 import { knownValue } from '@/lib/known-value';
 import {
@@ -217,11 +218,23 @@ function QuickLog() {
     if (!text || pending) return;
     refocusAfterLog.current = document.activeElement === inputRef.current;
     startTransition(async () => {
-      const results = await processBrainDump(`${FOOD_LOG_PREFIX}${text}`, 'text');
+      const failed: string[] = [];
+      const results = await processBrainDump(`${FOOD_LOG_PREFIX}${text}`, 'text', (item) =>
+        failed.push(item),
+      );
       // An empty result means every item failed to save. Keep the text so the
       // meal is not lost, and say so instead of clearing the field silently.
       if (results.length === 0) {
         setNotice(NOTHING_LOGGED_NOTICE);
+        return;
+      }
+      // Part of the meal was saved. Clearing the field dropped the rest with no
+      // sign that it was missing from the day.
+      if (failed.length > 0) {
+        setNotice(
+          `Could not log ${countLabel(failed.length, 'item')}. What is left is still here; try again.`,
+        );
+        setValue(failed.join(', '));
         return;
       }
       setNotice(
