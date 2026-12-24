@@ -29,6 +29,8 @@ export function QuickAdd() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The voice hook keeps its last error until the mic is used again.
+  const [voiceErrorDismissed, setVoiceErrorDismissed] = useState(false);
 
   // Optional project target: captures file straight into it (skips AI triage)
   // and inherit its domain + org lane. Cleared manually, not per capture, so
@@ -160,6 +162,8 @@ export function QuickAdd() {
     },
   });
 
+  const problem = error ?? (voiceErrorDismissed ? null : voiceError);
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const text = value.trim();
@@ -168,7 +172,7 @@ export function QuickAdd() {
   }
 
   return (
-    <form onSubmit={submit} className="flex min-w-0 flex-1 items-center gap-1.5 md:gap-2">
+    <form onSubmit={submit} className="relative flex min-w-0 flex-1 items-center gap-1.5 md:gap-2">
       <input
         ref={inputRef}
         data-quick-task-input
@@ -176,6 +180,8 @@ export function QuickAdd() {
         onChange={(e) => {
           setValue(e.target.value);
           setNotice(null);
+          setError(null);
+          setVoiceErrorDismissed(true);
         }}
         placeholder={
           project
@@ -184,8 +190,8 @@ export function QuickAdd() {
         }
         className="text-foreground placeholder:text-subtle-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
         aria-label="Quick add task"
-        aria-invalid={Boolean(error || voiceError) || undefined}
-        aria-errormessage={error || voiceError ? 'quick-add-error' : undefined}
+        aria-invalid={Boolean(problem) || undefined}
+        aria-errormessage={problem ? 'quick-add-error' : undefined}
         disabled={pending || listening || transcribing}
         autoComplete="off"
         spellCheck={false}
@@ -373,7 +379,10 @@ export function QuickAdd() {
       {micAvailable ? (
         <button
           type="button"
-          onClick={toggleMic}
+          onClick={() => {
+            setVoiceErrorDismissed(false);
+            toggleMic();
+          }}
           disabled={pending || transcribing}
           aria-label={
             transcribing ? 'Transcribing' : listening ? 'Stop recording' : 'Start voice capture'
@@ -394,9 +403,15 @@ export function QuickAdd() {
           )}
         </button>
       ) : null}
-      {error || voiceError ? (
-        <span id="quick-add-error" role="alert" className="sr-only">
-          {error ?? voiceError}
+      {problem ? (
+        // On screen too: this was for screen readers only, so a refused task
+        // or a blocked microphone looked like nothing had happened.
+        <span
+          id="quick-add-error"
+          role="alert"
+          className="surface text-destructive absolute top-full left-0 z-40 mt-3 max-w-full px-3 py-2 text-xs"
+        >
+          {problem}
         </span>
       ) : null}
       <span role="status" aria-live="polite" className="sr-only">
