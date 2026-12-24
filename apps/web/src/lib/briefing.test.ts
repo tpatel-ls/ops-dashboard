@@ -286,6 +286,31 @@ describe('briefing helpers', () => {
     ]);
   });
 
+  it.each(['done', 'archived'] as const)(
+    'stops asking for the context of a task that is %s',
+    (status) => {
+      const capture = {
+        ...meta('triaged'),
+        raw: 'call Alex',
+        source: 'text',
+        status: 'triaged',
+        routedTo: { type: 'task', id: 'closed-task' },
+      } satisfies Capture;
+      const task = {
+        ...meta('closed-task'),
+        title: 'Call Alex',
+        status,
+        priority: 0,
+        tags: [],
+        order: 1,
+        reminders: [],
+        checklist: [],
+      } satisfies Task;
+
+      expect(findCaptureRoutingIssues([capture], [task])).toEqual([]);
+    },
+  );
+
   it('orders routing issues by instant and puts malformed timestamps last', () => {
     const captures = [
       {

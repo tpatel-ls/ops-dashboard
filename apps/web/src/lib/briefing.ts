@@ -177,6 +177,9 @@ export function findCaptureRoutingIssues(
           },
         ];
       }
+      // A finished task needs no domain any more. Without this check its capture
+      // stayed in the routing queue, and lowered the readiness score, for good.
+      if (task.status === 'done' || task.status === 'archived') return [];
       if (!task.domainId && !task.projectId) {
         return [
           {
