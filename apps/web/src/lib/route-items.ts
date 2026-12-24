@@ -50,6 +50,9 @@ export interface RoutedResult {
   undo: () => Promise<void>;
 }
 
+/** Marks a dump typed in the food log, so the model files it as food. */
+export const FOOD_LOG_PREFIX = '(food log) ';
+
 interface RouteContext {
   projects: Project[];
   routines: Routine[];
@@ -375,7 +378,11 @@ async function fallbackToTasks(
     // never listed and a retry filed them twice.
     try {
       const cap = await createCapture(line, source);
-      const task = await addTask(line);
+      // The food log marker is for the model. Offline there is no model to read
+      // it, and it ended up in the title of the task.
+      const task = await addTask(
+        line.startsWith(FOOD_LOG_PREFIX) ? `Log food: ${line.slice(FOOD_LOG_PREFIX.length)}` : line,
+      );
       await setCaptureRoute(cap.id, { type: 'task', id: task.id });
       results.push({
         captureId: cap.id,
