@@ -27,6 +27,7 @@ import { processBrainDump } from '@/lib/route-items';
 import type { RoutedResult } from '@/lib/route-items';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useLocalDraft } from '@/lib/use-local-draft';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useVoiceInput } from '@/lib/use-voice-input';
 import { ViewShell } from '@/components/view-shell';
 
@@ -384,8 +385,13 @@ function FeedRow({
 }) {
   const { result, undone } = entry;
   const Icon = KIND_ICON[result.kind] ?? FileText;
+  // Undoing removes the button that was just pressed. The row stays, so focus
+  // moves to it instead of falling back to the top of the page.
+  const rowRef = useReturnFocus<HTMLLIElement>(!undone);
   return (
     <li
+      ref={rowRef}
+      tabIndex={-1}
       className={cn(
         'surface-flat group flex items-center gap-3 px-4 py-2.5',
         undone && 'opacity-60',

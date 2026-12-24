@@ -254,4 +254,30 @@ describe('Notepad capture', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('undone')).toBeTruthy();
   });
+
+  it('moves focus to the row once its undo button is gone', async () => {
+    render(createElement(Notepad));
+    vi.mocked(processBrainDump).mockResolvedValueOnce([
+      {
+        captureId: 'c1',
+        kind: 'task',
+        title: 'Email Sam',
+        recordType: 'task',
+        recordId: 't1',
+        undo: async () => {},
+      },
+    ]);
+    type('email sam');
+    await act(async () => {
+      fireEvent.keyDown(screen.getByLabelText('Work intake'), { key: 'Enter', ctrlKey: true });
+    });
+
+    const undo = screen.getByRole('button', { name: 'Undo Email Sam' });
+    undo.focus();
+    await act(async () => {
+      fireEvent.click(undo);
+    });
+
+    expect(document.activeElement).toBe(screen.getByText('Email Sam').closest('li'));
+  });
 });
