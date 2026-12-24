@@ -9,9 +9,9 @@ import {
   Beef,
   ChevronLeft,
   ChevronRight,
-  CloudOff,
   Droplet,
   Flame,
+  Info,
   Loader2,
   Mic,
   MicOff,
@@ -35,6 +35,7 @@ import {
   updateFoodLog,
 } from '@/lib/food-logs';
 import { FOOD_LOG_PREFIX, processBrainDump } from '@/lib/route-items';
+import type { RoutedResult } from '@/lib/route-items';
 import { addDaysISO } from '@/lib/routines';
 import { appendTranscript, useVoiceInput } from '@/lib/use-voice-input';
 import { useToday } from '@/lib/use-today';
@@ -81,7 +82,7 @@ export function FoodView() {
       subtitle="Say what you ate; AI estimates the calories and macros."
     >
       <div className="flex flex-col gap-5">
-        <QuickLog />
+        <QuickLog showsToday={isToday} />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile
@@ -186,7 +187,26 @@ const NOTHING_LOGGED_NOTICE = 'Nothing was logged. Your entry is still here; try
 
 /** One-line capture with a food bias: FOOD_LOG_PREFIX nudges the
  *  brain to classify as food. Dumb and reliable. */
-function QuickLog() {
+const OTHER_DESTINATION: Partial<Record<RoutedResult['recordType'], string>> = {
+  task: 'Tasks',
+  note: 'Notes',
+  quote: 'Quotes',
+  journalEntry: 'Journal',
+  routineCheck: 'Habits',
+};
+
+/** Says where an entry went when it does not appear in the day on screen. */
+function unseenEntryNotice(results: RoutedResult[], showsToday: boolean): string | null {
+  const elsewhere = [
+    ...new Set(results.map((result) => OTHER_DESTINATION[result.recordType]).filter(Boolean)),
+  ];
+  if (elsewhere.length > 0) {
+    return `Not everything read as food. Look in ${elsewhere.join(' and ')} for the rest.`;
+  }
+  return showsToday ? null : 'Logged under today.';
+}
+
+function QuickLog({ showsToday }: { showsToday: boolean }) {
   const [value, setValue] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -240,7 +260,7 @@ function QuickLog() {
       setNotice(
         results.some((r) => r.aiOffline)
           ? 'AI offline - captured as a task instead; find it in Tasks.'
-          : null,
+          : unseenEntryNotice(results, showsToday),
       );
       setValue('');
     });
@@ -302,7 +322,7 @@ function QuickLog() {
       <div role="status" className="empty:sr-only">
         {notice ? (
           <div className="border-warning/40 bg-warning/10 text-warning flex items-center gap-2 rounded-md border px-3 py-2 text-xs">
-            <CloudOff className="size-3.5 shrink-0" aria-hidden />
+            <Info className="size-3.5 shrink-0" aria-hidden />
             <span>{notice}</span>
           </div>
         ) : null}
