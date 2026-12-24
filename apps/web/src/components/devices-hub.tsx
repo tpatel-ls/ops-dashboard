@@ -22,6 +22,7 @@ import {
 } from '@/lib/device-setup';
 import { supportsAppBadge } from '@/lib/app-badge';
 import { notificationPermission } from '@/lib/notifications';
+import { useSyncStatus } from '@/lib/sync/status';
 
 const ICONS: Record<DeviceSetup['id'], typeof Smartphone> = {
   's24-ultra': Smartphone,
@@ -37,10 +38,13 @@ const READINESS_LABEL: Record<ReadinessState, string> = {
   offline: 'Offline',
   'not-set-up': 'Not set up',
   blocked: 'Blocked',
+  connecting: 'Connecting',
+  attention: 'Needs attention',
   unavailable: 'Unavailable',
 };
 
 export function DevicesHub() {
+  const syncState = useSyncStatus((status) => status.state);
   const [readiness, setReadiness] = useState<InstallReadiness>({
     install: 'unavailable',
     voice: 'unavailable',
@@ -84,6 +88,7 @@ export function DevicesHub() {
           speechRecognition: speech,
           notification: notificationPermission(),
           online: navigator.onLine,
+          syncState,
         }),
       );
       setCapabilities(capabilityFacts);
@@ -99,7 +104,7 @@ export function DevicesHub() {
       window.removeEventListener('online', updateBrowserFacts);
       window.removeEventListener('offline', updateBrowserFacts);
     };
-  }, []);
+  }, [syncState]);
 
   const watchBody = useMemo(() => {
     // A saved shortcut keeps this body for months. The zone name follows
@@ -283,13 +288,15 @@ function CapabilityPill({ label, ready }: { label: string; ready: boolean }) {
   );
 }
 
+const WARNING_STATES: ReadinessState[] = ['offline', 'blocked', 'connecting', 'attention'];
+
 function ReadinessPill({ label, state }: { label: string; state: ReadinessState }) {
   return (
     <div
       className={cn(
         'bg-card min-w-0 rounded-md border px-3 py-2',
         (state === 'ready' || state === 'installed') && 'border-success/35 bg-success/10',
-        (state === 'offline' || state === 'blocked') && 'border-warning/40 bg-warning/10',
+        WARNING_STATES.includes(state) && 'border-warning/40 bg-warning/10',
         (state === 'unavailable' || state === 'not-set-up') && 'border-border',
       )}
     >
@@ -301,7 +308,7 @@ function ReadinessPill({ label, state }: { label: string; state: ReadinessState 
           className={cn(
             'bg-muted-foreground size-1.5 rounded-full',
             (state === 'ready' || state === 'installed') && 'bg-success',
-            (state === 'offline' || state === 'blocked') && 'bg-warning',
+            WARNING_STATES.includes(state) && 'bg-warning',
           )}
           aria-hidden
         />

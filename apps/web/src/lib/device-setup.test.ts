@@ -58,6 +58,7 @@ describe('device setup model', () => {
         speechRecognition: false,
         notification: 'granted',
         online: true,
+        syncState: 'live',
       }),
     ).toEqual({
       install: 'ready',
@@ -74,6 +75,7 @@ describe('device setup model', () => {
         speechRecognition: false,
         notification: 'unsupported',
         online: false,
+        syncState: 'live',
       }),
     ).toEqual({
       install: 'installed',
@@ -95,7 +97,28 @@ describe('device setup model', () => {
         speechRecognition: false,
         notification: permission,
         online: true,
+        syncState: 'live',
       }).notifications,
+    ).toBe(state);
+  });
+
+  it.each([
+    ['off', 'not-set-up'],
+    ['signed-out', 'not-set-up'],
+    ['unconfigured', 'unavailable'],
+    ['connecting', 'connecting'],
+    ['error', 'attention'],
+  ] as const)('does not call sync ready while the engine is %s', (syncState, state) => {
+    expect(
+      getInstallReadiness({
+        standalone: true,
+        serviceWorker: true,
+        mediaRecorder: true,
+        speechRecognition: false,
+        notification: 'granted',
+        online: true,
+        syncState,
+      }).sync,
     ).toBe(state);
   });
 });

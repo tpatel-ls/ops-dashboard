@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEVICE_SETUPS } from '@/lib/device-setup';
+import { setSyncStatus } from '@/lib/sync/status';
 import { DevicesHub } from './devices-hub';
 
 // jsdom has no matchMedia; the hub reads it to detect an installed PWA.
@@ -103,6 +104,19 @@ describe('DevicesHub readiness', () => {
       expect(await screen.findByText('Blocked')).toBeTruthy();
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('follows the sync engine instead of the network alone', async () => {
+    render(createElement(DevicesHub));
+    try {
+      act(() => setSyncStatus({ state: 'error' }));
+      expect(await screen.findByText('Needs attention')).toBeTruthy();
+
+      act(() => setSyncStatus({ state: 'connecting' }));
+      expect(await screen.findByText('Connecting')).toBeTruthy();
+    } finally {
+      act(() => setSyncStatus({ state: 'off' }));
     }
   });
 });
