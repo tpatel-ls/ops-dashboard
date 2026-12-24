@@ -149,7 +149,15 @@ export function Notepad() {
     refocusAfterProcess.current = document.activeElement === taRef.current;
     startTransition(async () => {
       const failed: string[] = [];
-      const results = await processBrainDump(text, 'notepad', (item) => failed.push(item));
+      let results: RoutedResult[] = [];
+      // This rejects when the local database cannot be read. Inside the
+      // transition that replaced the whole page; the empty result below keeps
+      // the notes and says so.
+      try {
+        results = await processBrainDump(text, 'notepad', (item) => failed.push(item));
+      } catch (err) {
+        console.error('[notepad] could not route the notes:', err);
+      }
       // An empty result means every item failed to save. The text stays in the
       // field, but without a message the button looked like it did nothing.
       if (results.length === 0) {

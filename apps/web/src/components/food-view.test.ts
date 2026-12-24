@@ -194,6 +194,21 @@ describe('FoodView quick log', () => {
     expect(screen.getByRole('status').textContent).toContain('Look in Tasks');
   });
 
+  it('keeps the entry when the local database cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(createElement(FoodView));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Log food' });
+    processBrainDump.mockRejectedValue(new Error('database closed'));
+
+    fireEvent.change(input, { target: { value: '2 eggs' } });
+    await act(async () => {
+      fireEvent.submit(input.form!);
+    });
+
+    expect(input.value).toBe('2 eggs');
+    expect(screen.getByRole('status').textContent).toMatch(/Nothing was logged/);
+  });
+
   it('says why dictation failed', () => {
     voiceError = 'Microphone access was not available.';
     render(createElement(FoodView));
