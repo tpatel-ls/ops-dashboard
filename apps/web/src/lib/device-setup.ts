@@ -1,5 +1,8 @@
+import type { PermissionState } from './notifications';
+
 export type DeviceSetupId = 's24-ultra' | 'tab-s10-ultra' | 'galaxy-watch' | 'mac' | 'windows';
-export type ReadinessState = 'ready' | 'installed' | 'offline' | 'unavailable';
+export type ReadinessState =
+  'ready' | 'installed' | 'offline' | 'unavailable' | 'not-set-up' | 'blocked';
 
 export interface AppShortcut {
   name: string;
@@ -23,7 +26,7 @@ export interface CapabilityFacts {
   serviceWorker: boolean;
   mediaRecorder: boolean;
   speechRecognition: boolean;
-  notification: boolean;
+  notification: PermissionState;
   online: boolean;
 }
 
@@ -181,11 +184,20 @@ export const DEVICE_SETUPS: DeviceSetup[] = [
   },
 ];
 
+// The browser having the API says nothing about whether it may be used, so a
+// device with notifications blocked was still shown as ready for them.
+const NOTIFICATION_READINESS: Record<PermissionState, ReadinessState> = {
+  granted: 'ready',
+  default: 'not-set-up',
+  denied: 'blocked',
+  unsupported: 'unavailable',
+};
+
 export function getInstallReadiness(facts: CapabilityFacts): InstallReadiness {
   return {
     install: facts.standalone ? 'installed' : facts.serviceWorker ? 'ready' : 'unavailable',
     voice: facts.mediaRecorder || facts.speechRecognition ? 'ready' : 'unavailable',
-    notifications: facts.notification ? 'ready' : 'unavailable',
+    notifications: NOTIFICATION_READINESS[facts.notification],
     sync: facts.online ? 'ready' : 'offline',
   };
 }

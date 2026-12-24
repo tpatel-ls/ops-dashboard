@@ -56,7 +56,7 @@ describe('device setup model', () => {
         serviceWorker: true,
         mediaRecorder: true,
         speechRecognition: false,
-        notification: true,
+        notification: 'granted',
         online: true,
       }),
     ).toEqual({
@@ -72,7 +72,7 @@ describe('device setup model', () => {
         serviceWorker: false,
         mediaRecorder: false,
         speechRecognition: false,
-        notification: false,
+        notification: 'unsupported',
         online: false,
       }),
     ).toEqual({
@@ -81,5 +81,21 @@ describe('device setup model', () => {
       notifications: 'unavailable',
       sync: 'offline',
     });
+  });
+
+  it.each([
+    ['default', 'not-set-up'],
+    ['denied', 'blocked'],
+  ] as const)('does not call notifications ready while permission is %s', (permission, state) => {
+    expect(
+      getInstallReadiness({
+        standalone: true,
+        serviceWorker: true,
+        mediaRecorder: true,
+        speechRecognition: false,
+        notification: permission,
+        online: true,
+      }).notifications,
+    ).toBe(state);
   });
 });

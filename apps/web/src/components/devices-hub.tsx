@@ -21,6 +21,7 @@ import {
   type ReadinessState,
 } from '@/lib/device-setup';
 import { supportsAppBadge } from '@/lib/app-badge';
+import { notificationPermission } from '@/lib/notifications';
 
 const ICONS: Record<DeviceSetup['id'], typeof Smartphone> = {
   's24-ultra': Smartphone,
@@ -34,6 +35,8 @@ const READINESS_LABEL: Record<ReadinessState, string> = {
   ready: 'Ready',
   installed: 'Installed',
   offline: 'Offline',
+  'not-set-up': 'Not set up',
+  blocked: 'Blocked',
   unavailable: 'Unavailable',
 };
 
@@ -63,7 +66,6 @@ export function DevicesHub() {
         window.matchMedia('(display-mode: standalone)').matches ||
         (navigator as Navigator & { standalone?: boolean }).standalone === true;
       const speech = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
-      const notification = 'Notification' in window;
       const serviceWorker = 'serviceWorker' in navigator;
       const mediaRecorder = 'MediaRecorder' in window && Boolean(navigator.mediaDevices);
       const capabilityFacts = {
@@ -80,7 +82,7 @@ export function DevicesHub() {
           serviceWorker,
           mediaRecorder,
           speechRecognition: speech,
-          notification,
+          notification: notificationPermission(),
           online: navigator.onLine,
         }),
       );
@@ -287,8 +289,8 @@ function ReadinessPill({ label, state }: { label: string; state: ReadinessState 
       className={cn(
         'bg-card min-w-0 rounded-md border px-3 py-2',
         (state === 'ready' || state === 'installed') && 'border-success/35 bg-success/10',
-        state === 'offline' && 'border-warning/40 bg-warning/10',
-        state === 'unavailable' && 'border-border',
+        (state === 'offline' || state === 'blocked') && 'border-warning/40 bg-warning/10',
+        (state === 'unavailable' || state === 'not-set-up') && 'border-border',
       )}
     >
       <div className="text-muted-foreground font-mono text-[10px] tracking-[0.16em] uppercase">
@@ -299,7 +301,7 @@ function ReadinessPill({ label, state }: { label: string; state: ReadinessState 
           className={cn(
             'bg-muted-foreground size-1.5 rounded-full',
             (state === 'ready' || state === 'installed') && 'bg-success',
-            state === 'offline' && 'bg-warning',
+            (state === 'offline' || state === 'blocked') && 'bg-warning',
           )}
           aria-hidden
         />
