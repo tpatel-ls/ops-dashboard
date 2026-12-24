@@ -167,6 +167,33 @@ describe('FoodView quick log', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Could not log 1 item\./);
   });
 
+  it('says a meal went under today while another day is open', async () => {
+    render(createElement(FoodView));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Log food' });
+    processBrainDump.mockResolvedValue([{ recordType: 'foodLog' }]);
+
+    fireEvent.change(input, { target: { value: '2 eggs' } });
+    await act(async () => {
+      fireEvent.submit(input.form!);
+    });
+
+    expect(screen.getByRole('status').textContent).toBe('Logged under today.');
+  });
+
+  it('says where an entry went when it was not read as food', async () => {
+    render(createElement(FoodView));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Log food' });
+    processBrainDump.mockResolvedValue([{ recordType: 'foodLog' }, { recordType: 'task' }]);
+
+    fireEvent.change(input, { target: { value: '2 eggs, buy more eggs' } });
+    await act(async () => {
+      fireEvent.submit(input.form!);
+    });
+
+    expect(screen.getByRole('status').textContent).toContain('Look in Tasks');
+  });
+
   it('says why dictation failed', () => {
     voiceError = 'Microphone access was not available.';
     render(createElement(FoodView));
