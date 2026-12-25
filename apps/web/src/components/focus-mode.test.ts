@@ -152,6 +152,27 @@ describe('FocusMode countdown', () => {
     expect(within(group).queryByRole('button', { name: /Plan Q1/ })).toBeNull();
   });
 
+  it('starts the longest waiting task among those of equal priority', async () => {
+    liveQuery.impl = useDepsAwareLiveQuery;
+    vi.setSystemTime(new Date(2026, 10, 5, 9, 0));
+    tasks = [
+      { id: 't1', title: 'Due today', status: 'todo', priority: 2, scheduledFor: '2026-11-05' },
+      { id: 't2', title: 'Overdue', status: 'todo', priority: 2, dueAt: '2026-11-02' },
+      { id: 't3', title: 'Minor', status: 'todo', priority: 1, dueAt: '2026-11-01' },
+    ];
+    render(createElement(FocusMode));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+
+    const group = screen.getByRole('group', { name: 'Choose a focus task' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Overdue', 'Due today', 'Minor']);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start' })));
+    expect(setTaskStatus).toHaveBeenCalledWith('t2', 'doing');
+  });
+
   it('groups the task choices under their label', async () => {
     liveQuery.impl = useDepsAwareLiveQuery;
     tasks = [{ id: 't1', title: 'Draft brief', status: 'doing', priority: 1 }];

@@ -16,7 +16,7 @@ import {
   secondsRemaining,
 } from '@/lib/focus-timer';
 import { setTaskStatus, updateTask } from '@/lib/tasks';
-import { safeTaskPriority } from '@/lib/task-query';
+import { compareTasksBy } from '@/lib/task-query';
 import { cn } from '@ops-dashboard/ui';
 import { useLiveSettings } from '@/lib/use-settings';
 import { useToday } from '@/lib/use-today';
@@ -38,18 +38,22 @@ export function FocusMode() {
   const today = useToday();
   const candidates = useLiveQuery(async () => {
     const all = await getDb().tasks.toArray();
-    return all
-      .filter(
-        (t) =>
-          !t.deletedAt &&
-          t.status !== 'done' &&
-          t.status !== 'archived' &&
-          // Today's tasks as the Today stats count them: planned for today,
-          // or due today or earlier. Reading the plan alone left out a task
-          // that was only given a deadline.
-          (taskNeedsAttentionBy(t, today) || t.status === 'doing'),
-      )
-      .sort((a, b) => safeTaskPriority(b.priority) - safeTaskPriority(a.priority));
+    return (
+      all
+        .filter(
+          (t) =>
+            !t.deletedAt &&
+            t.status !== 'done' &&
+            t.status !== 'archived' &&
+            // Today's tasks as the Today stats count them: planned for today,
+            // or due today or earlier. Reading the plan alone left out a task
+            // that was only given a deadline.
+            (taskNeedsAttentionBy(t, today) || t.status === 'doing'),
+        )
+        // Start takes the first of these when none is picked, so tasks of equal
+        // priority must not fall back to database order: longest waiting first.
+        .sort((a, b) => compareTasksBy('priority', a, b))
+    );
   }, [today]);
 
   const [phase, setPhase] = useState<Phase>('focus');
