@@ -139,6 +139,33 @@ describe('useVoiceInput', () => {
     expect(stopTrack).toHaveBeenCalledOnce();
   });
 
+  it('says when a recording was cut off at the time limit', async () => {
+    vi.useFakeTimers();
+    try {
+      setMediaDevices(vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }));
+      transcribeBlobMock.mockResolvedValue('First minute');
+      const onTranscript = vi.fn();
+      const { result } = renderHook(() => useVoiceInput({ onTranscript }));
+
+      await act(async () => result.current.toggle());
+      expect(result.current.listening).toBe(true);
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+
+      expect(onTranscript).toHaveBeenCalledWith('First minute');
+      expect(result.current.error).toBe(
+        'Recording stopped at the 60 second limit. Anything after that was not heard.',
+      );
+
+      // A take the user ends themselves reports nothing.
+      await act(async () => result.current.toggle());
+      await act(async () => result.current.toggle());
+      expect(onTranscript).toHaveBeenCalledTimes(2);
+      expect(result.current.error).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports when Whisper cannot produce a transcript', async () => {
     const stopTrack = vi.fn();
     setMediaDevices(
