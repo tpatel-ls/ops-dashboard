@@ -105,6 +105,19 @@ describe('RoutineChecklist', () => {
     expect(screen.getByRole('button', { name: 'Check: Read' })).toBeTruthy();
   });
 
+  it('counts a routine as done when any of its records for the day is done', async () => {
+    routines = [{ id: 'r1', startDate: '2026-01-01', name: 'Stretch', timeOfDay: 'morning' }];
+    checks = [
+      { id: 'phone', routineId: 'r1', date: todayIso(), done: true },
+      { id: 'tablet', routineId: 'r1', date: todayIso(), done: false },
+    ];
+
+    render(createElement(RoutineChecklist));
+
+    expect(await screen.findByText('1/1 done')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Uncheck: Stretch' })).toBeTruthy();
+  });
+
   it('leaves out a fixed routine past its end day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 19, 9));
