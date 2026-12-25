@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { addDays } from 'date-fns';
 import { getDb, isoDay, localDay, newId, todayIso } from '@ops-dashboard/core';
-import type { ChecklistItem, Priority, Task } from '@ops-dashboard/core';
+import type { ChecklistItem, Priority, RecurrenceRule, Task } from '@ops-dashboard/core';
 import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
@@ -39,6 +39,7 @@ import {
   taskEndClockDay,
   taskFocusedLabel,
   taskReminderLabel,
+  taskRepeatRule,
   taskStartTimePatch,
 } from '@/lib/task-presentation';
 import { safeTaskTags } from '@/lib/task-query';
@@ -486,12 +487,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 if (val === 'none') {
                   save({ recurrence: undefined });
                 } else {
-                  save({
-                    recurrence: {
-                      freq: val as 'daily' | 'weekly' | 'monthly' | 'yearly',
-                      interval: 1,
-                    },
-                  });
+                  save({ recurrence: taskRepeatRule(task, val as RecurrenceRule['freq']) });
                 }
               }}
               className="input w-full"
