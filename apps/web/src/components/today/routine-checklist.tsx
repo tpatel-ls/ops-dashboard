@@ -3,10 +3,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Check, Flame } from 'lucide-react';
-import { getDb, localDay } from '@ops-dashboard/core';
+import { getDb } from '@ops-dashboard/core';
 import { useToday } from '@/lib/use-today';
 import type { TimeOfDay } from '@ops-dashboard/core';
-import { computeStreak, isRoutineActiveOn, toggleRoutineCheck } from '@/lib/routines';
+import {
+  computeStreak,
+  isRoutineActiveOn,
+  isRoutineDoneOn,
+  toggleRoutineCheck,
+} from '@/lib/routines';
 import { hapticSuccess, hapticTap } from '@/lib/haptics';
 import { knownValue } from '@/lib/known-value';
 import { cn } from '@ops-dashboard/ui';
@@ -59,15 +64,13 @@ export function RoutineChecklist() {
       (checksByRoutine[check.routineId] ??= []).push(check);
     }
 
-    // Today's checks: routineId -> done.
-    //
-    // The stored day is resolved rather than compared with `===`. Synced rows
-    // reach Dexie through `fromRow`, which casts without validating, so a
-    // check can carry an instant instead of a date-only day; that check fell
-    // out of the map and the routine read as untouched on the Today page.
+    // Today's checks: routineId -> done, by the same rule as the Routines page.
+    // Two devices can each leave a record for the day. Keeping whichever came
+    // last in the table showed a routine as not done here while the Routines
+    // page and its streak counted it.
     const todayDone: Record<string, boolean> = {};
-    for (const check of activeChecks) {
-      if (localDay(check.date) === today) todayDone[check.routineId] = check.done;
+    for (const r of activeRoutines) {
+      todayDone[r.id] = isRoutineDoneOn(checksByRoutine[r.id] ?? [], r.id, today);
     }
 
     // Group routines by timeOfDay. An unknown or missing value goes to
