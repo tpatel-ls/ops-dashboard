@@ -42,6 +42,23 @@ export function projectIsSlipping(
   return differenceInDays(now, lastWorked) > slippingDays;
 }
 
+/**
+ * Longest quiet first, for the list of slipping projects. A project with no
+ * logged work has been quiet since it was created, so a brand new one does not
+ * outrank one left alone for months. Unreadable timestamps sort first: like
+ * `projectIsSlipping`, they are no evidence of recent work.
+ */
+export function compareProjectsByQuiet(a: Project, b: Project): number {
+  const quietSince = (project: Project): number => {
+    for (const value of [project.lastWorkedAt, project.createdAt]) {
+      const timestamp = value ? Date.parse(value) : Number.NaN;
+      if (Number.isFinite(timestamp)) return timestamp;
+    }
+    return 0;
+  };
+  return quietSince(a) - quietSince(b) || compareProjects(a, b, 'name');
+}
+
 /** Name-only match for pickers that show just the project name. */
 export function matchesProjectName(project: Pick<Project, 'name'>, query: string): boolean {
   const needle = projectSearchText(query.trim());

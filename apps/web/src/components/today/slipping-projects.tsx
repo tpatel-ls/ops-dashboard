@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
-import { projectIsSlipping } from '@/lib/project-query';
+import { compareProjectsByQuiet, projectIsSlipping } from '@/lib/project-query';
 import { projectBoardKind } from '@/lib/projects';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useLiveSettings } from '@/lib/use-settings';
@@ -25,7 +25,7 @@ export function SlippingProjects() {
     const all = await getDb().projects.toArray();
     const now = new Date();
 
-    return all.filter((p) => {
+    const slipping = all.filter((p) => {
       if (p.deletedAt || p.archivedAt) return false;
       // Read the kind the way the projects board files it. A synced row with a
       // missing or unknown kind shows on the board as a project, but an exact
@@ -35,6 +35,9 @@ export function SlippingProjects() {
       if (p.status !== 'active') return false;
       return projectIsSlipping(p.lastWorkedAt, slippingDays, now);
     });
+    // Database order is by random id, so the most neglected project could sit
+    // anywhere in the list.
+    return slipping.sort(compareProjectsByQuiet);
   }, [slippingDays, today]);
 
   if (!projects || projects.length === 0) return null;
