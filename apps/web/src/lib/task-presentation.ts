@@ -3,6 +3,7 @@ import type { RecurrenceRule, Task } from '@ops-dashboard/core';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { calendarInstant } from './calendar-agenda';
 import { shortDayLabel } from './calendar-label';
+import { countLabel } from './count-label';
 
 export function taskPlanningTimestamp(
   task: Pick<Task, 'startAt' | 'dueAt' | 'scheduledFor'>,
@@ -157,4 +158,48 @@ export function taskRepeatRule(
     ...(endsOn ? { endsOn } : {}),
     ...(Number.isSafeInteger(count) && count! > 0 ? { count } : {}),
   };
+}
+
+const REPEAT_UNITS: Record<RecurrenceRule['freq'], string> = {
+  daily: 'day',
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+};
+const WEEKDAY_LABELS: Record<NonNullable<RecurrenceRule['byDay']>[number], string> = {
+  MO: 'Mon',
+  TU: 'Tue',
+  WE: 'Wed',
+  TH: 'Thu',
+  FR: 'Fri',
+  SA: 'Sat',
+  SU: 'Sun',
+};
+
+/**
+ * What a repeat rule does beyond its bare frequency, or null when the Repeat
+ * select already says it all. The select shows only the frequency, so an
+ * imported "every 2 weeks on Mon and Wed until January 31" read as "Weekly".
+ * Synced rules are not validated, so unreadable parts are left out.
+ */
+export function taskRepeatDetail(rule: unknown, today: string): string | null {
+  if (!rule || typeof rule !== 'object') return null;
+  const { freq, interval, byDay, endsOn, count } = rule as Partial<RecurrenceRule>;
+  if (typeof freq !== 'string' || !Object.hasOwn(REPEAT_UNITS, freq)) return null;
+  const every = Number.isSafeInteger(interval) && interval! > 1 ? interval! : 1;
+  const days =
+    freq === 'weekly' && Array.isArray(byDay)
+      ? Object.entries(WEEKDAY_LABELS).flatMap(([day, label]) =>
+          (byDay as string[]).includes(day) ? [label] : [],
+        )
+      : [];
+  const endDay = localDay(endsOn);
+  const left = Number.isSafeInteger(count) && count! > 0 ? count! : undefined;
+  if (every === 1 && days.length === 0 && !endDay && left === undefined) return null;
+  const unit = REPEAT_UNITS[freq];
+  return [
+    `Every ${every === 1 ? unit : countLabel(every, unit)}${days.length ? ` on ${days.join(', ')}` : ''}`,
+    ...(endDay ? [`until ${shortDayLabel(endDay, today)}`] : []),
+    ...(left !== undefined ? [`${countLabel(left, 'occurrence')} left`] : []),
+  ].join(' · ');
 }

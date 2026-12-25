@@ -10,6 +10,7 @@ import {
   taskStartTimePatch,
   taskClockDay,
   taskEndClockDay,
+  taskRepeatDetail,
 } from './task-presentation';
 
 describe('taskPlanningTimestamp', () => {
@@ -198,5 +199,30 @@ describe('taskFocusedLabel', () => {
     for (const value of [undefined, 0, -5, 1.5, Number.NaN, '30']) {
       expect(taskFocusedLabel(value)).toBeNull();
     }
+  });
+});
+
+describe('taskRepeatDetail', () => {
+  const today = '2026-12-25';
+
+  it('adds nothing to a plain rule or a task that does not repeat', () => {
+    expect(taskRepeatDetail(undefined, today)).toBeNull();
+    expect(taskRepeatDetail({ freq: 'daily', interval: 1 }, today)).toBeNull();
+  });
+
+  it('states the interval, end, and remaining count', () => {
+    expect(taskRepeatDetail({ freq: 'monthly', interval: 3, count: 1 }, today)).toBe(
+      'Every 3 months · 1 occurrence left',
+    );
+    expect(taskRepeatDetail({ freq: 'daily', interval: 1, endsOn: '2026-12-31' }, today)).toBe(
+      'Every day · until Dec 31',
+    );
+  });
+
+  it('leaves out unreadable parts of a synced rule', () => {
+    expect(
+      taskRepeatDetail({ freq: 'weekly', interval: 'x', byDay: 'MO', endsOn: 'soon' }, today),
+    ).toBeNull();
+    expect(taskRepeatDetail({ freq: 'hourly', interval: 2 }, today)).toBeNull();
   });
 });
