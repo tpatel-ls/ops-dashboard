@@ -92,6 +92,23 @@ describe('SlippingProjects', () => {
     expect(badges).toEqual(['project', 'project', 'retainer']);
   });
 
+  it('lists the project that has been quiet longest first', async () => {
+    const project = { kind: 'project' as const, status: 'active' as const };
+    projects = [
+      { id: 'a', name: 'Months', ...project, lastWorkedAt: '2026-03-01T12:00:00.000Z' },
+      { id: 'b', name: 'New, no work yet', ...project, createdAt: '2026-05-01T12:00:00.000Z' },
+      { id: 'c', name: 'Years', ...project, lastWorkedAt: '2020-01-01T12:00:00.000Z' },
+    ];
+
+    render(createElement(SlippingProjects));
+    await screen.findByText('Years');
+
+    const names = screen
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.truncate')?.textContent);
+    expect(names).toEqual(['Years', 'Months', 'New, no work yet']);
+  });
+
   it('titles the list with a level-2 heading', async () => {
     projects = [
       {
