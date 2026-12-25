@@ -69,7 +69,7 @@ export function appendTranscript(draft: string, transcript: string): string {
  * One shared mic implementation for every capture surface. Prefers the
  * server Whisper path (record -> /api/transcribe) when configured, online,
  * and recordable; falls back to the browser Web Speech API. Recordings are
- * capped at 60s. The transcript goes to `onTranscript`; the consumer decides
+ * capped at 60s, and `error` says so when the cap ends one. The transcript goes to `onTranscript`; the consumer decides
  * whether to append or auto-submit.
  */
 export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInput {
@@ -121,6 +121,7 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
       const mime = pickAudioMime();
       const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       chunksRef.current = [];
+      let reachedLimit = false;
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
@@ -141,15 +142,25 @@ export function useVoiceInput({ onTranscript }: UseVoiceInputOptions): VoiceInpu
         const text = await transcribeBlob(blob);
         if (!mountedRef.current) return;
         setTranscribing(false);
-        if (text) onTranscriptRef.current(text);
-        else setError('I could not transcribe that recording. Try again or type the task.');
+        if (text) {
+          onTranscriptRef.current(text);
+          // The cap used to end the take silently, so anything said after it
+          // was lost while the speaker still thought they were being recorded.
+          if (reachedLimit) {
+            setError(
+              'Recording stopped at the 60 second limit. Anything after that was not heard.',
+            );
+          }
+        } else setError('I could not transcribe that recording. Try again or type the task.');
       };
       recorderRef.current = recorder;
       recorder.start();
       acquiredStream = null;
       setListening(true);
       stopTimerRef.current = window.setTimeout(() => {
-        if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+        if (recorder.state !== 'recording') return;
+        reachedLimit = true;
+        recorder.stop();
       }, MAX_RECORD_MS);
     } catch {
       acquiredStream?.getTracks().forEach((track) => track.stop());
