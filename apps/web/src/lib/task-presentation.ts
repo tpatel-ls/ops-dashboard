@@ -1,5 +1,5 @@
 import { localDay } from '@ops-dashboard/core';
-import type { Task } from '@ops-dashboard/core';
+import type { RecurrenceRule, Task } from '@ops-dashboard/core';
 import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { calendarInstant } from './calendar-agenda';
 import { shortDayLabel } from './calendar-label';
@@ -135,4 +135,26 @@ export function taskFocusedLabel(minutes: unknown): string | null {
   const rest = minutes % 60;
   const time = hours === 0 ? `${rest}m` : rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
   return `Focused for ${time}`;
+}
+
+/**
+ * Rule for a frequency picked in the drawer's Repeat select.
+ *
+ * The select replaced the whole rule, so changing an imported "daily until
+ * January 31" to weekly also dropped its end, and the task repeated forever.
+ * The end date and remaining count hold at any frequency. The interval and
+ * weekdays belong to the old one.
+ */
+export function taskRepeatRule(
+  task: Pick<Task, 'recurrence'>,
+  freq: RecurrenceRule['freq'],
+): RecurrenceRule {
+  const endsOn = localDay(task.recurrence?.endsOn);
+  const count = task.recurrence?.count;
+  return {
+    freq,
+    interval: 1,
+    ...(endsOn ? { endsOn } : {}),
+    ...(Number.isSafeInteger(count) && count! > 0 ? { count } : {}),
+  };
 }

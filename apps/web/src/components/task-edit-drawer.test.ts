@@ -561,6 +561,27 @@ describe('TaskEditDrawer repeat', () => {
   });
 });
 
+describe('TaskEditDrawer repeat changes', () => {
+  it('keeps the end of a limited series when its frequency changes', async () => {
+    vi.mocked(updateTask).mockClear();
+    vi.mocked(updateTask).mockResolvedValue(undefined as never);
+    liveTask = {
+      id: 'task-1',
+      title: 'Physio exercises',
+      status: 'todo',
+      recurrence: { freq: 'weekly', interval: 2, byDay: ['MO'], endsOn: '2027-01-31', count: 6 },
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    fireEvent.change(await screen.findByLabelText('Repeat'), { target: { value: 'daily' } });
+
+    expect(updateTask).toHaveBeenCalledWith('task-1', {
+      recurrence: { freq: 'daily', interval: 1, endsOn: '2027-01-31', count: 6 },
+    });
+  });
+});
+
 describe('TaskEditDrawer links', () => {
   it('clears the project and its org lane with values updateTask accepts', async () => {
     vi.mocked(updateTask).mockClear();
