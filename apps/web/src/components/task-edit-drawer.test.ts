@@ -561,6 +561,23 @@ describe('TaskEditDrawer repeat', () => {
   });
 });
 
+describe('TaskEditDrawer repeat detail', () => {
+  it('describes a rule the frequency alone does not cover', async () => {
+    liveTask = {
+      id: 'task-1',
+      title: 'Physio exercises',
+      status: 'todo',
+      recurrence: { freq: 'weekly', interval: 2, byDay: ['WE', 'MO'], endsOn: '2031-01-31' },
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    const picker = await screen.findByLabelText('Repeat');
+    const detail = document.getElementById(picker.getAttribute('aria-describedby') ?? '');
+    expect(detail?.textContent).toBe('Every 2 weeks on Mon, Wed · until Jan 31, 2031');
+  });
+});
+
 describe('TaskEditDrawer repeat changes', () => {
   it('keeps the end of a limited series when its frequency changes', async () => {
     vi.mocked(updateTask).mockClear();

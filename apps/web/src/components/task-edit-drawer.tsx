@@ -39,6 +39,7 @@ import {
   taskEndClockDay,
   taskFocusedLabel,
   taskReminderLabel,
+  taskRepeatDetail,
   taskRepeatRule,
   taskStartTimePatch,
 } from '@/lib/task-presentation';
@@ -282,6 +283,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
   // show and which never equals a quick date, so read it as its local day.
   const scheduledDay = localDay(task.scheduledFor);
   const currentRecurrence = task.recurrence?.freq ?? 'none';
+  const repeatDetail = taskRepeatDetail(task.recurrence, today);
   const focusedLabel = taskFocusedLabel(task.actualMinutes);
   const tags = safeTaskTags(task.tags);
   const reminders = safeTaskReminders(task.reminders);
@@ -481,6 +483,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
           <Section title="Repeat" icon={<RefreshCw className="size-3.5" />}>
             <select
               aria-label="Repeat"
+              aria-describedby={repeatDetail ? 'task-repeat-detail' : undefined}
               value={currentRecurrence}
               onChange={(e) => {
                 const val = e.target.value;
@@ -498,6 +501,11 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 </option>
               ))}
             </select>
+            {repeatDetail ? (
+              <p id="task-repeat-detail" className="text-subtle-foreground mt-2 text-[11px]">
+                {repeatDetail}
+              </p>
+            ) : null}
           </Section>
 
           {/* Domain */}
