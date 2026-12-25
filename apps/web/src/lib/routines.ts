@@ -266,7 +266,16 @@ export function isRoutineActiveOn(
   );
 }
 
-/** Create or flip the single check record for a routine on a given day. */
+/**
+ * Set whether a routine is checked off on a given day.
+ *
+ * A day normally has one check record, but check ids are random, so two
+ * devices that each check a routine off while offline leave two once they
+ * sync. `isRoutineDoneOn` counts the day as done while any of them is, and
+ * unchecking cleared only the first, so the routine could not be unchecked.
+ * A synced check can also store its date as an instant, which an exact match
+ * on the day missed, so days are compared through `localDay` here too.
+ */
 export async function toggleRoutineCheck(
   routineId: string,
   date: string,
@@ -292,18 +301,24 @@ export async function toggleRoutineCheck(
   if (!isRoutineActiveOn(routine, date)) {
     throw new Error('Routine is not active on this date.');
   }
-  const matchingChecks = await db.routineChecks
-    .where('[routineId+date]')
-    .equals([normalizedRoutineId, date])
+  const routineChecks = await db.routineChecks
+    .where('routineId')
+    .equals(normalizedRoutineId)
     .toArray();
-  const existing = matchingChecks.find((check) => !check.deletedAt);
+  const existing = routineChecks.filter(
+    (check) => !check.deletedAt && localDay(check.date) === date,
+  );
   const completedAt = done ? new Date().toISOString() : undefined;
-  if (existing) {
-    await patchRecord<RoutineCheck>('routineChecks', existing.id, {
-      done,
-      completedAt: completedAt as RoutineCheck['completedAt'],
-      source,
-    });
+  if (existing.length > 0) {
+    // One done record is enough to check the day off; clearing it takes all.
+    const targets = done ? existing.slice(0, 1) : existing.filter((check) => check.done);
+    for (const check of targets) {
+      await patchRecord<RoutineCheck>('routineChecks', check.id, {
+        done,
+        completedAt: completedAt as RoutineCheck['completedAt'],
+        source,
+      });
+    }
   } else {
     await putRecord(
       'routineChecks',
