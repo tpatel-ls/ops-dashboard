@@ -188,6 +188,15 @@ export function FocusMode() {
 
   function start(task?: Task) {
     if (task) {
+      // The task in focus drops out of the choices when it is finished or
+      // deleted elsewhere, and another can be picked mid-session. The minutes
+      // so far belong to the first task: they were lost when the timer was
+      // running and added to the new task when it was paused.
+      if (phase === 'focus' && activeId && activeId !== task.id) {
+        void recordFocusTime().then((failure) => {
+          if (failure) setSaveError(failure);
+        });
+      }
       setActiveId(task.id);
       // Dropped, a refused write was an unhandled rejection: the task stayed
       // in its old column with nothing said. The timer runs either way, since
