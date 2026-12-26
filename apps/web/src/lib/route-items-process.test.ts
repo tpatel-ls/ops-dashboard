@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createCapture: vi.fn(),
+  dismissCapture: vi.fn(),
   addTask: vi.fn(),
   fetchWithTimeout: vi.fn(),
   toggleRoutineCheck: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@ops-dashboard/core', async () => {
 
 vi.mock('./captures', () => ({
   createCapture: mocks.createCapture,
-  dismissCapture: vi.fn(),
+  dismissCapture: mocks.dismissCapture,
   setCaptureRoute: vi.fn(),
 }));
 vi.mock('./tasks', () => ({
@@ -296,6 +297,54 @@ describe('processBrainDump task details', () => {
     });
 
     expect(overrides).toEqual({ tags: ['web', 'bugs'], priority: 3 });
+  });
+});
+
+describe('processBrainDump failed captures', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.fetchWithTimeout.mockReset();
+    mocks.dismissCapture.mockReset();
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockImplementation(async (title: string) => ({ id: `capture ${title}` }));
+    mocks.addTask.mockReset();
+    mocks.addTask.mockImplementation(async (title: string) => {
+      if (title === 'two') throw new Error('refused');
+      return { id: title, title };
+    });
+  });
+
+  it('dismisses the capture of an item it hands back', async () => {
+    mocks.fetchWithTimeout.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          items: [
+            { kind: 'task', title: 'one' },
+            { kind: 'task', title: 'two' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    await processBrainDump('one, two', 'notepad');
+
+    expect(mocks.dismissCapture.mock.calls).toEqual([['capture two']]);
+  });
+
+  it('does the same offline, and still hands the line back if that fails too', async () => {
+    mocks.fetchWithTimeout.mockRejectedValue(new TypeError('offline'));
+    mocks.dismissCapture.mockRejectedValue(new Error('storage unavailable'));
+    const failed: string[] = [];
+
+    const results = await processBrainDump('one\ntwo\nthree', 'notepad', (text) =>
+      failed.push(text),
+    );
+
+    expect(mocks.dismissCapture.mock.calls).toEqual([['capture two']]);
+    expect(failed).toEqual(['two']);
+    expect(results.map((result) => result.title)).toEqual(['one', 'three']);
   });
 });
 

@@ -166,28 +166,56 @@ export function acceptedBrainDumpItems(
 
 async function routeItem(draft: RoutedItemDraft, ctx: RouteContext): Promise<RoutedResult> {
   const title = (draft.title ?? '').trim();
-  const aiKind = normalizeCaptureKind(draft.kind);
   const cap = await createCapture(title, ctx.source);
+  try {
+    return await fileItem(cap.id, title, draft, ctx);
+  } catch (err) {
+    await dropFailedCapture(cap.id);
+    throw err;
+  }
+}
+
+/**
+ * Dismiss the capture of an item that could not be filed. The caller hands the
+ * text back to try again, and each try makes its own capture, so the failed
+ * ones stayed pending for good: in the Inbox count, the app badge, and the
+ * briefing's routing queue, for work that had since been saved.
+ */
+async function dropFailedCapture(captureId: string): Promise<void> {
+  try {
+    await dismissCapture(captureId);
+  } catch (err) {
+    console.error('[route-items] could not dismiss a failed capture:', err);
+  }
+}
+
+async function fileItem(
+  captureId: string,
+  title: string,
+  draft: RoutedItemDraft,
+  ctx: RouteContext,
+): Promise<RoutedResult> {
+  const aiKind = normalizeCaptureKind(draft.kind);
 
   switch (aiKind) {
     case 'food':
-      return routeFood(cap.id, title, draft, ctx.source);
+      return routeFood(captureId, title, draft, ctx.source);
     case 'habit': {
       const routine = matchByName(ctx.routines, draft.routineName ?? title);
-      if (routine) return routeHabit(cap.id, title, routine);
+      if (routine) return routeHabit(captureId, title, routine);
       // No matching routine: degrade to a task rather than dropping the item.
-      return routeTask(cap.id, aiKind, title, draft, ctx);
+      return routeTask(captureId, aiKind, title, draft, ctx);
     }
     case 'journal':
-      return routeJournal(cap.id, title, draft, ctx.source);
+      return routeJournal(captureId, title, draft, ctx.source);
     case 'note':
     case 'person':
-      return routeNote(cap.id, aiKind, title, draft);
+      return routeNote(captureId, aiKind, title, draft);
     case 'quote':
-      return routeQuote(cap.id, title, draft);
+      return routeQuote(captureId, title, draft);
     default:
       // task, event (dated task), and anything unrecognized.
-      return routeTask(cap.id, aiKind, title, draft, ctx);
+      return routeTask(captureId, aiKind, title, draft, ctx);
   }
 }
 
@@ -373,8 +401,10 @@ async function fallbackToTasks(
     // One line that cannot be saved must not stop the rest: the rejection
     // reached the caller with the earlier lines already filed, so they were
     // never listed and a retry filed them twice.
+    let captureId: string | undefined;
     try {
       const cap = await createCapture(line, source);
+      captureId = cap.id;
       // The food log marker is for the model. Offline there is no model to read
       // it, and it ended up in the title of the task.
       const task = await addTask(
@@ -395,6 +425,7 @@ async function fallbackToTasks(
       });
     } catch (err) {
       console.error('[route-items] failed to save an offline line:', err);
+      if (captureId) await dropFailedCapture(captureId);
       onFailed(line);
     }
   }
