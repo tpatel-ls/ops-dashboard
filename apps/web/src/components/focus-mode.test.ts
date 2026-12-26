@@ -209,6 +209,47 @@ describe('FocusMode start', () => {
   });
 });
 
+describe('FocusMode task change', () => {
+  it.each([
+    ['running', false],
+    ['paused', true],
+  ])('credits a %s session to the task it was spent on', async (_state, paused) => {
+    const refreshers = new Set<() => void>();
+    liveQuery.impl = function useRefreshableLiveQuery(query) {
+      const [value, setValue] = useState<unknown>();
+      useEffect(() => {
+        const refresh = () => void query().then(setValue);
+        refreshers.add(refresh);
+        refresh();
+        return () => void refreshers.delete(refresh);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, []);
+      return value;
+    };
+    const brief = { id: 't1', title: 'Draft brief', status: 'doing', priority: 1 } as const;
+    const invoice = { id: 't2', title: 'Send invoice', status: 'doing', priority: 1 } as const;
+    tasks = [brief, invoice];
+    render(createElement(FocusMode));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole('button', { name: /Draft brief/ }));
+    await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
+    if (paused) fireEvent.click(screen.getByRole('button', { name: /Pause/ }));
+
+    // Finished on another device, so the choices come back.
+    tasks = [{ ...brief, status: 'done' }, invoice];
+    await act(async () => refreshers.forEach((refresh) => refresh()));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Send invoice/ })));
+    expect(updateTask.mock.calls).toEqual([['t1', { actualMinutes: 5 }]]);
+
+    await act(async () => vi.advanceTimersByTimeAsync(3 * 60_000));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Exit focus mode' })));
+    expect(updateTask.mock.calls).toEqual([
+      ['t1', { actualMinutes: 5 }],
+      ['t2', { actualMinutes: 3 }],
+    ]);
+  });
+});
+
 describe('FocusMode exit', () => {
   async function focusFiveMinutes() {
     liveQuery.impl = useDepsAwareLiveQuery;
