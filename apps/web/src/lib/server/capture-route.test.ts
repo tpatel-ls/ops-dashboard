@@ -131,6 +131,36 @@ describe('capture API persistence', () => {
     expect(body.record.title).toBe('Call the customer');
   });
 
+  it('keeps the priority and tags typed into a title the model returned as is', async () => {
+    mocks.createAdminClient.mockReturnValue(null);
+    mocks.aiConfigured = true;
+    const capture = async (extra: object) => {
+      mocks.createMessage.mockResolvedValue({
+        stop_reason: 'tool_use',
+        content: [
+          {
+            type: 'tool_use',
+            name: 'route_capture',
+            input: { kind: 'task', title: 'Fix the login #web !!', ...extra },
+          },
+        ],
+      });
+      const request = new Request('https://dashboard.example/api/capture', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ raw: 'Fix the login #web !!' }),
+      });
+      return ((await (await POST(request)).json()) as { record: object }).record;
+    };
+
+    expect(await capture({ priority: 0, tags: ['bugs'] })).toMatchObject({
+      title: 'Fix the login',
+      priority: 2,
+      tags: ['web', 'bugs'],
+    });
+    expect(await capture({ priority: 3 })).toMatchObject({ priority: 3, tags: ['web'] });
+  });
+
   it('keeps the stored capture notification within the feed title limit', async () => {
     vi.stubEnv('OPS_API_SECRET', 'watch-secret');
     const writes: Array<{ table: string; row: { title?: string } }> = [];
