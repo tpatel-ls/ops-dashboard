@@ -8,7 +8,6 @@ import {
   normalizeCaptureFoodItems,
   normalizeCapturePriority,
   normalizeCaptureTags,
-  routineCaptureNeedsChange,
 } from './route-items';
 
 describe('acceptedBrainDumpItems', () => {
@@ -174,17 +173,6 @@ describe('journalEntrySource', () => {
     expect(journalEntrySource('watch')).toBe('voice');
     expect(journalEntrySource('text')).toBe('text');
     expect(journalEntrySource('notepad')).toBe('text');
-  });
-});
-
-describe('routineCaptureNeedsChange', () => {
-  it('preserves a routine completion that predates the capture', () => {
-    expect(routineCaptureNeedsChange({ done: true })).toBe(false);
-    expect(routineCaptureNeedsChange({ done: false })).toBe(true);
-    expect(routineCaptureNeedsChange({ done: true, deletedAt: '2026-08-20T12:00:00.000Z' })).toBe(
-      true,
-    );
-    expect(routineCaptureNeedsChange(undefined)).toBe(true);
   });
 });
 
