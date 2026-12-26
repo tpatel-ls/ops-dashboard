@@ -8,14 +8,19 @@ import type { Project, Task } from '@ops-dashboard/core';
 const softDeleteTask = vi.fn();
 let liveTask: Task | null = null;
 let liveProjects: Array<Partial<Project>> = [];
-// Run each live query once, against the in-memory rows below.
+const liveQueries = new Set<() => void>();
+// Run each live query once, against the in-memory rows below, and again when
+// a test calls the function it leaves in `liveQueries`.
 vi.mock('dexie-react-hooks', async () => {
   const { useEffect, useState } = await import('react');
   return {
     useLiveQuery: (query: () => Promise<unknown>, deps: unknown[] = []) => {
       const [value, setValue] = useState<unknown>();
       useEffect(() => {
-        void query().then(setValue);
+        const run = () => void query().then(setValue);
+        liveQueries.add(run);
+        run();
+        return () => void liveQueries.delete(run);
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, deps);
       return value;
@@ -427,6 +432,45 @@ describe('TaskEditDrawer unsaved drafts', () => {
 
     expect(updateTask).toHaveBeenCalledTimes(1);
     expect(updateTask).toHaveBeenCalledWith('task-1', { notes: 'Check the changelog' });
+  });
+});
+
+describe('TaskEditDrawer changes from elsewhere', () => {
+  async function openThenSync(change: Partial<Task>, edit?: () => void) {
+    vi.mocked(updateTask).mockClear();
+    vi.mocked(updateTask).mockResolvedValue(undefined as never);
+    liveTask = { id: 'task-1', title: 'Ship it', status: 'todo', notes: 'Old' } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+    await screen.findByLabelText('Task title');
+    edit?.();
+    liveTask = { ...liveTask, ...change };
+    await act(async () => liveQueries.forEach((run) => run()));
+  }
+
+  it('shows a newer title and notes, and does not save the old ones over them', async () => {
+    await openThenSync({ title: 'Ship v2', notes: 'New' });
+
+    const title = screen.getByLabelText<HTMLInputElement>('Task title');
+    const notes = screen.getByLabelText<HTMLTextAreaElement>('Task notes');
+    expect([title.value, notes.value]).toEqual(['Ship v2', 'New']);
+    fireEvent.blur(title);
+    fireEvent.blur(notes);
+    act(() => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(updateTask).not.toHaveBeenCalled();
+  });
+
+  it('keeps an edit in progress when the same field changes elsewhere', async () => {
+    await openThenSync({ title: 'Ship v2' }, () =>
+      fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Ship today' } }),
+    );
+
+    const title = screen.getByLabelText<HTMLInputElement>('Task title');
+    expect(title.value).toBe('Ship today');
+    await act(async () => fireEvent.blur(title));
+    expect(updateTask).toHaveBeenCalledWith('task-1', { title: 'Ship today' });
   });
 });
 
