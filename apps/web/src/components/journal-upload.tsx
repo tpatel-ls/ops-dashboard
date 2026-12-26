@@ -241,15 +241,28 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
         source: 'upload',
       });
 
-      // mark each detected habit
+      // Mark each detected habit. The entry is saved by now, so a check that
+      // fails must not read as a failed save: "Your text is still here" led to
+      // a second try, which saved the whole entry again.
+      const unchecked: string[] = [];
       for (const name of result.habitsDone) {
         const routine = matchByName(activeRoutines, name);
-        if (routine) {
+        if (!routine) continue;
+        try {
           await toggleRoutineCheck(routine.id, today, true, 'journal');
+        } catch (err) {
+          console.error('[journal-upload] habit check error:', err);
+          unchecked.push(routine.name);
         }
       }
 
       setStage('done');
+      // The parent closes this card once saved, so stay open to say what is left.
+      if (unchecked.length > 0) {
+        setError(`Could not check off ${unchecked.join(', ')}. Check it off in Routines.`);
+        return;
+      }
+      setError(null);
       onSaved?.();
     } catch (err) {
       console.error('[journal-upload] save error:', err);
@@ -264,6 +277,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
     setSaving(true);
     try {
       await createJournalEntry({ body, source: 'upload' });
+      setError(null);
       setStage('done');
       onSaved?.();
     } catch (err) {
@@ -284,6 +298,11 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
       >
         <CheckCircle2 className="text-success size-8" />
         <p className="text-sm font-medium">Entry saved.</p>
+        {error ? (
+          <p role="alert" className="text-destructive text-xs">
+            {error}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={reset}

@@ -140,6 +140,50 @@ describe('JournalUpload habit check-ins', () => {
   });
 });
 
+describe('JournalUpload failed check-in', () => {
+  it('reports the entry as saved and names the habit left to check off', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    routines = [
+      { id: 'walk', name: 'Morning walk', startDate: '2026-01-01' },
+      { id: 'read', name: 'Read', startDate: '2026-01-01' },
+    ];
+    createJournalEntry.mockResolvedValue({});
+    toggleRoutineCheck.mockRejectedValueOnce(new Error('storage unavailable'));
+    const onSaved = vi.fn();
+    fetchWithTimeout.mockResolvedValue({
+      status: 200,
+      json: async () => ({
+        ok: true,
+        result: {
+          summary: 'A day',
+          body: 'Walked, then read.',
+          mood: 'good',
+          tags: [],
+          habitsDone: ['Morning walk', 'Read'],
+        },
+      }),
+    });
+    render(createElement(JournalUpload, { onSaved }));
+    fireEvent.click(screen.getByRole('button', { name: /Paste text/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Journal text to analyze' }), {
+      target: { value: 'Walked, then read.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Analyse with AI/ }));
+    await screen.findByRole('group', { name: 'Entry mood' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save entry' }));
+
+    expect(await screen.findByText('Entry saved.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not check off Morning walk. Check it off in Routines.',
+    );
+    // The other habit is still checked, and nothing offers to save again.
+    expect(toggleRoutineCheck).toHaveBeenCalledTimes(2);
+    expect(createJournalEntry).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Save entry' })).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
 describe('JournalUpload long text', () => {
   it('keeps text longer than the extract route reads as written instead of truncating it', async () => {
     const long = 'Walked by the river. '.repeat(500).trim();
