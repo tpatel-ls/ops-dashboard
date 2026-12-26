@@ -1,6 +1,6 @@
 'use client';
 
-import { getDb, matchByName, todayIso } from '@ops-dashboard/core';
+import { getDb, matchByName, parseQuickAdd, todayIso } from '@ops-dashboard/core';
 import type {
   CaptureKind,
   CaptureSource,
@@ -201,9 +201,13 @@ async function routeTask(
   const project = matchByName(ctx.projects, draft.projectName);
   const dueText = draft.dueText?.trim();
   const input = dueText ? `${title} ${dueText}` : title;
+  // Tags and priority marks left in the title ("Fix the login #web !!") are
+  // read and removed by quick add. The model often returns neither, and sending
+  // that as "none" replaced what was read, so both were gone from the task.
+  const priority = normalizeCapturePriority(draft.priority);
   const overrides: Partial<Task> = {
-    priority: normalizeCapturePriority(draft.priority),
-    tags: normalizeCaptureTags(draft.tags),
+    ...(priority > 0 ? { priority } : {}),
+    tags: normalizeCaptureTags([...parseQuickAdd(input).tags, ...(draft.tags ?? [])]),
     ...(draft.notes?.trim() ? { notes: draft.notes.trim() } : {}),
   };
   const task = project

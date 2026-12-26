@@ -265,6 +265,40 @@ describe('processBrainDump habit undo', () => {
   });
 });
 
+describe('processBrainDump task details', () => {
+  async function overridesFor(item: object) {
+    mocks.fetchWithTimeout.mockReset();
+    mocks.fetchWithTimeout.mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, items: [{ kind: 'task', ...item }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockResolvedValue({ id: 'capture' });
+    mocks.addTask.mockReset();
+    mocks.addTask.mockImplementation(async (title: string) => ({ id: 'task', title }));
+    await processBrainDump('text', 'notepad');
+    return mocks.addTask.mock.calls[0]![1] as object;
+  }
+
+  it('keeps tags and priority marks the model left in the title', async () => {
+    const overrides = await overridesFor({ title: 'Fix the login #web !!' });
+
+    expect(overrides).toEqual({ tags: ['web'] });
+  });
+
+  it('adds the tags and uses the priority the model returned', async () => {
+    const overrides = await overridesFor({
+      title: 'Fix the login #web',
+      tags: ['bugs', 'web'],
+      priority: 3,
+    });
+
+    expect(overrides).toEqual({ tags: ['web', 'bugs'], priority: 3 });
+  });
+});
+
 describe('processBrainDump quotes', () => {
   it('keeps what was said about a quote as its first thought', async () => {
     mocks.fetchWithTimeout.mockReset();
