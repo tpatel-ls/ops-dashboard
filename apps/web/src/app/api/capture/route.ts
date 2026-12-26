@@ -180,8 +180,11 @@ export async function POST(req: Request): Promise<Response> {
         title: titleTooLong
           ? titleCharacters.slice(0, MAX_ROUTED_TITLE_LENGTH).join('').trim()
           : base.title,
-        priority: ((result?.priority as Task['priority']) ?? base.priority) || 0,
-        tags: result?.tags?.length ? result.tags : base.tags,
+        // Marks and tags left in the title are read and removed by the parser.
+        // A model priority of 0, or tags of its own, replaced what was read,
+        // so "Fix the login #web !!" lost its priority or its tag.
+        priority: result?.priority || base.priority,
+        tags: [...new Set([...base.tags, ...(result?.tags ?? [])])],
         ...(notes ? { notes } : {}),
       },
       tzOffsetMinutes,
