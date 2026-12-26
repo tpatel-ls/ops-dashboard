@@ -213,6 +213,46 @@ describe('PersonDetail rows', () => {
   });
 });
 
+describe('PersonDetail changes from elsewhere', () => {
+  const props = { domains: [], onClose: () => {}, onDeleted: () => {} };
+  const friend = { ...person, relationship: 'friend' };
+  const synced = { ...friend, name: 'Ada Lovelace', relationship: 'mentor' };
+
+  it('shows a newer name and relationship, and does not save the old ones over them', () => {
+    const update = vi.spyOn(peopleLib, 'updatePerson').mockResolvedValue(null);
+    try {
+      const view = render(createElement(PersonDetail, { ...props, person: friend }));
+      view.rerender(createElement(PersonDetail, { ...props, person: synced }));
+
+      const name = screen.getByLabelText<HTMLInputElement>('Person name');
+      const relationship = screen.getByLabelText<HTMLInputElement>('Relationship');
+      expect([name.value, relationship.value]).toEqual(['Ada Lovelace', 'mentor']);
+      fireEvent.blur(name);
+      fireEvent.blur(relationship);
+      view.unmount();
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      update.mockRestore();
+    }
+  });
+
+  it('keeps an edit in progress when the same field changes elsewhere', () => {
+    const update = vi.spyOn(peopleLib, 'updatePerson').mockResolvedValue(null);
+    try {
+      const view = render(createElement(PersonDetail, { ...props, person: friend }));
+      const name = screen.getByLabelText<HTMLInputElement>('Person name');
+      fireEvent.change(name, { target: { value: 'Countess Ada' } });
+      view.rerender(createElement(PersonDetail, { ...props, person: synced }));
+
+      expect(name.value).toBe('Countess Ada');
+      view.unmount();
+      expect(update).toHaveBeenCalledWith('person-1', { name: 'Countess Ada' });
+    } finally {
+      update.mockRestore();
+    }
+  });
+});
+
 describe('PersonDetail Escape', () => {
   it('closes only the add form when Escape is pressed inside it', () => {
     const onClose = vi.fn();
