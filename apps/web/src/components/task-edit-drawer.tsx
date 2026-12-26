@@ -219,6 +219,22 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
   useEffect(() => {
     latestDrafts.current = { title: draftTitle, notes: draftNotes };
   }, [draftTitle, draftNotes]);
+  // Follow a title or notes change that arrives while the drawer is open (from
+  // another device, say) unless the field holds an edit of its own. The old
+  // text stayed on screen, and leaving the field, even untouched, saved it back
+  // over the newer one.
+  const savedTitle = task.title;
+  const savedNotes = task.notes ?? '';
+  useEffect(() => {
+    if (latestDrafts.current.title !== savedDrafts.current.title) return;
+    savedDrafts.current = { ...savedDrafts.current, title: savedTitle };
+    setDraftTitle(savedTitle);
+  }, [savedTitle]);
+  useEffect(() => {
+    if (latestDrafts.current.notes !== savedDrafts.current.notes) return;
+    savedDrafts.current = { ...savedDrafts.current, notes: savedNotes };
+    setDraftNotes(savedNotes);
+  }, [savedNotes]);
   const taskId = task.id;
   useEffect(
     () => () => {
