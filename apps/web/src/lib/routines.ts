@@ -308,6 +308,10 @@ export async function toggleRoutineCheck(
   const existing = routineChecks.filter(
     (check) => !check.deletedAt && localDay(check.date) === date,
   );
+  // Already checked off. A journal entry that mentions a routine checks it
+  // again, which replaced the time and source of the user's own check, or
+  // marked a second record done when the first one listed was not.
+  if (done && existing.some((check) => check.done)) return;
   const completedAt = done ? new Date().toISOString() : undefined;
   if (existing.length > 0) {
     // One done record is enough to check the day off; clearing it takes all.

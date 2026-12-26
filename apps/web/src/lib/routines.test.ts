@@ -384,6 +384,34 @@ describe('toggleRoutineCheck', () => {
     expect(mocks.putRecord).not.toHaveBeenCalled();
   });
 
+  it('leaves a day that is already checked off as it was', async () => {
+    const check = { routineId: 'routine-1', date: '2026-08-25' };
+    mocks.listRoutineChecks.mockResolvedValue([
+      { ...check, id: 'phone', done: false },
+      { ...check, id: 'laptop', done: true, source: 'manual' },
+    ]);
+
+    await toggleRoutineCheck('routine-1', '2026-08-25', true, 'journal');
+
+    expect(mocks.patchRecord).not.toHaveBeenCalled();
+    expect(mocks.putRecord).not.toHaveBeenCalled();
+  });
+
+  it('checks an unchecked record again instead of adding another', async () => {
+    mocks.listRoutineChecks.mockResolvedValue([
+      { id: 'phone', routineId: 'routine-1', date: '2026-08-25', done: false },
+    ]);
+
+    await toggleRoutineCheck('routine-1', '2026-08-25', true);
+
+    expect(mocks.patchRecord).toHaveBeenCalledWith(
+      'routineChecks',
+      'phone',
+      expect.objectContaining({ done: true, source: 'manual' }),
+    );
+    expect(mocks.putRecord).not.toHaveBeenCalled();
+  });
+
   it('creates a live check when only a deleted check matches the day', async () => {
     mocks.listRoutineChecks.mockResolvedValue([
       {
