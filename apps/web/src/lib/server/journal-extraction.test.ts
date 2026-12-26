@@ -27,6 +27,15 @@ describe('normalizeJournalExtraction', () => {
     });
   });
 
+  it('matches a routine whose name holds a doubled space', () => {
+    expect(
+      normalizeJournalExtraction(
+        { summary: 'Done', body: 'Walked.', habitsDone: ['Morning walk'] },
+        ['Morning  walk'],
+      ),
+    ).toMatchObject({ habitsDone: ['Morning  walk'] });
+  });
+
   it('normalizes Unicode-equivalent tags and routine names', () => {
     expect(
       normalizeJournalExtraction(

@@ -2,8 +2,13 @@ import { boundedText, boundedTextList } from './input';
 
 const MOODS = new Set(['great', 'good', 'neutral', 'low', 'rough']);
 
+/**
+ * Comparison form of a tag or routine name. Runs of whitespace count as one
+ * space, as in `matchByName`: a routine saved as "Morning  walk" comes back
+ * from the model as "Morning walk", and its check-in was dropped here.
+ */
 function extractionLabel(value: string): string {
-  return value.trim().normalize('NFKC').toLocaleLowerCase('en-US');
+  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
 }
 
 const EXTRACT_INSTRUCTION = `You are a journal analysis assistant for a personal life-OS app.
