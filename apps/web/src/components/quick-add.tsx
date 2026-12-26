@@ -11,7 +11,7 @@ import { hapticSuccess, hapticTap } from '@/lib/haptics';
 import { appendTranscript, useVoiceInput } from '@/lib/use-voice-input';
 import { useOrgStore } from '@/lib/org-store';
 import { LAST_TASK_DESTINATION_KEY } from '@/lib/task-capture';
-import { matchesProjectName } from '@/lib/project-query';
+import { isActiveProject, matchesProjectName } from '@/lib/project-query';
 import { readLocalStorage, writeLocalStorage } from '@/lib/browser-storage';
 import {
   destinationOrgId,
@@ -35,7 +35,7 @@ export function QuickAdd() {
   // Optional project target: captures file straight into it (skips AI triage)
   // and inherit its domain + org lane. Cleared manually, not per capture, so
   // rapid multi-add into one project works.
-  const [project, setProject] = useState<Project | null>(null);
+  const [chosenProject, setProject] = useState<Project | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [projectFilter, setProjectFilter] = useState('');
   const [destinationOverride, setDestinationOverride] = useState<{
@@ -65,6 +65,14 @@ export function QuickAdd() {
         .sort(compareOrganizations),
     };
   });
+
+  // The choice stays for the whole visit, so read the project as it is now. The
+  // copy taken when it was picked kept filing tasks under a project that had
+  // since been finished or deleted, or in the workspace it had moved out of.
+  const project =
+    chosenProject && data
+      ? (data.projects.find((p) => p.id === chosenProject.id && isActiveProject(p)) ?? null)
+      : chosenProject;
 
   const defaultDestination = resolveWorkDestination(
     ctx,

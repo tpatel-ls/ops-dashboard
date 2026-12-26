@@ -10,7 +10,8 @@ const live = vi.hoisted(() => ({ projects: [] as unknown[] }));
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: () => ({ projects: live.projects, organizations: [] }),
 }));
-vi.mock('@/lib/tasks', () => ({ addTask, addTaskToProject: vi.fn() }));
+const addTaskToProject = vi.fn<(text: string, project: unknown) => Promise<void>>();
+vi.mock('@/lib/tasks', () => ({ addTask, addTaskToProject }));
 vi.mock('@/lib/haptics', () => ({ hapticSuccess: vi.fn(), hapticTap: vi.fn() }));
 const voice = vi.hoisted(() => ({
   onTranscript: (() => {}) as (text: string) => void,
@@ -35,6 +36,7 @@ const { QuickAdd } = await import('./quick-add');
 afterEach(() => {
   cleanup();
   addTask.mockReset();
+  addTaskToProject.mockReset();
   live.projects = [];
   voice.error = null;
 });
@@ -180,6 +182,38 @@ describe('QuickAdd', () => {
         relatedTarget: screen.getByRole('textbox', { name: 'Quick add task' }),
       });
       expect(screen.queryByRole('dialog', { name: 'Choose project' })).toBeNull();
+    });
+
+    async function submitTask(title: string) {
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Quick add task' });
+      fireEvent.change(input, { target: { value: title } });
+      await act(async () => {
+        fireEvent.submit(input.form!);
+      });
+    }
+
+    it('files tasks under the chosen project as it is now', async () => {
+      openPicker();
+      fireEvent.click(screen.getByRole('button', { name: 'Launch' }));
+      const moved = { ...launch, name: 'Launch v2', orgId: 'org-1' };
+      live.projects = [moved];
+
+      await submitTask('Write notes');
+
+      expect(addTaskToProject).toHaveBeenCalledWith('Write notes', moved);
+      expect(screen.getByRole('button', { name: 'Adding to Launch v2' })).toBeTruthy();
+    });
+
+    it('lets go of the chosen project once it is finished', async () => {
+      openPicker();
+      fireEvent.click(screen.getByRole('button', { name: 'Launch' }));
+      live.projects = [{ ...launch, status: 'done' }];
+
+      await submitTask('Write notes');
+
+      expect(addTaskToProject).not.toHaveBeenCalled();
+      expect(addTask).toHaveBeenCalledWith('Write notes', {});
+      expect(screen.getByRole('button', { name: 'Choose a project' })).toBeTruthy();
     });
 
     it('moves focus to the task field once a project is chosen', () => {
