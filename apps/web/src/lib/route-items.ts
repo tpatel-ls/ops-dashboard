@@ -9,7 +9,6 @@ import type {
   Priority,
   Project,
   Routine,
-  RoutineCheck,
   Task,
 } from '@ops-dashboard/core';
 import { createCapture, dismissCapture, setCaptureRoute } from './captures';
@@ -17,7 +16,7 @@ import { createFoodLog, deleteFoodLog } from './food-logs';
 import { createJournalEntry, deleteJournalEntry } from './journal';
 import { createNote, deleteNote } from './notes';
 import { createQuote, deleteQuote, makeThought } from './quotes';
-import { isRoutineActiveOn, toggleRoutineCheck } from './routines';
+import { isRoutineActiveOn, isRoutineDoneOn, toggleRoutineCheck } from './routines';
 import { addTask, addTaskToProject, softDeleteTask } from './tasks';
 import { fetchWithTimeout } from './fetch-timeout';
 import { journalEntrySource } from './journal-source';
@@ -259,12 +258,12 @@ async function routeHabit(
   routine: Routine,
 ): Promise<RoutedResult> {
   const date = todayIso();
-  const matching = await getDb()
-    .routineChecks.where('[routineId+date]')
-    .equals([routine.id, date])
-    .toArray();
-  const existing = matching.find((check) => !check.deletedAt);
-  const changed = routineCaptureNeedsChange(existing);
+  // Read the day the way the Routines page does. Looking at one record for the
+  // exact day missed a check another device had left beside an unchecked one,
+  // or one stored as an instant, and undoing the capture then cleared a
+  // check-in the user had made before it.
+  const checks = await getDb().routineChecks.where('routineId').equals(routine.id).toArray();
+  const changed = !isRoutineDoneOn(checks, routine.id, date);
   if (changed) await toggleRoutineCheck(routine.id, date, true, 'capture');
   await setCaptureRoute(captureId, { type: 'habit', id: routine.id }, 'habit', title);
   return {
@@ -279,12 +278,6 @@ async function routeHabit(
       await dismissCapture(captureId);
     },
   };
-}
-
-export function routineCaptureNeedsChange(
-  check: Pick<RoutineCheck, 'done' | 'deletedAt'> | undefined,
-): boolean {
-  return !check || Boolean(check.deletedAt) || !check.done;
 }
 
 async function routeJournal(

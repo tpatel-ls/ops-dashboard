@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createCapture: vi.fn(),
@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   toggleRoutineCheck: vi.fn(),
   putRecord: vi.fn(async (_table: string, record: object) => record),
   routines: [] as object[],
+  routineChecks: [] as object[],
 }));
 
 vi.mock('@ops-dashboard/core', async () => {
@@ -19,7 +20,13 @@ vi.mock('@ops-dashboard/core', async () => {
   };
   return {
     ...actual,
-    getDb: () => ({ projects: emptyQuery, routines: routineQuery }),
+    getDb: () => ({
+      projects: emptyQuery,
+      routines: routineQuery,
+      routineChecks: {
+        where: () => ({ equals: () => ({ toArray: async () => mocks.routineChecks }) }),
+      },
+    }),
   };
 });
 
@@ -192,6 +199,69 @@ describe('processBrainDump habit routing', () => {
       vi.useRealTimers();
       mocks.routines = [];
     }
+  });
+});
+
+describe('processBrainDump habit undo', () => {
+  async function captureStretch(checks: object[]) {
+    mocks.routines = [{ id: 'stretch', name: 'Stretch', kind: 'ongoing', startDate: '2026-01-01' }];
+    mocks.routineChecks = checks;
+    mocks.toggleRoutineCheck.mockReset();
+    mocks.fetchWithTimeout.mockReset();
+    mocks.fetchWithTimeout.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          items: [{ kind: 'habit', title: 'Stretched', routineName: 'Stretch' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockResolvedValue({ id: 'capture' });
+    const [result] = await processBrainDump('Stretched', 'text');
+    await result!.undo();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 26, 9));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    mocks.routines = [];
+    mocks.routineChecks = [];
+  });
+
+  it('keeps a check-in made before the capture', async () => {
+    const check = { routineId: 'stretch', date: '2026-12-26' };
+    await captureStretch([
+      { ...check, id: 'phone', done: false },
+      { ...check, id: 'laptop', done: true },
+    ]);
+    expect(mocks.toggleRoutineCheck).not.toHaveBeenCalled();
+
+    await captureStretch([
+      { ...check, id: 'synced', done: true, date: new Date(2026, 11, 26, 7).toISOString() },
+    ]);
+    expect(mocks.toggleRoutineCheck).not.toHaveBeenCalled();
+  });
+
+  it('clears the check-in the capture itself made', async () => {
+    await captureStretch([
+      {
+        id: 'deleted',
+        routineId: 'stretch',
+        date: '2026-12-26',
+        done: true,
+        deletedAt: '2026-12-26T08:00:00.000Z',
+      },
+    ]);
+
+    expect(mocks.toggleRoutineCheck.mock.calls.map(([id, , done]) => [id, done])).toEqual([
+      ['stretch', true],
+      ['stretch', false],
+    ]);
   });
 });
 
