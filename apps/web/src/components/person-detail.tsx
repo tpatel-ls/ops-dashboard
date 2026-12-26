@@ -450,6 +450,22 @@ function MetaSection({ person, domains }: { person: Person; domains: Domain[] })
   useEffect(() => {
     latestFields.current = { name, relationship };
   }, [name, relationship]);
+  // Follow a change that arrives while the panel is open (from another device,
+  // say) unless the field holds an edit of its own. The old text stayed on
+  // screen, and leaving the field, even untouched, saved it over the newer one.
+  const savedName = person.name;
+  const savedRelationship = person.relationship ?? '';
+  useEffect(() => {
+    if (latestFields.current.name.trim() !== savedFields.current.name.trim()) return;
+    savedFields.current = { ...savedFields.current, name: savedName };
+    setName(savedName);
+  }, [savedName]);
+  useEffect(() => {
+    if (latestFields.current.relationship.trim() !== savedFields.current.relationship.trim())
+      return;
+    savedFields.current = { ...savedFields.current, relationship: savedRelationship };
+    setRelationship(savedRelationship);
+  }, [savedRelationship]);
   const personId = person.id;
   useEffect(
     () => () => {
