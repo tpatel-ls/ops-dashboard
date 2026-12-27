@@ -322,7 +322,12 @@ export function FocusMode() {
           ) : (
             <button
               type="button"
-              onClick={() => start(active ?? candidates?.[0] ?? undefined)}
+              // A break is not work on a task. Starting one used to fall back to
+              // the first task offered once the active one was finished, so
+              // resting marked a task nobody had picked as doing.
+              onClick={() =>
+                start(phase === 'focus' ? (active ?? candidates?.[0] ?? undefined) : undefined)
+              }
               className="bg-primary text-primary-foreground inline-flex h-11 items-center gap-2 rounded-md px-4 text-sm font-medium"
             >
               <Play className="size-4" /> Start

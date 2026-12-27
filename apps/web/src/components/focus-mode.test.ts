@@ -209,6 +209,26 @@ describe('FocusMode start', () => {
   });
 });
 
+describe('FocusMode break', () => {
+  it('starts without marking another task as doing', async () => {
+    liveQuery.impl = useDepsAwareLiveQuery;
+    tasks = [
+      { id: 't1', title: 'Draft brief', status: 'todo', priority: 1, scheduledFor: '2026-11-05' },
+    ];
+    render(createElement(FocusMode));
+    // Started before the choices load, so no task is in focus.
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await act(async () => vi.advanceTimersByTimeAsync(FOCUS_MS));
+    expect(screen.getByRole('status').textContent).toBe('Break session');
+    setTaskStatus.mockClear();
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start' })));
+
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+    expect(setTaskStatus).not.toHaveBeenCalled();
+  });
+});
+
 describe('FocusMode task change', () => {
   it.each([
     ['running', false],
