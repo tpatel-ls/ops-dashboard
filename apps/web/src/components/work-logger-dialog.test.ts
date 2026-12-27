@@ -74,6 +74,26 @@ describe('WorkLoggerDialog task priority', () => {
   });
 });
 
+describe('WorkLoggerDialog Escape while saving', () => {
+  it('stays open until the save settles, so a failure and the entry are kept', async () => {
+    let fail!: (error: Error) => void;
+    addTask.mockImplementation(() => new Promise((_resolve, reject) => (fail = reject)));
+    useAppStore.getState().openWorkLogger('task');
+    render(createElement(WorkLoggerDialog));
+    fireEvent.change(screen.getByLabelText('Task'), { target: { value: 'Fix bug' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useAppStore.getState().workLoggerOpen).toBe(true);
+    await act(async () => fail(new Error('Database closed')));
+
+    expect(screen.getByText(/Could not save this task/)).toBeTruthy();
+    expect((screen.getByLabelText('Task') as HTMLInputElement).value).toBe('Fix bug');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(useAppStore.getState().workLoggerOpen).toBe(false);
+  });
+});
+
 describe('WorkLoggerDialog status messages', () => {
   it('announces the save in a status region that was already mounted', async () => {
     addTask.mockResolvedValue({ id: 't1', title: 'Fix bug' });
