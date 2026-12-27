@@ -131,7 +131,7 @@ describe('ContentEditor synced values', () => {
   // A synced publishDate can be a full timestamp. The editor sent it back
   // unchanged on every save, and the validator only accepts a calendar day,
   // so no edit to the item could be saved.
-  it('saves a timestamp publish date as its local day', async () => {
+  it('shows a timestamp publish date as its local day and does not send it back', async () => {
     const updateContent = vi.spyOn(contentLib, 'updateContent');
     const item = {
       id: 'c-1',
@@ -146,10 +146,41 @@ describe('ContentEditor synced values', () => {
       updateContent.mockResolvedValue(undefined as never);
       render(createElement(ContentEditor, { item, domains: [], onClose }));
 
+      expect((screen.getByLabelText('Content publish date') as HTMLInputElement).value).toBe(
+        '2026-11-20',
+      );
+      fireEvent.change(screen.getByLabelText('Content title'), { target: { value: 'Pilot' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(updateContent.mock.calls[0]![1].publishDate).toBe('2026-11-20');
+      expect(updateContent.mock.calls[0]![1]).toEqual({ title: 'Pilot' });
+    } finally {
+      updateContent.mockRestore();
+    }
+  });
+
+  it('saves only the edited field, keeping changes that synced in meanwhile', async () => {
+    const updateContent = vi.spyOn(contentLib, 'updateContent');
+    const item = {
+      id: 'c-1',
+      title: 'Pilot episode',
+      type: 'video',
+      status: 'idea',
+      outline: 'Old outline',
+      checklist: [],
+    } as unknown as Content;
+    const onClose = vi.fn();
+    try {
+      updateContent.mockResolvedValue(undefined as never);
+      const view = render(createElement(ContentEditor, { item, domains: [], onClose }));
+      const synced = { ...item, status: 'draft', outline: 'New outline' } as Content;
+      view.rerender(createElement(ContentEditor, { item: synced, domains: [], onClose }));
+
+      fireEvent.change(screen.getByLabelText('Content channel'), { target: { value: ' Blog ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(updateContent.mock.calls).toEqual([['c-1', { channel: 'Blog' }]]);
     } finally {
       updateContent.mockRestore();
     }
