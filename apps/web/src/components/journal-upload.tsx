@@ -613,6 +613,9 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
               <button
                 type="button"
                 onClick={() => {
+                  // Drop a read still running, or it finished after the photo
+                  // was removed and Analyse sent the photo anyway.
+                  readerRef.current = null;
                   setImageBase64(null);
                   clearImagePreview();
                   if (fileRef.current) fileRef.current.value = '';
