@@ -205,6 +205,14 @@ function WorkLoggerPanel({
 
   useBodyScrollLock();
 
+  // The close button and the backdrop wait for a running save, but Escape
+  // closed the dialog under it, so a save that then failed took the entry with
+  // it and its error was never seen.
+  const savingRef = useRef(false);
+  useEffect(() => {
+    savingRef.current = saving;
+  }, [saving]);
+
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
@@ -221,7 +229,7 @@ function WorkLoggerPanel({
       }
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        if (!savingRef.current) onClose();
         return;
       }
       wrapTabFocus(event, panel);
