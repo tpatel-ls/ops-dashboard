@@ -149,8 +149,9 @@ function DomainCard({
   counts: DomainWorkCounts;
   removalFocus?: RemovalFocus;
 }) {
-  const [editing, setEditing] = useState(false);
-  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
+  // The domain as it was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<Domain | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
 
   // The archived list has no restore action, so archiving is one way from
   // here. Ask for a second activation like a delete does.
@@ -178,15 +179,24 @@ function DomainCard({
     }
   }
 
-  if (editing) {
+  if (opened) {
     return (
       <DomainForm
-        initial={domain}
+        initial={opened}
         onSave={async (name, color, description) => {
-          await updateDomain(domain.id, { name, color, description: description || undefined });
-          setEditing(false);
+          // Save only what was edited here. Sending every field put the values
+          // the form opened with back over a change that had synced in since,
+          // so recoloring a domain could undo a rename from another device.
+          await updateDomain(domain.id, {
+            ...(name !== opened.name ? { name } : {}),
+            ...(color !== opened.color ? { color } : {}),
+            ...(description !== (opened.description ?? '')
+              ? { description: description || undefined }
+              : {}),
+          });
+          setOpened(null);
         }}
-        onCancel={() => setEditing(false)}
+        onCancel={() => setOpened(null)}
       />
     );
   }
@@ -236,7 +246,7 @@ function DomainCard({
           <button
             ref={editButtonRef}
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={() => setOpened(domain)}
             className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex size-9 items-center justify-center rounded-md"
             aria-label={`Edit ${domain.name}`}
           >
