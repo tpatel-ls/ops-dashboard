@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Project, Task } from '@ops-dashboard/core';
 
 const mocks = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
@@ -73,5 +74,37 @@ describe('importPortfolioProjects with malformed synced records', () => {
       'task-blue',
       expect.objectContaining({ tags: ['blue-text', 'apple', 'reliability'] }),
     );
+  });
+});
+
+describe('importPortfolioProjects dates', () => {
+  // This seed task has a 90 minute block at 10:00 on the day of the import.
+  const TIMED = 'Blue texting capabilities air-tight';
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 27, 9), toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function importOver(task: object) {
+    mocks.tables = {
+      projects: [{ id: 'project-blue', name: 'Blue Text' }],
+      tasks: [{ id: 'task-blue', title: TIMED, ...task }],
+    };
+    await importPortfolioProjects(['Blue Text']);
+    return mocks.patchRecord.mock.calls.find(([, id]) => id === 'task-blue')![2] as Partial<Task>;
+  }
+
+  it('stores a milestone due date as a calendar day', async () => {
+    await importOver({});
+
+    const patch = mocks.patchRecord.mock.calls[0]![2] as Partial<Project>;
+    expect(patch.milestones?.map((milestone) => milestone.dueAt)).toEqual([
+      '2027-01-03',
+      '2027-01-10',
+      '2027-01-17',
+    ]);
   });
 });
