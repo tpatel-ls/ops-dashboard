@@ -1,6 +1,13 @@
 'use client';
 
-import { DEFAULT_ORG_COLOR, DEFAULT_ORG_NAME, getDb, isoDay, newId } from '@ops-dashboard/core';
+import {
+  DEFAULT_ORG_COLOR,
+  DEFAULT_ORG_NAME,
+  getDb,
+  isoDay,
+  localDay,
+  newId,
+} from '@ops-dashboard/core';
 import type {
   ChecklistItem,
   NamedChecklist,
@@ -464,6 +471,30 @@ function taskSchedulePatch(def: SeedTask): Partial<Task> {
 }
 
 /**
+ * The seed schedule fields a stored task is missing.
+ *
+ * The time block is one unit, placed on the seed's day. Filling its fields one
+ * by one put a cleared start time back on the seed's day while the task was
+ * planned for another, and paired a stored start with an end on another day.
+ */
+function missingSchedule(existing: Task, seed: Partial<Task>): Partial<Task> {
+  const { startAt, endAt, ...rest } = seed;
+  const missing: Partial<Task> = {};
+  const plannedDay = localDay(existing.scheduledFor);
+  const blockFits =
+    !existing.startAt && !existing.endAt && (!plannedDay || plannedDay === seed.scheduledFor);
+  if (startAt && endAt && blockFits) Object.assign(missing, { startAt, endAt });
+  for (const key of ['scheduledFor', 'dueAt', 'estimateMinutes'] as const) {
+    // A timed task's day and due time follow its block, so they go together.
+    if (key !== 'estimateMinutes' && (startAt || existing.startAt) && !blockFits) continue;
+    if (existing[key] === undefined && rest[key] !== undefined) {
+      missing[key] = rest[key] as never;
+    }
+  }
+  return missing;
+}
+
+/**
  * Matching key for a stored or seed name. Synced rows reach Dexie unvalidated,
  * so a stored name or title can be any type; it gets an empty key, which no
  * seed name produces, instead of throwing and aborting the whole setup.
@@ -666,11 +697,7 @@ export async function importPortfolioProjects(
       const tags = mergeImportedTags(storedTags, taskDef.tags);
       if (tags.length !== storedTags.length) patch.tags = tags;
 
-      for (const key of ['scheduledFor', 'dueAt', 'startAt', 'endAt', 'estimateMinutes'] as const) {
-        if (existing[key] === undefined && schedulePatch[key] !== undefined) {
-          patch[key] = schedulePatch[key] as never;
-        }
-      }
+      Object.assign(patch, missingSchedule(existing, schedulePatch));
 
       if (Object.keys(patch).length > 0) {
         await patchRecord<Task>('tasks', existing.id, patch);
