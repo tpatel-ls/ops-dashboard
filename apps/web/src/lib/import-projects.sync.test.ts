@@ -107,4 +107,29 @@ describe('importPortfolioProjects dates', () => {
       '2027-01-17',
     ]);
   });
+  it('places the seed time block on a task with no schedule', async () => {
+    const start = new Date(2026, 11, 27, 10).toISOString();
+
+    expect(await importOver({})).toMatchObject({
+      scheduledFor: '2026-12-27',
+      startAt: start,
+      endAt: new Date(2026, 11, 27, 11, 30).toISOString(),
+      dueAt: start,
+    });
+  });
+
+  it('adds no time on the seed day to a task planned for another day', async () => {
+    const patch = await importOver({ scheduledFor: '2026-12-30' });
+
+    expect(patch).not.toHaveProperty('startAt');
+    expect(patch).not.toHaveProperty('endAt');
+    expect(patch).not.toHaveProperty('dueAt');
+  });
+
+  it('does not move or end a stored time block on the seed day', async () => {
+    const patch = await importOver({ startAt: new Date(2026, 11, 30, 14).toISOString() });
+
+    expect(patch).not.toHaveProperty('scheduledFor');
+    expect(patch).not.toHaveProperty('endAt');
+  });
 });
