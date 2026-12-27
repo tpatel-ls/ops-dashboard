@@ -135,10 +135,12 @@ describe('makeFact', () => {
     expect(() => makeFact('Timezone', '   ')).toThrow('Fact label and value are required');
   });
 
-  it('rejects oversized fact fields', () => {
-    expect(() => makeFact('x'.repeat(201), 'Central')).toThrow('Fact label or value is too long');
+  it('names the oversized fact field and its limit', () => {
+    expect(() => makeFact('x'.repeat(201), 'Central')).toThrow(
+      'Fact label must contain at most 200 characters',
+    );
     expect(() => makeFact('Timezone', 'x'.repeat(2_001))).toThrow(
-      'Fact label or value is too long',
+      'Fact value must contain at most 2000 characters',
     );
   });
 });

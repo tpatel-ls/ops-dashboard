@@ -48,7 +48,7 @@ describe('PersonDetail add forms', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add fact' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Could not save this fact. Your draft is still here. Fact label or value is too long.',
+      'Could not save this fact. Your draft is still here. Fact label must contain at most 200 characters.',
     );
     expect((screen.getByLabelText('Fact label') as HTMLInputElement).value).toBe(label);
   });
