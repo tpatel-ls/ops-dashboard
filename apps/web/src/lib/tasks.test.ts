@@ -417,6 +417,21 @@ describe('updateTask', () => {
     expect(mocks.put).toHaveBeenCalledTimes(1);
   });
 
+  it('still edits a synced task whose repeat ends before its day', async () => {
+    mocks.get.mockResolvedValue({
+      ...(await mocks.get()),
+      scheduledFor: '2026-08-20',
+      recurrence: { freq: 'daily', interval: 1, endsOn: '2026-08-10' },
+    });
+
+    await updateTask('task-1', { title: 'Renamed' });
+    expect(mocks.put).toHaveBeenCalledWith(expect.objectContaining({ title: 'Renamed' }));
+
+    await expect(updateTask('task-1', { scheduledFor: '2026-08-21' })).rejects.toThrow(
+      'Task recurrence end date cannot precede its first occurrence',
+    );
+  });
+
   it('normalizes optional notes and relationship identifiers', async () => {
     await updateTask('task-1', {
       notes: '  Confirm the owner  ',

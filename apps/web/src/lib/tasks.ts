@@ -437,7 +437,16 @@ export async function updateTask(id: string, patch: Partial<Task>): Promise<void
   if (Object.hasOwn(mutablePatch, 'startAt') || Object.hasOwn(mutablePatch, 'endAt')) {
     assertTaskTimeRange({ ...existing, ...mutablePatch });
   }
-  assertTaskRecurrenceRange({ ...existing, ...mutablePatch });
+  // Check the repeat's end only when this change can move it past the task's
+  // day. Synced rows are not validated, so a task can already end before its
+  // day, and checking every save refused even a new title or a star on it.
+  if (
+    ['scheduledFor', 'startAt', 'dueAt', 'recurrence'].some((key) =>
+      Object.hasOwn(mutablePatch, key),
+    )
+  ) {
+    assertTaskRecurrenceRange({ ...existing, ...mutablePatch });
+  }
   for (const key of ['id', 'createdAt', 'updatedAt', 'version', 'deviceId', 'deletedAt'] as const) {
     delete mutablePatch[key];
   }
