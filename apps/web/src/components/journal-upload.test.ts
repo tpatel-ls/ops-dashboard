@@ -333,6 +333,16 @@ describe('JournalUpload photo reading', () => {
     expect(body).toMatchObject({ imageBase64: 'second.jpg', mediaType: 'image/jpeg' });
   });
 
+  it('does not offer a photo that was removed while it was being read', () => {
+    const { choose, analyse } = setup();
+    choose('first.png', 'image/png');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove image' }));
+
+    act(() => readers[0]!.finish());
+
+    expect(analyse().disabled).toBe(true);
+  });
+
   it('names an untyped photo by its bytes instead of sending it as JPEG', async () => {
     fetchWithTimeout.mockResolvedValue({ status: 200, json: async () => ({ ok: false }) });
     const { choose, analyse } = setup();
