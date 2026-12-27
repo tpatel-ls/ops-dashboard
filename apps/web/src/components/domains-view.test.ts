@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   domains: [] as Partial<Domain>[],
   counts: new Map<string, { projects: number; tasks: number }>(),
   archiveDomain: vi.fn(),
+  updateDomain: vi.fn(async () => {}),
 }));
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: () => ({ domains: mocks.domains, counts: mocks.counts }),
@@ -17,6 +18,7 @@ vi.mock('dexie-react-hooks', () => ({
 vi.mock('@/lib/domains', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/domains')>()),
   archiveDomain: mocks.archiveDomain,
+  updateDomain: mocks.updateDomain,
 }));
 
 const { DomainForm, DomainsView } = await import('./domains-view');
@@ -102,6 +104,22 @@ describe('DomainsView edit focus', () => {
     cancel.focus();
     fireEvent.click(cancel);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Health' }));
+  });
+});
+
+describe('DomainsView edits', () => {
+  it('saves only the edited field, keeping a rename that synced in meanwhile', async () => {
+    mocks.domains = [{ id: 'd1', name: 'Health', color: '#888888', description: 'Body' }];
+    const view = render(createElement(DomainsView));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Health' }));
+    mocks.domains = [{ id: 'd1', name: 'Fitness', color: '#888888', description: 'Body' }];
+    view.rerender(createElement(DomainsView));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select Teal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('button', { name: 'Edit Fitness' })).toBeTruthy();
+    expect(mocks.updateDomain.mock.calls).toEqual([['d1', { color: 'oklch(0.7 0.18 175)' }]]);
   });
 });
 
