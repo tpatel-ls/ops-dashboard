@@ -108,6 +108,9 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
   // Offer the archived domain this item still belongs to, or the picker reads
   // "None" and saving clears the link.
   const domainOptions = linkOptions(domains, item.domainId);
+  // The item as it was when the editor opened, to tell which fields were
+  // edited here from ones that changed elsewhere in the meantime.
+  const [opened] = useState(item);
   const [title, setTitle] = useState(item.title);
   const [type, setType] = useState<ContentType>(item.type);
   const [status, setStatus] = useState<ContentStatus>(item.status);
@@ -126,19 +129,23 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
     setSaving(true);
     setError(null);
     try {
-      await updateContent(item.id, {
-        title: title.trim() || item.title,
-        // A synced type or status this build does not know is kept unless it
-        // was changed: sending it back was rejected by the validator, so no
-        // edit to such an item could be saved.
-        ...(type !== item.type ? { type } : {}),
-        ...(status !== item.status ? { status } : {}),
-        channel: channel.trim() || undefined,
-        url: url.trim() || undefined,
-        publishDate: publishDate || undefined,
-        domainId: domainId || undefined,
-        outline: outline.trim() || undefined,
-      });
+      // Save only the edited fields. Sending all of them put the values the
+      // editor opened with back over a change that had synced in since, so
+      // fixing a title could undo an outline written on another device. It
+      // also sent back a synced type or status this build does not know, which
+      // the validator refuses, so no edit to such an item could be saved.
+      const patch: Partial<Content> = {};
+      if (title.trim() && title !== opened.title) patch.title = title;
+      if (type !== opened.type) patch.type = type;
+      if (status !== opened.status) patch.status = status;
+      if (channel !== (opened.channel ?? '')) patch.channel = channel.trim() || undefined;
+      if (url !== (opened.url ?? '')) patch.url = url.trim() || undefined;
+      if (publishDate !== (localDay(opened.publishDate) ?? '')) {
+        patch.publishDate = publishDate || undefined;
+      }
+      if (domainId !== (opened.domainId ?? '')) patch.domainId = domainId || undefined;
+      if (outline !== (opened.outline ?? '')) patch.outline = outline.trim() || undefined;
+      await updateContent(item.id, patch);
       onClose();
     } catch (err) {
       setError(saveErrorMessage('Could not save this item. Your edits are still here.', err));
