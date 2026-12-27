@@ -6,9 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Organization } from '@ops-dashboard/core';
 
 const archiveOrganization = vi.fn(async () => {});
+const updateOrganization = vi.fn(async () => {});
 vi.mock('@/lib/organizations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/organizations')>()),
   archiveOrganization,
+  updateOrganization,
 }));
 
 const { createOrganization, nextOrgColor } = await import('@/lib/organizations');
@@ -55,6 +57,19 @@ describe('OrgForm', () => {
 });
 
 describe('OrgRow', () => {
+  it('saves only the edited field, keeping a rename that synced in meanwhile', async () => {
+    const org = { id: 'org-1', name: 'Acme', color: '#f00', order: 1 } as Organization;
+    const view = render(createElement(OrgRow, { org, projectCount: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Acme' }));
+    view.rerender(createElement(OrgRow, { org: { ...org, name: 'Acme Labs' }, projectCount: 0 }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select Sage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('button', { name: 'Rename Acme Labs' })).toBeTruthy();
+    expect(updateOrganization.mock.calls).toEqual([['org-1', { color: 'oklch(0.7 0.16 150)' }]]);
+  });
+
   it('archives an organization only on a second activation', () => {
     const org = { id: 'org-1', name: 'Acme', color: '#f00', order: 1 } as Organization;
     render(createElement(OrgRow, { org, projectCount: 2 }));

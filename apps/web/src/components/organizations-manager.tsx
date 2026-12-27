@@ -134,8 +134,9 @@ export function OrgRow({
   projectCount: number;
   removalFocus?: RemovalFocus;
 }) {
-  const [editing, setEditing] = useState(false);
-  const renameButtonRef = useReturnFocus<HTMLButtonElement>(editing);
+  // The organization as it was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<Organization | null>(null);
+  const renameButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
   // Archiving takes the lane out of every switcher and nothing in the app
   // restores it, so ask for a second activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
@@ -161,15 +162,22 @@ export function OrgRow({
     }
   }
 
-  if (editing) {
+  if (opened) {
     return (
       <OrgForm
-        initial={org}
+        initial={opened}
         onSave={async (name, color) => {
-          await updateOrganization(org.id, { name, color });
-          setEditing(false);
+          // Save only what was edited here. Sending both put the name the form
+          // opened with back over a rename that had synced in since, and it ran
+          // the duplicate-name check on a recolor, so two devices that each
+          // added the same organization offline could not recolor either one.
+          await updateOrganization(org.id, {
+            ...(name !== opened.name ? { name } : {}),
+            ...(color !== opened.color ? { color } : {}),
+          });
+          setOpened(null);
         }}
-        onCancel={() => setEditing(false)}
+        onCancel={() => setOpened(null)}
       />
     );
   }
@@ -188,7 +196,7 @@ export function OrgRow({
       <button
         ref={renameButtonRef}
         type="button"
-        onClick={() => setEditing(true)}
+        onClick={() => setOpened(org)}
         aria-label={`Rename ${org.name}`}
         className="text-subtle-foreground hover:bg-accent hover:text-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-md transition-colors sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
       >
