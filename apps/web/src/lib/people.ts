@@ -326,11 +326,13 @@ export function makeFact(label: string, value: string): PersonFact {
   if (!normalizedLabel || !normalizedValue) {
     throw new Error('Fact label and value are required.');
   }
-  if (
-    !withinCharacters(normalizedLabel, MAX_PERSON_FACT_LABEL_LENGTH) ||
-    !withinCharacters(normalizedValue, MAX_PERSON_FACT_VALUE_LENGTH)
-  ) {
-    throw new Error('Fact label or value is too long.');
+  // The panel shows this after "Could not save this fact.", so say which of the
+  // two fields to shorten and to what length.
+  if (!withinCharacters(normalizedLabel, MAX_PERSON_FACT_LABEL_LENGTH)) {
+    throw new Error(`Fact label must contain at most ${MAX_PERSON_FACT_LABEL_LENGTH} characters.`);
+  }
+  if (!withinCharacters(normalizedValue, MAX_PERSON_FACT_VALUE_LENGTH)) {
+    throw new Error(`Fact value must contain at most ${MAX_PERSON_FACT_VALUE_LENGTH} characters.`);
   }
   return { id: newId(), label: normalizedLabel, value: normalizedValue };
 }
