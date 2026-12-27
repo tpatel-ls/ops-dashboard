@@ -527,7 +527,9 @@ function mergeProjectStructure(project: Project, def: SeedProject): Partial<Proj
         id: newId(),
         title: m.title,
         done: false,
-        ...(m.dueOffset !== undefined ? { dueAt: dueAtOffset(m.dueOffset) } : {}),
+        // A milestone is due on a calendar day, as the project panel stores it.
+        // Saved as an instant, it read as another day in another time zone.
+        ...(m.dueOffset !== undefined ? { dueAt: isoDay(dateAtOffset(m.dueOffset)) } : {}),
       }));
     if (missing.length) patch.milestones = [...current, ...missing];
   }
