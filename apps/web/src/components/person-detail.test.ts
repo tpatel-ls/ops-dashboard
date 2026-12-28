@@ -399,3 +399,18 @@ describe('PersonDetail failures', () => {
     }
   });
 });
+
+describe('PersonDetail delete confirmation focus', () => {
+  it('moves to Cancel when asked to confirm and back to Delete person after', () => {
+    renderDetail();
+    const trash = screen.getByRole('button', { name: 'Delete person' });
+    trash.focus();
+    fireEvent.click(trash);
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(document.activeElement).toBe(cancel);
+
+    fireEvent.click(cancel);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete person' }));
+  });
+});
