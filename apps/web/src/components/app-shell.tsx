@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 import { modalDialogOpen, useHotkeys } from '@/lib/hotkeys';
+import { modalLayerOpen } from '@/lib/modal-layer';
 import { useAppStore } from '@/lib/app-store';
 import { ensureOrgSetup } from '@/lib/org-setup';
 import { CommandPalette } from './command-palette';
@@ -79,7 +80,16 @@ export function AppShell() {
     { combo: 'g then n', handler: () => router.push('/notepad') },
     { combo: 'g then s', handler: () => router.push('/settings') },
     { combo: 'f', handler: openFocus },
-    { combo: 'escape', handler: closeAll, overModal: true },
+    {
+      combo: 'escape',
+      handler: closeAll,
+      overModal: true,
+      // An open overlay handles Escape itself, and may have a reason to stay:
+      // the work logger waits for a running save, and focus mode holds a
+      // session it could not save. Closing everything here overrode both. This
+      // is left for what has no handler, such as the logger while it loads.
+      when: () => !modalLayerOpen(),
+    },
   ]);
 
   return (
