@@ -154,6 +154,15 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
       if (!file.type) setMediaType(journalImageTypeFromBytes(base64) ?? 'image/jpeg');
       setImageBase64(base64);
     };
+    // A photo that cannot be read (moved, or not yet downloaded from cloud
+    // storage) stayed in the preview with Analyse disabled and nothing said.
+    reader.onerror = () => {
+      if (readerRef.current !== reader) return;
+      readerRef.current = null;
+      clearImagePreview();
+      if (fileRef.current) fileRef.current.value = '';
+      setError('Could not read that photo. Choose it again, or pick another one.');
+    };
     reader.readAsDataURL(file);
   }
 

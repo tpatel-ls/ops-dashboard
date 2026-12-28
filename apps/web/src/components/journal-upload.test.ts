@@ -276,14 +276,16 @@ describe('JournalUpload photo checks', () => {
 
 describe('JournalUpload photo reading', () => {
   // A FileReader whose loads the test finishes by hand, in any order.
-  const readers: Array<{ file: Blob; finish: () => void }> = [];
+  const readers: Array<{ file: Blob; finish: () => void; fail: () => void }> = [];
   class ManualReader {
     onload: ((event: { target: { result: string } }) => void) | null = null;
+    onerror: (() => void) | null = null;
     readAsDataURL(file: Blob) {
       readers.push({
         file,
         finish: () =>
           this.onload?.({ target: { result: `data:${file.type};base64,${(file as File).name}` } }),
+        fail: () => this.onerror?.(),
       });
     }
   }
@@ -341,6 +343,22 @@ describe('JournalUpload photo reading', () => {
     act(() => readers[0]!.finish());
 
     expect(analyse().disabled).toBe(true);
+  });
+
+  it('says when the photo could not be read and takes it off the form', () => {
+    const { choose, analyse } = setup();
+    choose('first.png', 'image/png');
+    act(() => readers[0]!.fail());
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not read that photo. Choose it again, or pick another one.',
+    );
+    expect(screen.queryByRole('button', { name: 'Remove image' })).toBeNull();
+
+    choose('second.png', 'image/png');
+    act(() => readers[1]!.finish());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(analyse().disabled).toBe(false);
   });
 
   it('names an untyped photo by its bytes instead of sending it as JPEG', async () => {
