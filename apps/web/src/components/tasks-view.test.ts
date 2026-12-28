@@ -135,3 +135,23 @@ describe('TasksView empty list', () => {
     expect(screen.getByRole('heading', { name: 'No open tasks.' })).toBeTruthy();
   });
 });
+
+describe('TasksView archived domains', () => {
+  it('marks an archived domain in the filter, as the other pickers do', () => {
+    const old = {
+      id: 'old',
+      name: 'Old Show',
+      archivedAt: '2026-10-01T00:00:00.000Z',
+    } as unknown as Domain;
+    mocks.data = viewData([health, old]);
+    render(createElement(TasksView));
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+
+    const picker = screen.getByLabelText('Domain') as HTMLSelectElement;
+    expect(Array.from(picker.options).map((option) => option.textContent)).toEqual([
+      'All domains',
+      'Health',
+      'Old Show (archived)',
+    ]);
+  });
+});
