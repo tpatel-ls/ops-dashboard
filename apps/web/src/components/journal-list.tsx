@@ -13,6 +13,7 @@ import {
 } from '@/lib/journal';
 import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
+import { ExpandableText } from '@/components/expandable-text';
 import { LoadingStatus } from '@/components/loading-status';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
@@ -78,7 +79,6 @@ export function JournalCard({
   // quotes: an entry is the user's own writing and nothing restores it.
   const [confirming, setConfirming] = useState(false);
   const mood = entry.mood ? MOOD_GLYPH[entry.mood] : null;
-  const body = excerpt(entry.body, 280);
   const tags = safeJournalTags(entry.tags);
 
   const formattedDate = journalDateLabel(entry.date, 'EEEE, d MMM yyyy');
@@ -167,8 +167,7 @@ export function JournalCard({
         </p>
       ) : null}
 
-      {/* Body excerpt */}
-      <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">{body}</p>
+      <ExpandableText text={entry.body} limit={280} name={entryName} />
 
       {/* Tags */}
       {tags.length > 0 && (
