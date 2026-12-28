@@ -296,6 +296,7 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
   }
 
   const hasThoughts = thoughts.length > 0;
+  const thoughtsHidden = hasThoughts && !thoughtsExpanded;
   // A quote can run to 8000 characters. The row controls name the quote
   // they act on, so use a short excerpt instead of making a screen reader
   // read the whole quote before each button.
@@ -416,15 +417,17 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
       <div className="flex items-center justify-between">
         <button
           type="button"
+          // "See thoughts" also opened the add form, and with that form
+          // already open it closed the form and showed no thoughts.
           onClick={() => {
-            setAddingThought((v) => !v);
-            if (!thoughtsExpanded && !addingThought) setThoughtsExpanded(true);
+            if (thoughtsHidden) setThoughtsExpanded(true);
+            else setAddingThought((v) => !v);
           }}
-          aria-expanded={addingThought}
+          aria-expanded={thoughtsHidden ? false : addingThought}
           className="text-subtle-foreground hover:text-primary inline-flex items-center gap-1.5 text-[12px] transition-colors"
         >
           <MessageSquarePlus className="size-3.5" aria-hidden />
-          {hasThoughts && !thoughtsExpanded ? 'See thoughts' : 'Add thought'}
+          {thoughtsHidden ? 'See thoughts' : 'Add thought'}
           <span className="sr-only"> on {quoteName}</span>
         </button>
 
