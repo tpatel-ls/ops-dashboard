@@ -20,6 +20,7 @@ import type { ChecklistItem, Priority, RecurrenceRule, Task } from '@ops-dashboa
 import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { useMediaQuery } from '@/lib/use-media-query';
 import {
@@ -102,13 +103,14 @@ export function TaskEditDrawer() {
   // while the drawer is actually a modal sheet. Docked, the list beside it is
   // meant to stay scrollable.
   useBodyScrollLock(Boolean(id) && !docked);
+  const isTopLayer = useModalLayer(id);
 
   useEffect(() => {
     if (!id) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isComposingKeyEvent(event)) return;
+      if (isComposingKeyEvent(event) || !isTopLayer(event)) return;
       if (event.key === 'Escape') {
         close();
         return;
@@ -123,7 +125,7 @@ export function TaskEditDrawer() {
       document.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [close, docked, id]);
+  }, [close, docked, id, isTopLayer]);
 
   if (!id) return null;
 

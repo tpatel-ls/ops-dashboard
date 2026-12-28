@@ -8,6 +8,7 @@ import { getDb, isoDay, todayIso } from '@ops-dashboard/core';
 import type { Task } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { rollForwardTasks, taskCompletedOn, taskNeedsRollForward } from '@/lib/daily-review';
 import { saveErrorMessage } from '@/lib/save-error';
@@ -47,6 +48,7 @@ function DailyReview({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useBodyScrollLock();
+  const isTopLayer = useModalLayer();
 
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -55,6 +57,7 @@ function DailyReview({ onClose }: { onClose: () => void }) {
   }, []);
 
   function keepFocusInside(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (!isTopLayer(event.nativeEvent)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       onClose();

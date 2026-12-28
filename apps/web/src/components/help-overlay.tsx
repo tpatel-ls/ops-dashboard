@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 
 const SECTIONS: Array<{ heading: string; rows: Array<[string, string]> }> = [
@@ -53,6 +54,7 @@ export function HelpOverlay() {
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useBodyScrollLock(open);
+  const isTopLayer = useModalLayer(open);
 
   useEffect(() => {
     if (!open) return;
@@ -60,6 +62,7 @@ export function HelpOverlay() {
     const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
 
     function onKeyDown(event: KeyboardEvent) {
+      if (!isTopLayer(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         close();
@@ -74,7 +77,7 @@ export function HelpOverlay() {
       document.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, close]);
+  }, [open, close, isTopLayer]);
 
   if (!open) return null;
   return (

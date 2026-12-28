@@ -23,6 +23,7 @@ import {
   updateProject,
 } from '@/lib/projects';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { logWork, workLoggedHours } from '@/lib/worklogs';
 import { validWorkMinutes } from '@/lib/work-logger';
@@ -992,6 +993,7 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
   const openWorkLogger = useAppStore((state) => state.openWorkLogger);
 
   useBodyScrollLock();
+  const isTopLayer = useModalLayer();
 
   // Move focus into the panel, keep Tab inside it while it is open, and hand
   // focus back to the trigger on close. Matches the help overlay and the work
@@ -1001,7 +1003,7 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
     const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
 
     function onKey(e: KeyboardEvent) {
-      if (isComposingKeyEvent(e)) return;
+      if (isComposingKeyEvent(e) || !isTopLayer(e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -1016,7 +1018,7 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
       window.removeEventListener('keydown', onKey);
       previousFocusRef.current?.focus();
     };
-  }, [onClose]);
+  }, [isTopLayer, onClose]);
 
   return (
     <div className="fixed inset-0 z-40 flex items-stretch justify-end">

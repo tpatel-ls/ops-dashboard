@@ -20,6 +20,7 @@ import type { Organization, Priority, Project, ProjectKind } from '@ops-dashboar
 import { cn } from '@ops-dashboard/ui';
 import { useAppStore, type WorkLoggerMode } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { useOrgStore } from '@/lib/org-store';
 import { useSyncStatus } from '@/lib/sync/status';
@@ -204,6 +205,7 @@ function WorkLoggerPanel({
   const selectedDestinationName = destinationName(destination, organizations);
 
   useBodyScrollLock();
+  const isTopLayer = useModalLayer();
 
   // The close button and the backdrop wait for a running save, but Escape
   // closed the dialog under it, so a save that then failed took the entry with
@@ -221,7 +223,7 @@ function WorkLoggerPanel({
     initialFocus?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
-      if (isComposingKeyEvent(event)) return;
+      if (isComposingKeyEvent(event) || !isTopLayer(event)) return;
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         panelRef.current?.querySelector<HTMLFormElement>('#work-logger-form')?.requestSubmit();
@@ -243,7 +245,7 @@ function WorkLoggerPanel({
       }
       previousFocusRef.current?.focus();
     };
-  }, [onClose]);
+  }, [isTopLayer, onClose]);
 
   function chooseDestination(next: WorkDestination) {
     setDestination(next);
