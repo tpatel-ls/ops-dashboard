@@ -361,6 +361,24 @@ describe('JournalUpload photo reading', () => {
     expect(analyse().disabled).toBe(false);
   });
 
+  it('saves an entry read from a photo as an upload', async () => {
+    createJournalEntry.mockResolvedValue({});
+    fetchWithTimeout.mockResolvedValue({
+      status: 200,
+      json: async () => ({
+        ok: true,
+        result: { summary: 'A day', body: 'Walked.', mood: 'good', tags: [], habitsDone: [] },
+      }),
+    });
+    const { choose, analyse } = setup();
+    choose('first.png', 'image/png');
+    act(() => readers[0]!.finish());
+    await act(async () => fireEvent.click(analyse()));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save entry' })));
+
+    expect(createJournalEntry.mock.calls[0]![0]).toMatchObject({ source: 'upload' });
+  });
+
   it('names an untyped photo by its bytes instead of sending it as JPEG', async () => {
     fetchWithTimeout.mockResolvedValue({ status: 200, json: async () => ({ ok: false }) });
     const { choose, analyse } = setup();
@@ -432,5 +450,26 @@ describe('JournalUpload focus between steps', () => {
 
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+});
+
+describe('JournalUpload entry source', () => {
+  it('saves pasted text as text, so the journal does not badge it as an upload', async () => {
+    createJournalEntry.mockResolvedValue({});
+    fetchWithTimeout.mockResolvedValue({
+      status: 200,
+      json: async () => ({ ok: false, reason: 'no-key' }),
+    });
+    render(createElement(JournalUpload));
+    fireEvent.click(screen.getByRole('button', { name: /Paste text/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Journal text to analyze' }), {
+      target: { value: 'Walked.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Analyse with AI/ }));
+    await screen.findByRole('textbox', { name: 'Journal entry' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save entry' }));
+
+    await screen.findByText('Entry saved.');
+    expect(createJournalEntry).toHaveBeenCalledWith({ body: 'Walked.', source: 'text' });
   });
 });
