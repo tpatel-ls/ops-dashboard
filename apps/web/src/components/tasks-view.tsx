@@ -593,7 +593,7 @@ export function TasksView() {
                 <option value="">All domains</option>
                 {(data?.activeDomains ?? []).map((domain) => (
                   <option key={domain.id} value={domain.id}>
-                    {domain.name}
+                    {domain.archivedAt ? `${domain.name} (archived)` : domain.name}
                   </option>
                 ))}
               </select>
