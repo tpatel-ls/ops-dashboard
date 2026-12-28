@@ -25,12 +25,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { format, isValid, parseISO } from 'date-fns';
-import { getDb } from '@ops-dashboard/core';
+import { getDb, isoDay } from '@ops-dashboard/core';
 import type { Task, TaskStatus } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
 import { ViewShell } from '@/components/view-shell';
 import { findPortfolioProject } from '@/lib/import-projects';
 import { syncLsgLaunchPlan } from '@/lib/lsg-work-setup';
+import { useToday } from '@/lib/use-today';
 import { safeTaskTags } from '@/lib/task-query';
 import { countLabel } from '@/lib/count-label';
 
@@ -186,15 +187,16 @@ function taskInstant(task: Task): { at: Date; timed: boolean } | null {
   return null;
 }
 
-function dateLabel(task: Task): string {
-  const instant = taskInstant(task);
-  if (!instant) return 'Unscheduled';
-  return format(instant.at, instant.timed ? 'EEE, MMM d h:mm a' : 'EEE, MMM d');
+/** The planning date as shown, naming the year when it is not this one. */
+function dateLabel({ at, timed }: { at: Date; timed: boolean }, today: string): string {
+  const day = isoDay(at).slice(0, 4) === today.slice(0, 4) ? 'EEE, MMM d' : 'EEE, MMM d, yyyy';
+  return format(at, timed ? `${day} h:mm a` : day);
 }
 
 export function PowerDialerCommandCenter() {
   const [syncing, startSync] = useTransition();
   const syncingRef = useRef(false);
+  const today = useToday();
   const [syncError, setSyncError] = useState<string | null>(null);
   const [synced, setSynced] = useState(false);
 
@@ -222,9 +224,12 @@ export function PowerDialerCommandCenter() {
     const urgent = open.filter((task) => task.priority >= 3).length;
     const pct = tasks.length > 0 ? Math.round((done / tasks.length) * 100) : 0;
     const scheduledCandidates = tasks
-      .map((task) => ({ task, date: taskInstant(task)?.at ?? null }))
-      .filter((item): item is { task: Task; date: Date } => item.date !== null && isOpen(item.task))
-      .sort((a, b) => a.date.getTime() - b.date.getTime());
+      .filter(isOpen)
+      .flatMap((task) => {
+        const instant = taskInstant(task);
+        return instant ? [{ task, instant }] : [];
+      })
+      .sort((a, b) => a.instant.at.getTime() - b.instant.at.getTime());
     const scheduled = scheduledCandidates.slice(0, 8);
 
     return {
@@ -438,24 +443,35 @@ export function PowerDialerCommandCenter() {
               </div>
             ) : (
               <ol className="flex flex-col gap-2">
-                {summary.scheduled.map(({ task }) => (
-                  <li key={task.id} className="bg-bg-sunken/60 rounded-lg border px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-primary font-mono text-[10px] tracking-[0.14em] uppercase">
-                        {dateLabel(task)}
-                      </span>
-                      <span
-                        className={cn(
-                          'ml-auto rounded-full border px-2 py-0.5 font-mono text-[10px]',
-                          STATUS_TONE[task.status],
-                        )}
-                      >
-                        {task.status}
-                      </span>
-                    </div>
-                    <p className="mt-1 truncate text-sm font-medium">{task.title}</p>
-                  </li>
-                ))}
+                {summary.scheduled.map(({ task, instant }) => {
+                  // Open work whose day has passed sorts to the top of this
+                  // list, where it read as the next thing coming up.
+                  const overdue = isoDay(instant.at) < today;
+                  return (
+                    <li key={task.id} className="bg-bg-sunken/60 rounded-lg border px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            'font-mono text-[10px] tracking-[0.14em] uppercase',
+                            overdue ? 'text-destructive' : 'text-primary',
+                          )}
+                        >
+                          {overdue ? 'Overdue · ' : ''}
+                          {dateLabel(instant, today)}
+                        </span>
+                        <span
+                          className={cn(
+                            'ml-auto rounded-full border px-2 py-0.5 font-mono text-[10px]',
+                            STATUS_TONE[task.status],
+                          )}
+                        >
+                          {task.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-sm font-medium">{task.title}</p>
+                    </li>
+                  );
+                })}
               </ol>
             )}
             {summary.scheduledCount > summary.scheduled.length ? (

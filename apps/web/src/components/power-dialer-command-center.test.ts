@@ -6,13 +6,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const syncLsgLaunchPlan = vi.fn();
 vi.mock('@/lib/lsg-work-setup', () => ({ syncLsgLaunchPlan }));
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
+const live = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => live.data }));
 
 const { PowerDialerCommandCenter } = await import('./power-dialer-command-center');
 
 afterEach(() => {
   cleanup();
   syncLsgLaunchPlan.mockReset();
+  vi.useRealTimers();
+  live.data = undefined;
 });
 
 function deferred() {
@@ -90,5 +93,37 @@ describe('PowerDialerCommandCenter before the launch tasks load', () => {
     expect(screen.queryByText('Ready to create project')).toBeNull();
     expect(screen.queryByText('No scheduled launch work yet.')).toBeNull();
     expect(screen.queryByText('0')).toBeNull();
+  });
+});
+
+describe('PowerDialerCommandCenter upcoming calendar', () => {
+  it('marks open work whose day has passed and names another year', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 28, 9));
+    const task = (id: string, scheduledFor: string) => ({
+      id,
+      title: id,
+      status: 'todo',
+      priority: 1,
+      tags: [],
+      scheduledFor,
+    });
+    live.data = {
+      projects: [],
+      launchTasks: [
+        task('Next year', '2027-01-04'),
+        task('Today', '2026-12-28'),
+        task('Slipped', '2026-12-21'),
+      ],
+    };
+    render(createElement(PowerDialerCommandCenter));
+
+    const heading = screen.getByRole('heading', { name: 'Upcoming calendar' });
+    const rows = heading.closest('.surface')!.querySelectorAll('li');
+    expect(Array.from(rows).map((row) => row.querySelector('span')?.textContent)).toEqual([
+      'Overdue · Mon, Dec 21',
+      'Mon, Dec 28',
+      'Mon, Jan 4, 2027',
+    ]);
   });
 });
