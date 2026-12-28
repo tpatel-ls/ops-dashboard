@@ -309,7 +309,7 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
       className="surface-flat group hover:border-border-strong relative flex flex-col gap-2.5 px-4 py-3 transition-all hover:shadow-[0_4px_18px_-12px_rgba(0,0,0,0.35)]"
     >
       {/* Quote text */}
-      <blockquote className="text-foreground text-sm leading-relaxed">
+      <blockquote className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">
         &ldquo;{quote.text}&rdquo;
       </blockquote>
 

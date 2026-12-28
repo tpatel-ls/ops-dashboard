@@ -223,7 +223,9 @@ function DomainCard({
           ) : null}
         </div>
         {domain.description ? (
-          <p className="text-muted-foreground mt-0.5 text-xs">{domain.description}</p>
+          <p className="text-muted-foreground mt-0.5 text-xs whitespace-pre-wrap">
+            {domain.description}
+          </p>
         ) : null}
         <div className="text-subtle-foreground mt-2 flex flex-wrap items-center gap-3 text-[11px]">
           <span className="inline-flex items-center gap-1">

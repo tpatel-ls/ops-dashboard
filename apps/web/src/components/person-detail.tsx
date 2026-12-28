@@ -408,7 +408,9 @@ function InteractionRow({
         <Calendar className="text-muted-foreground size-3.5" aria-hidden />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-foreground text-sm">{interaction.note}</p>
+        <p className="text-foreground text-sm wrap-anywhere whitespace-pre-wrap">
+          {interaction.note}
+        </p>
         {relative ? (
           <span className="text-subtle-foreground font-mono text-[10px]">{relative}</span>
         ) : null}
