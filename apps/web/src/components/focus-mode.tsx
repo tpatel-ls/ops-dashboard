@@ -7,6 +7,7 @@ import { getDb } from '@ops-dashboard/core';
 import type { Task } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { taskNeedsAttentionBy } from '@/lib/task-dates';
 import {
@@ -163,12 +164,14 @@ export function FocusMode() {
   }, [running]);
 
   useBodyScrollLock(open);
+  const isTopLayer = useModalLayer(open);
 
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     const focusFrame = window.requestAnimationFrame(() => exitButtonRef.current?.focus());
     function onKeyDown(event: KeyboardEvent) {
+      if (!isTopLayer(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         void endSession();
@@ -182,7 +185,7 @@ export function FocusMode() {
       window.removeEventListener('keydown', onKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [endSession, open]);
+  }, [endSession, isTopLayer, open]);
 
   if (!open) return null;
 

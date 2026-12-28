@@ -9,6 +9,7 @@ import type { Domain, Interaction, Person, PersonFact } from '@ops-dashboard/cor
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useNow } from '@/lib/use-now';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import {
   compareInteractionRecency,
@@ -599,6 +600,7 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useBodyScrollLock();
+  const isTopLayer = useModalLayer();
 
   // Move focus into the panel, keep Tab inside it while it is open, and hand
   // focus back to the trigger on close. Matches the project detail panel and
@@ -608,7 +610,7 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
     const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
 
     function onKey(e: KeyboardEvent) {
-      if (isComposingKeyEvent(e)) return;
+      if (isComposingKeyEvent(e) || !isTopLayer(e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -623,7 +625,7 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
       window.removeEventListener('keydown', onKey);
       previousFocusRef.current?.focus();
     };
-  }, [onClose]);
+  }, [isTopLayer, onClose]);
 
   // A rejected delete escaped as an unhandled rejection and left the panel
   // open on its confirm buttons with nothing said.

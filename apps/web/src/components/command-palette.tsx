@@ -29,6 +29,7 @@ import { getDb, PERSONAL_COLOR, todayIso } from '@ops-dashboard/core';
 import type { OrgContext } from '@ops-dashboard/core';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
+import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { taskDueOrScheduledDay } from '@/lib/task-dates';
 import { useInstallPrompt } from '@/lib/use-install-prompt';
@@ -87,6 +88,7 @@ export function CommandPalette() {
   const { canPrompt: canInstall, prompt: promptInstall } = useInstallPrompt();
 
   useBodyScrollLock(open);
+  const isTopLayer = useModalLayer(open);
 
   // The palette autofocuses its search input, and the global `escape` hotkey is
   // deliberately skipped while a text field has focus, so nothing was left to
@@ -106,7 +108,7 @@ export function CommandPalette() {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
     function onKeyDown(event: KeyboardEvent) {
-      if (isComposingKeyEvent(event)) return;
+      if (isComposingKeyEvent(event) || !isTopLayer(event)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         close();
@@ -125,7 +127,7 @@ export function CommandPalette() {
       setQuery('');
       setAddError(null);
     };
-  }, [close, open]);
+  }, [close, isTopLayer, open]);
 
   const lanes: { ctx: OrgContext; label: string; color: string }[] = [
     { ctx: 'all', label: 'All work', color: 'var(--primary)' },
