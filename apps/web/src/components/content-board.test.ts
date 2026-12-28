@@ -266,3 +266,31 @@ describe('ContentBoard', () => {
     ).toBeTruthy();
   });
 });
+
+describe('ContentEditor title', () => {
+  const item = {
+    id: 'c-1',
+    title: 'Pilot episode',
+    type: 'video',
+    status: 'idea',
+    checklist: [],
+  } as unknown as Content;
+
+  it('asks for a title instead of closing with the old one kept', async () => {
+    const update = vi.spyOn(contentLib, 'updateContent').mockResolvedValue(null);
+    const onClose = vi.fn();
+    render(createElement(ContentEditor, { item, domains: [], onClose }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Content title' }), {
+      target: { value: '  ' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Enter a title to save this item. Your edits are still here.',
+    );
+    expect(update).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    update.mockRestore();
+  });
+});

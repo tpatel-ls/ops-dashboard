@@ -126,6 +126,12 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    // A cleared title was left out of the save and the editor closed as if it
+    // had worked, with the old title still on the card.
+    if (!title.trim() && title !== opened.title) {
+      setError('Enter a title to save this item. Your edits are still here.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -135,7 +141,7 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
       // also sent back a synced type or status this build does not know, which
       // the validator refuses, so no edit to such an item could be saved.
       const patch: Partial<Content> = {};
-      if (title.trim() && title !== opened.title) patch.title = title;
+      if (title !== opened.title) patch.title = title;
       if (type !== opened.type) patch.type = type;
       if (status !== opened.status) patch.status = status;
       if (channel !== (opened.channel ?? '')) patch.channel = channel.trim() || undefined;
