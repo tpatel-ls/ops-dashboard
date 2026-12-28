@@ -111,3 +111,27 @@ describe('TasksView row toggle failure', () => {
     );
   });
 });
+
+describe('TasksView empty list', () => {
+  it('says a search matched nothing and offers to clear it', () => {
+    mocks.data = viewData([health]);
+    render(createElement(TasksView));
+    fireEvent.change(screen.getByLabelText('Search tasks'), { target: { value: 'zebra' } });
+
+    expect(screen.getByRole('heading', { name: 'No matching tasks.' })).toBeTruthy();
+    expect(screen.queryByText('No open tasks.')).toBeNull();
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    clear.focus();
+    fireEvent.click(clear);
+
+    expect(screen.getByRole('button', { name: 'Open Other task' })).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('still says there are no open tasks when nothing is filtered', () => {
+    mocks.data = { ...viewData([]), allTasks: [] };
+    render(createElement(TasksView));
+
+    expect(screen.getByRole('heading', { name: 'No open tasks.' })).toBeTruthy();
+  });
+});
