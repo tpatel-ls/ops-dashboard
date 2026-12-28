@@ -1099,7 +1099,9 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
         <div className="flex-1 scrollbar-thin overflow-y-auto p-3 sm:p-5">
           <div className="flex flex-col gap-5 sm:gap-6">
             {project.description ? (
-              <p className="text-muted-foreground text-sm">{project.description}</p>
+              <p className="text-muted-foreground text-sm whitespace-pre-wrap">
+                {project.description}
+              </p>
             ) : null}
 
             <MetaSection project={project} domains={domains} />

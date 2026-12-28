@@ -211,6 +211,18 @@ describe('QuoteCard failures', () => {
   });
 });
 
+describe('QuoteCard text', () => {
+  it('keeps the line breaks of a quote written on several lines', () => {
+    const text = 'Two roads diverged\nin a yellow wood';
+    const quote = { id: 'q-1', text, tags: [], thoughts: [] } as unknown as Quote;
+    const { container } = render(createElement(QuoteCard, { quote }));
+
+    const block = container.querySelector('blockquote')!;
+    expect(block.textContent).toContain(text);
+    expect(block.className).toContain('whitespace-pre-wrap');
+  });
+});
+
 describe('QuoteCard thoughts button', () => {
   const quote = {
     id: 'q-1',
