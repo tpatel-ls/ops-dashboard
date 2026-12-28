@@ -56,15 +56,23 @@ function DailyReview({ onClose }: { onClose: () => void }) {
     return () => previousFocus?.focus();
   }, []);
 
-  function keepFocusInside(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (!isTopLayer(event.nativeEvent)) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
+  // Listen on the document, as the other overlays do. A handler on the dialog
+  // itself missed every key pressed while focus was on the page body, which is
+  // where it goes after a click on the dialog's text or when "Roll all forward"
+  // disables itself, so Tab then walked the page behind the dialog.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!isTopLayer(event)) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      wrapTabFocus(event, dialogRef.current);
     }
-    wrapTabFocus(event.nativeEvent, dialogRef.current);
-  }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isTopLayer, onClose]);
 
   async function rollForward() {
     if (!summary?.slipped || rolling) return;
@@ -98,7 +106,6 @@ function DailyReview({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onKeyDown={keepFocusInside}
         className="surface w-full max-w-lg overflow-hidden"
       >
         <header className="border-hairline border-b px-6 py-5">

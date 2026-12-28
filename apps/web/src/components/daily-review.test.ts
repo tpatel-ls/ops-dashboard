@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@ops-dashboard/core';
@@ -179,5 +179,23 @@ describe('DailyReviewDialog', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Could not roll "Weekly sync" forward. Task recurrence end date cannot precede its first occurrence.',
     );
+  });
+});
+
+describe('DailyReviewDialog keyboard', () => {
+  // A click on plain text, or a focused button that disables itself, leaves
+  // focus on the page body.
+  it('keeps Tab in the dialog and closes on Escape once focus is on the page body', async () => {
+    useAppStore.setState({ reviewOpen: true });
+    render(createElement(DailyReviewDialog));
+    await screen.findByText('Nothing slipped. Solid day.');
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(useAppStore.getState().reviewOpen).toBe(false);
   });
 });
