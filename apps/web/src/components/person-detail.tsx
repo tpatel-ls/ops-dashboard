@@ -630,6 +630,14 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
   // A rejected delete escaped as an unhandled rejection and left the panel
   // open on its confirm buttons with nothing said.
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // The delete button and its confirmation replace each other, so the pressed
+  // one left with keyboard focus on it. Move focus to Cancel, the safe choice,
+  // and back to the delete button afterwards.
+  const deleteButtonRef = useReturnFocus<HTMLButtonElement>(confirmDelete);
+  const cancelDeleteRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirmDelete) cancelDeleteRef.current?.focus();
+  }, [confirmDelete]);
 
   async function handleDelete() {
     setDeleteError(null);
@@ -715,6 +723,7 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
             {confirmDelete ? (
               <div className="flex items-center gap-1">
                 <button
+                  ref={cancelDeleteRef}
                   type="button"
                   onClick={() => setConfirmDelete(false)}
                   className="text-muted-foreground hover:text-foreground rounded-md px-2 py-1 text-xs"
@@ -731,6 +740,7 @@ export function PersonDetail({ person, domains, onClose, onDeleted }: PersonDeta
               </div>
             ) : (
               <button
+                ref={deleteButtonRef}
                 type="button"
                 onClick={() => setConfirmDelete(true)}
                 className="text-muted-foreground hover:text-destructive inline-flex size-7 items-center justify-center rounded-md"
