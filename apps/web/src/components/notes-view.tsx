@@ -10,6 +10,7 @@ import type { Note } from '@ops-dashboard/core';
 import { compareNoteRecency, createNote, deleteNote, safeNoteTags, updateNote } from '@/lib/notes';
 import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
+import { ExpandableText } from '@/components/expandable-text';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
 import { LoadingStatus } from '@/components/loading-status';
@@ -123,9 +124,6 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
 export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: RemovalFocus }) {
   const [confirming, setConfirming] = useState(false);
   const tags = safeNoteTags(note.tags);
-  // Both arms of the old `note.title ? ... : ...` were character for character
-  // identical, so the title never affected the preview.
-  const body = excerpt(note.body, 240);
   // Names the row in its controls; untitled notes fall back to the body.
   const name = note.title?.trim() || excerpt(note.body, 60);
 
@@ -211,8 +209,7 @@ export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: Re
         </p>
       ) : null}
 
-      {/* Body excerpt */}
-      <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">{body}</p>
+      <ExpandableText text={note.body} limit={240} name={name} />
 
       {/* Footer: tags + flag indicator */}
       <div className="flex flex-wrap items-center gap-1.5">
