@@ -200,13 +200,39 @@ function TaskRow({
 
 function EmptyState({
   statusFilter,
+  filtered,
   onAdd,
   onViewOpen,
+  onClearFilters,
 }: {
   statusFilter: StatusFilter;
+  filtered: boolean;
   onAdd: () => void;
   onViewOpen: () => void;
+  onClearFilters: () => void;
 }) {
+  // With a search or filter on, an empty list says nothing about the tasks
+  // themselves, yet it read "No open tasks." and offered to add one.
+  if (filtered) {
+    return (
+      <div className="surface flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center">
+        <span className="bg-bg-sunken text-muted-foreground flex size-10 items-center justify-center rounded-full">
+          <Search className="size-5" aria-hidden />
+        </span>
+        <h2 className="text-base font-semibold">No matching tasks.</h2>
+        <p className="text-muted-foreground max-w-md text-sm">
+          No {statusFilter === 'done' ? 'completed' : 'open'} task matches your search and filters.
+        </p>
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="bg-primary text-primary-foreground mt-2 inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold"
+        >
+          Clear filters
+        </button>
+      </div>
+    );
+  }
   const done = statusFilter === 'done';
   return (
     <div className="surface flex min-h-48 flex-col items-center justify-center gap-2 p-6 text-center">
@@ -361,6 +387,11 @@ export function TasksView() {
     Number(Boolean(visibleDomainFilter)) +
     Number(Boolean(searchQuery.trim()));
   const hasActiveFilters = activeFilterCount > 0;
+  function clearFilters() {
+    setProjectFilter('');
+    setDomainFilter('');
+    setSearchQuery('');
+  }
   const activeProjectName = data?.activeProjects.find(
     (project) => project.id === visibleProjectFilter,
   )?.name;
@@ -569,11 +600,7 @@ export function TasksView() {
             </label>
             <button
               type="button"
-              onClick={() => {
-                setProjectFilter('');
-                setDomainFilter('');
-                setSearchQuery('');
-              }}
+              onClick={clearFilters}
               disabled={!hasActiveFilters}
               className="text-muted-foreground hover:bg-accent hover:text-foreground min-h-11 self-end rounded-lg px-3 text-xs font-medium disabled:opacity-40"
             >
@@ -591,6 +618,12 @@ export function TasksView() {
         ) : filteredTasks.length === 0 ? (
           <EmptyState
             statusFilter={statusFilter}
+            filtered={hasActiveFilters}
+            onClearFilters={() => {
+              clearFilters();
+              // The button goes away with the empty state, so keep focus here.
+              containerRef.current?.focus();
+            }}
             onAdd={() => openWorkLogger('task')}
             onViewOpen={() => setStatusFilter('open')}
           />
