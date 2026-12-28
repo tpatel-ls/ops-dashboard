@@ -307,3 +307,19 @@ describe('FocusMode exit', () => {
     expect(useAppStore.getState().focusOpen).toBe(false);
   });
 });
+
+describe('FocusMode picking a task', () => {
+  it('moves focus to the timer control when the list of tasks goes away', async () => {
+    liveQuery.impl = useDepsAwareLiveQuery;
+    tasks = [{ id: 't1', title: 'Draft brief', status: 'doing', priority: 1 }];
+    render(createElement(FocusMode));
+    await act(async () => vi.advanceTimersByTimeAsync(20));
+    const choice = screen.getByRole('button', { name: /Draft brief/ });
+    choice.focus();
+
+    await act(async () => fireEvent.click(choice));
+
+    expect(screen.queryByRole('button', { name: /Draft brief/ })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pause' }));
+  });
+});

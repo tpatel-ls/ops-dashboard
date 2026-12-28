@@ -63,6 +63,7 @@ export function FocusMode() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const exitButtonRef = useRef<HTMLButtonElement>(null);
+  const timerButtonRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const startedRef = useRef<number | null>(null);
   const elapsedRef = useRef(0);
@@ -186,6 +187,15 @@ export function FocusMode() {
       previousFocusRef.current?.focus();
     };
   }, [endSession, isTopLayer, open]);
+
+  // Picking a task removes the list it was picked from, and the focused button
+  // with it, so move focus to the timer control instead of the page body.
+  useEffect(() => {
+    if (!open || !activeId) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    timerButtonRef.current?.focus();
+  }, [activeId, open]);
 
   if (!open) return null;
 
@@ -316,6 +326,7 @@ export function FocusMode() {
         <div className="flex flex-wrap items-center justify-center gap-2">
           {running ? (
             <button
+              ref={timerButtonRef}
               type="button"
               onClick={pause}
               className="bg-card inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm"
@@ -324,6 +335,7 @@ export function FocusMode() {
             </button>
           ) : (
             <button
+              ref={timerButtonRef}
               type="button"
               // A break is not work on a task. Starting one used to fall back to
               // the first task offered once the active one was finished, so
