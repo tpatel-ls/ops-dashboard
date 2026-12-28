@@ -157,14 +157,13 @@ describe('QuoteCard thought controls', () => {
         .getByRole('button', { name: 'Thoughts (1) on Keep going.' })
         .getAttribute('aria-expanded'),
     ).toBe('false');
-    const add = screen.getByRole('button', { name: 'See thoughts on Keep going.' });
+    const see = screen.getByRole('button', { name: 'See thoughts on Keep going.' });
+    expect(see.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(see);
+    const add = screen.getByRole('button', { name: 'Add thought on Keep going.' });
     expect(add.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(add);
-    expect(
-      screen
-        .getByRole('button', { name: 'Add thought on Keep going.' })
-        .getAttribute('aria-expanded'),
-    ).toBe('true');
+    expect(add.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByLabelText('Quote thought')).toBeTruthy();
   });
 });
@@ -209,5 +208,36 @@ describe('QuoteCard failures', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm remove thought: First' }));
 
     expect((await screen.findByRole('alert')).textContent).toBe('Could not remove this thought.');
+  });
+});
+
+describe('QuoteCard thoughts button', () => {
+  const quote = {
+    id: 'q-1',
+    text: 'Keep going.',
+    tags: [],
+    thoughts: [{ id: 't-1', text: 'Worth rereading.', at: '2026-11-01T12:00:00.000Z' }],
+  } as unknown as Quote;
+
+  it('shows the thoughts without opening the add form', () => {
+    render(createElement(QuoteCard, { quote }));
+    fireEvent.click(screen.getByRole('button', { name: /^See thoughts/ }));
+
+    expect(screen.getByText('Worth rereading.')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows folded thoughts and keeps a thought being written', () => {
+    render(createElement(QuoteCard, { quote }));
+    fireEvent.click(screen.getByRole('button', { name: /^See thoughts/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add thought/ }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Half a thought' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Thoughts \(1\)/ }));
+    expect(screen.queryByText('Worth rereading.')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^See thoughts/ }));
+
+    expect(screen.getByText('Worth rereading.')).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Half a thought');
   });
 });
