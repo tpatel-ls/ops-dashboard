@@ -229,6 +229,10 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
     }
   }
 
+  // Pasted or typed text was saved as an upload too, so the journal put an
+  // "upload" badge on entries that never had a photo.
+  const entrySource = imageBase64 ? 'upload' : 'text';
+
   async function handleConfirm() {
     if (!result) return;
     setSaving(true);
@@ -247,7 +251,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
         body: result.body,
         mood: result.mood,
         tags: result.tags,
-        source: 'upload',
+        source: entrySource,
       });
 
       // Mark each detected habit. The entry is saved by now, so a check that
@@ -285,7 +289,7 @@ export function JournalUpload({ onSaved }: { onSaved?: () => void }) {
     if (!body) return;
     setSaving(true);
     try {
-      await createJournalEntry({ body, source: 'upload' });
+      await createJournalEntry({ body, source: entrySource });
       setError(null);
       setStage('done');
       onSaved?.();
