@@ -138,3 +138,37 @@ describe('KanbanBoard before the first read', () => {
     expect(screen.getAllByText('0 tasks').length).toBeGreaterThan(0);
   });
 });
+
+describe('KanbanBoard card order', () => {
+  it('leads with the most pressing open work and the latest finished work', () => {
+    const card = (id: string, patch: object) => ({
+      id,
+      title: id,
+      status: 'todo',
+      priority: 0,
+      tags: [],
+      ...patch,
+    });
+    mocks.tasks = [
+      card('Someday', {}),
+      card('Next week', { scheduledFor: '2026-12-08' }),
+      card('Critical', { priority: 3 }),
+      card('Tomorrow', { scheduledFor: '2026-12-02' }),
+      card('Finished in May', { status: 'done', completedAt: '2026-05-01T12:00:00.000Z' }),
+      card('Finished just now', { status: 'done', completedAt: '2026-12-01T12:00:00.000Z' }),
+    ];
+    render(createElement(KanbanBoard));
+
+    const cards = (lane: string) =>
+      within(screen.getByRole('region', { name: lane }))
+        .getAllByRole('button', { name: /^Open / })
+        .map((element) => element.getAttribute('aria-label'));
+    expect(cards('To do')).toEqual([
+      'Open Tomorrow',
+      'Open Next week',
+      'Open Critical',
+      'Open Someday',
+    ]);
+    expect(cards('Done')).toEqual(['Open Finished just now', 'Open Finished in May']);
+  });
+});
