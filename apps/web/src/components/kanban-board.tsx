@@ -39,6 +39,7 @@ import {
   type SimpleKanbanColumn,
   type SimpleKanbanColumnId,
 } from '@/lib/simple-kanban';
+import { compareCompletedTasks, compareTasks } from '@/lib/task-query';
 import { addTask, setTaskStatus } from '@/lib/tasks';
 import { useOrgStore } from '@/lib/org-store';
 import { useToday } from '@/lib/use-today';
@@ -98,7 +99,12 @@ export function KanbanBoard() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   function tasksForColumn(columnId: SimpleKanbanColumnId): Task[] {
-    return scopedTasks.filter((task) => simpleKanbanColumn(task.status) === columnId);
+    // Lanes were in database order, so overdue and critical cards sat wherever
+    // they were created and Done opened on its oldest work. Order them as the
+    // task list does.
+    return scopedTasks
+      .filter((task) => simpleKanbanColumn(task.status) === columnId)
+      .sort(columnId === 'done' ? compareCompletedTasks : compareTasks);
   }
 
   // Every status write on the board (a drop, a card's check, a lane arrow)
