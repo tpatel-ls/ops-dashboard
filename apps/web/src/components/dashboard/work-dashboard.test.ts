@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Task } from '@ops-dashboard/core';
+import type { Organization, Project, Task } from '@ops-dashboard/core';
 
 const useLiveQuery = vi.hoisted(() => vi.fn());
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery }));
@@ -116,5 +116,26 @@ describe('AgendaSection completion failure', () => {
     expect((await within(region).findByRole('alert')).textContent).toBe(
       'Could not complete this task. Database closed',
     );
+  });
+});
+
+describe('AgendaSection organization', () => {
+  it('names the organization a task takes from its project', () => {
+    render(
+      createElement(AgendaSection, {
+        title: 'Today',
+        description: 'Your focus for today.',
+        tasks: [{ id: 't1', title: 'Pay invoice', status: 'todo', projectId: 'p1' } as Task],
+        total: 1,
+        projects: [{ id: 'p1', name: 'Atlas', orgId: 'org-1' } as Project],
+        organizations: [{ id: 'org-1', name: 'Acme', color: '#000' } as Organization],
+        today: '2026-11-01',
+        showOrganization: true,
+        onOpen: vi.fn(),
+      }),
+    );
+
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('Personal')).toBeNull();
   });
 });

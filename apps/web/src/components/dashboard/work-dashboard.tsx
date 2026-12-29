@@ -11,6 +11,7 @@ import { useAppStore } from '@/lib/app-store';
 import { buildWorkDashboard } from '@/lib/work-dashboard';
 import { taskEarliestDay } from '@/lib/task-dates';
 import { shortDayLabel } from '@/lib/calendar-label';
+import { taskLane } from '@/lib/org-lanes';
 import { useOrgStore } from '@/lib/org-store';
 import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
@@ -191,18 +192,25 @@ export function AgendaSection({
 
       {tasks.length > 0 ? (
         <ul className="divide-border/70 divide-y">
-          {tasks.map((task) => (
-            <AgendaTaskRow
-              key={task.id}
-              task={task}
-              project={projects.find((project) => project.id === task.projectId)}
-              organization={organizations.find((organization) => organization.id === task.orgId)}
-              today={today}
-              showOrganization={showOrganization}
-              onOpen={() => onOpen(task.id)}
-              removalFocus={removalFocus}
-            />
-          ))}
+          {tasks.map((task) => {
+            const project = projects.find((candidate) => candidate.id === task.projectId);
+            // The workspace filter reads an older task's organization from its
+            // project. Reading only the task's own field here labelled such a
+            // task "Personal", though it was listed under its organization.
+            const laneId = taskLane(task, { get: () => project });
+            return (
+              <AgendaTaskRow
+                key={task.id}
+                task={task}
+                project={project}
+                organization={organizations.find((organization) => organization.id === laneId)}
+                today={today}
+                showOrganization={showOrganization}
+                onOpen={() => onOpen(task.id)}
+                removalFocus={removalFocus}
+              />
+            );
+          })}
           {total > tasks.length ? (
             <li className="text-muted-foreground px-4 py-2.5 text-xs">
               And {total - tasks.length} more.
