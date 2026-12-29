@@ -320,7 +320,9 @@ function ProjectCard({
   // a string disagreed with the local day the label showed.
   const dueDay = localDay(project.dueDate);
   const dueLabel = dueDay ? shortDayLabel(dueDay, today) : null;
-  const isOverdue = Boolean(dueDay && dueDay < today);
+  // A finished project cannot be late any more. Its card stayed red and read
+  // "overdue" for good once the due date passed.
+  const isOverdue = Boolean(isActiveProject(project) && dueDay && dueDay < today);
 
   return (
     <article
