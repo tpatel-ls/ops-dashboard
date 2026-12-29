@@ -183,4 +183,15 @@ describe('ProjectsBoard', () => {
       'Work',
     ]);
   });
+
+  it('does not call a finished project overdue', async () => {
+    projects = [
+      { id: 'p1', name: 'Atlas', kind: 'project', status: 'done', dueDate: '2020-01-02' },
+      { id: 'p2', name: 'Borealis', kind: 'project', status: 'paused', dueDate: '2020-01-03' },
+    ];
+    render(createElement(ProjectsBoard));
+
+    expect((await screen.findByText(/Due Jan 2, 2020/)).textContent).not.toContain('overdue');
+    expect(screen.getByText(/Due Jan 3, 2020/).textContent).toContain('overdue');
+  });
 });
