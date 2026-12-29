@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Domain, Project } from '@ops-dashboard/core';
@@ -193,5 +193,36 @@ describe('ProjectsBoard', () => {
 
     expect((await screen.findByText(/Due Jan 2, 2020/)).textContent).not.toContain('overdue');
     expect(screen.getByText(/Due Jan 3, 2020/).textContent).toContain('overdue');
+  });
+
+  it('returns focus to New project when the form is cancelled', async () => {
+    projects = [{ id: 'p1', name: 'Atlas', kind: 'project', status: 'active' }];
+    render(createElement(ProjectsBoard));
+    await screen.findByText('Atlas');
+    const toggle = screen.getByRole('button', { name: /^New project/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const form = screen.getByRole('form', { name: 'Create project' });
+    const cancel = within(form).getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('moves focus to the search field when clearing filters removes the button', async () => {
+    projects = [{ id: 'p1', name: 'Atlas', kind: 'project', status: 'active' }];
+    render(createElement(ProjectsBoard));
+    await screen.findByText('Atlas');
+    const search = screen.getByRole('searchbox', { name: 'Search projects' });
+    fireEvent.change(search, { target: { value: 'nothing like this' } });
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    clear.focus();
+    fireEvent.click(clear);
+
+    expect(screen.getByText('Atlas')).toBeTruthy();
+    expect(document.activeElement).toBe(search);
   });
 });

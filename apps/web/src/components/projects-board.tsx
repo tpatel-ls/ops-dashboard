@@ -38,6 +38,7 @@ import {
 import { workLoggedHours } from '@/lib/worklogs';
 import { destinationOrgId, resolveWorkDestination, type WorkDestination } from '@/lib/work-logger';
 import { useAppStore } from '@/lib/app-store';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveSettings } from '@/lib/use-settings';
 import { useToday } from '@/lib/use-today';
 import { useNow } from '@/lib/use-now';
@@ -578,6 +579,8 @@ function KindGroup({
 
 export function ProjectsBoard() {
   const [creating, setCreating] = useState(false);
+  // Cancelling the form unmounts the focused button, so go back to New project.
+  const newProjectRef = useReturnFocus<HTMLButtonElement>(creating);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ProjectStatusFilter>('all');
@@ -689,7 +692,9 @@ export function ProjectsBoard() {
               ) : null}
             </div>
             <button
+              ref={newProjectRef}
               type="button"
+              aria-expanded={creating}
               onClick={() => setCreating((v) => !v)}
               className={cn(
                 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors sm:min-h-9',
@@ -806,6 +811,8 @@ export function ProjectsBoard() {
                 onClick={() => {
                   setSearchQuery('');
                   setStatusFilter('all');
+                  // This button goes away with the empty state.
+                  searchRef.current?.focus();
                 }}
                 className="mt-2 min-h-11 rounded-md border px-4 text-xs font-medium"
               >
