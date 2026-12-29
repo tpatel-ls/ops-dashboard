@@ -407,9 +407,14 @@ async function fallbackToTasks(
       captureId = cap.id;
       // The food log marker is for the model. Offline there is no model to read
       // it, and it ended up in the title of the task.
-      const task = await addTask(
-        line.startsWith(FOOD_LOG_PREFIX) ? `Log food: ${line.slice(FOOD_LOG_PREFIX.length)}` : line,
-      );
+      const text = line.startsWith(FOOD_LOG_PREFIX)
+        ? `Log food: ${line.slice(FOOD_LOG_PREFIX.length)}`
+        : line;
+      const title = boundedDraftText(text, MAX_ROUTED_TITLE_LENGTH) ?? text;
+      // Dictation and pasted paragraphs arrive as one line. Everything past
+      // the title limit was dropped while the notepad cleared the text, so
+      // keep the full line in the notes, as /api/capture does without AI.
+      const task = title === text ? await addTask(text) : await addTask(title, { notes: text });
       await setCaptureRoute(cap.id, { type: 'task', id: task.id });
       results.push({
         captureId: cap.id,
@@ -432,6 +437,9 @@ async function fallbackToTasks(
   return results;
 }
 
+/** The most characters a task's notes hold. */
+const MAX_OFFLINE_LINE_LENGTH = 4_000;
+
 // A leading list bullet, number, or checkbox: "- ", "* ", "• ", "1. ", "2) ",
 // "[ ] ", "- [x] ". The marker needs trailing whitespace, so "-5 degrees" and
 // "1.5 hours" keep their text.
@@ -442,13 +450,17 @@ const LIST_MARKER_RE = /^\s*(?:(?:[-*+\u2022]|\d{1,3}[.)])\s+)?(?:\[[ xX]?\]\s+)
  * "mixed lists", and with the AI unreachable a pasted bullet list was filed as
  * tasks titled "- Call Sam", so the list marker is dropped first. A line that
  * is only a marker is skipped.
+ *
+ * Lines come back whole. One too long for a task's notes becomes several, so
+ * none of it is lost.
  */
 export function fallbackCaptureLines(text: string): string[] {
   return text
     .split(/\r?\n/)
-    .map((line) => boundedDraftText(line.replace(LIST_MARKER_RE, ''), MAX_ROUTED_TITLE_LENGTH))
-    .filter((line): line is string => Boolean(line))
-    .slice(0, MAX_ROUTED_ITEMS);
+    .map((line) => line.replace(LIST_MARKER_RE, '').trim())
+    .filter(Boolean)
+    .slice(0, MAX_ROUTED_ITEMS)
+    .flatMap((line) => brainDumpChunks(line, MAX_OFFLINE_LINE_LENGTH));
 }
 
 const KNOWN_KINDS: CaptureKind[] = [

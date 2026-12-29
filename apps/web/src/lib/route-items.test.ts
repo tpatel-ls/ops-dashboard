@@ -133,11 +133,10 @@ describe('fallbackCaptureLines', () => {
     ]);
   });
 
-  it('bounds each offline task title without splitting Unicode characters', () => {
-    const [line] = fallbackCaptureLines(`${'x'.repeat(499)}😀overflow`);
+  it('splits a line longer than a task can hold without losing or splitting characters', () => {
+    const text = `${'x'.repeat(3_999)}😀overflow`;
 
-    expect(Array.from(line ?? '')).toHaveLength(500);
-    expect(line?.endsWith('😀')).toBe(true);
+    expect(fallbackCaptureLines(text)).toEqual([`${'x'.repeat(3_999)}😀`, 'overflow']);
   });
 });
 
