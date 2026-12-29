@@ -21,7 +21,12 @@ import { useHotkeys } from '@/lib/hotkeys';
 import { compareOrganizations, taskLane } from '@/lib/org-lanes';
 import { useOrgStore } from '@/lib/org-store';
 import { compareProjects, isActiveProject } from '@/lib/project-query';
-import { compareTasksBy, matchesTaskSearch, type TaskSort } from '@/lib/task-query';
+import {
+  compareCompletedTasks,
+  compareTasksBy,
+  matchesTaskSearch,
+  type TaskSort,
+} from '@/lib/task-query';
 import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { taskDateLabel, taskResultSummary } from '@/lib/task-presentation';
@@ -368,17 +373,25 @@ export function TasksView() {
       );
     }
 
-    return tasks
-      .sort((a, b) => compareTasksBy(sort, a, b))
-      .map((task) => {
-        const project = task.projectId ? projectMap.get(task.projectId) : undefined;
-        const laneId = taskLane(task, projectMap);
-        return {
-          task,
-          project,
-          organization: laneId ? organizationMap.get(laneId) : undefined,
-        };
-      });
+    return (
+      tasks
+        // By planned day, the Done list opened on its oldest work and a task just
+        // ticked off by mistake was at the far end of it.
+        .sort((a, b) =>
+          statusFilter === 'done' && sort === 'default'
+            ? compareCompletedTasks(a, b)
+            : compareTasksBy(sort, a, b),
+        )
+        .map((task) => {
+          const project = task.projectId ? projectMap.get(task.projectId) : undefined;
+          const laneId = taskLane(task, projectMap);
+          return {
+            task,
+            project,
+            organization: laneId ? organizationMap.get(laneId) : undefined,
+          };
+        })
+    );
   }, [ctx, data, searchQuery, sort, statusFilter, visibleDomainFilter, visibleProjectFilter]);
   const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(filteredTasks);
 
