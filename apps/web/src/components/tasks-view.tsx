@@ -308,16 +308,16 @@ export function TasksView() {
     const activeDomains = allDomains
       .filter((domain) => !domain.deletedAt)
       .sort(compareOrganizations);
-    const activeOrganizations = allOrganizations.filter(
-      (organization) => !organization.deletedAt && !organization.archivedAt,
-    );
+    // Archived organizations too: their tasks stay in this list, and with no
+    // entry here they were labelled "Personal".
+    const liveOrganizations = allOrganizations.filter((organization) => !organization.deletedAt);
     return {
       allTasks,
       activeProjects,
       activeDomains,
       projectMap: new Map(liveProjects.map((project) => [project.id, project])),
       organizationMap: new Map(
-        activeOrganizations.map((organization) => [organization.id, organization]),
+        liveOrganizations.map((organization) => [organization.id, organization]),
       ),
     };
   });

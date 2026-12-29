@@ -84,3 +84,21 @@ describe('TasksView org lanes', () => {
     expect(screen.queryByText('Wrap-up task')).toBeNull();
   });
 });
+
+describe('TasksView organization names', () => {
+  it('names an archived organization instead of calling its task personal', async () => {
+    mocks.tables = {
+      tasks: [task('Close the books', { orgId: 'org-1' })],
+      projects: [],
+      domains: [],
+      organizations: [
+        { id: 'org-1', name: 'Acme', color: '#000', archivedAt: '2026-11-01T12:00:00.000Z' },
+      ],
+    };
+
+    render(createElement(TasksView));
+
+    expect(await screen.findByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('Personal')).toBeNull();
+  });
+});
