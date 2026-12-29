@@ -117,4 +117,21 @@ describe('InboxPage', () => {
       expect(Array.from(name).length).toBeLessThan(100);
     }
   });
+
+  it('lets a long capture be read to its end', () => {
+    captures = [capture({ raw: `Call the bank ${'about the mortgage '.repeat(20)}before Friday` })];
+    render(createElement(InboxPage));
+    expect(screen.queryByText(/before Friday/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Show more of Call the bank/ }));
+
+    expect(screen.getByText(/before Friday/)).toBeTruthy();
+  });
+
+  it('shows a capture once when its summary repeats it', () => {
+    captures = [capture({ aiSummary: 'Call the bank' })];
+    render(createElement(InboxPage));
+
+    expect(screen.getAllByText('Call the bank')).toHaveLength(1);
+  });
 });

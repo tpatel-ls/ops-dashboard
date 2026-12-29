@@ -17,6 +17,7 @@ import {
 import { getDb } from '@ops-dashboard/core';
 import type { Capture, CaptureKind } from '@ops-dashboard/core';
 import { compareCaptureRecency, dismissCapture, deleteCapture } from '@/lib/captures';
+import { ExpandableText } from '@/components/expandable-text';
 import { ViewShell } from '@/components/view-shell';
 import { cn } from '@ops-dashboard/ui';
 import { useAppStore } from '@/lib/app-store';
@@ -156,10 +157,13 @@ function CaptureRow({
 
       {/* Content */}
       <div className="min-w-0 flex-1">
-        <p className="text-foreground truncate text-sm font-medium">{cap.aiSummary ?? cap.raw}</p>
+        {/* A capture has no detail view, so the text cut to one or two lines
+            here could not be read anywhere, though deciding what to do with a
+            pending one depends on it. */}
         {cap.aiSummary && cap.aiSummary !== cap.raw ? (
-          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{cap.raw}</p>
+          <p className="text-foreground text-sm font-medium wrap-anywhere">{cap.aiSummary}</p>
         ) : null}
+        <ExpandableText text={cap.raw} limit={160} name={captureLabel} />
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {/* Status chip */}
           <span className={cn('rounded-md px-2 py-0.5 text-[10px] font-semibold', statusClass)}>
