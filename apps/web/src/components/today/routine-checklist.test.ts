@@ -187,4 +187,14 @@ describe('RoutineChecklist check failure', () => {
       "Could not update today's check-in. Database closed",
     );
   });
+
+  it('says that the number beside a routine is its streak', async () => {
+    routines = [{ id: 'r1', startDate: '2026-01-01', name: 'Stretch', timeOfDay: 'morning' }];
+    checks = [{ id: 'c1', routineId: 'r1', date: todayIso(), done: true }];
+
+    render(createElement(RoutineChecklist));
+
+    const row = (await screen.findByText('Stretch')).closest('li')!;
+    expect(row.textContent).toContain('1 day streak');
+  });
 });
