@@ -70,6 +70,16 @@ export function compareTasks(a: Task, b: Task): number {
   return titleOrder !== 0 ? titleOrder : compareText(a.id, b.id);
 }
 
+/** Finished tasks, the latest completed first; ones with no readable time go last. */
+export function compareCompletedTasks(a: Task, b: Task): number {
+  const aDone = validTimestamp(a.completedAt);
+  const bDone = validTimestamp(b.completedAt);
+  if (aDone !== undefined && bDone === undefined) return -1;
+  if (aDone === undefined && bDone !== undefined) return 1;
+  if (aDone !== undefined && bDone !== undefined && aDone !== bDone) return bDone - aDone;
+  return compareTasks(a, b);
+}
+
 export function compareProjectTasks(a: Task, b: Task): number {
   if (a.status === 'done' && b.status !== 'done') return 1;
   if (b.status === 'done' && a.status !== 'done') return -1;
@@ -88,8 +98,8 @@ export function compareProjectTasks(a: Task, b: Task): number {
 
 export type TaskSort = 'default' | 'due' | 'priority' | 'recent';
 
-function validTimestamp(value: string): number | undefined {
-  const timestamp = Date.parse(value);
+function validTimestamp(value: string | undefined): number | undefined {
+  const timestamp = value ? Date.parse(value) : Number.NaN;
   return Number.isFinite(timestamp) ? timestamp : undefined;
 }
 

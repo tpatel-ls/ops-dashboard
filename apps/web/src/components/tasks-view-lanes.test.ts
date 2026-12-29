@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Project, Task } from '@ops-dashboard/core';
@@ -100,5 +100,28 @@ describe('TasksView organization names', () => {
 
     expect(await screen.findByText('Acme')).toBeTruthy();
     expect(screen.queryByText('Personal')).toBeNull();
+  });
+});
+
+describe('TasksView done list', () => {
+  it('opens on the task completed most recently', async () => {
+    const done = (id: string, scheduledFor: string, completedAt: string) =>
+      task(id, { status: 'done', scheduledFor, completedAt });
+    mocks.tables = {
+      tasks: [
+        done('Finished in May', '2026-05-01', '2026-05-01T12:00:00.000Z'),
+        done('Finished just now', '2026-11-02', '2026-11-02T12:00:00.000Z'),
+      ],
+      projects: [],
+      domains: [],
+      organizations: [],
+    };
+    render(createElement(TasksView));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+
+    const names = screen
+      .getAllByRole('button', { name: /^Restore / })
+      .map((button) => button.getAttribute('aria-label'));
+    expect(names).toEqual(['Restore Finished just now', 'Restore Finished in May']);
   });
 });

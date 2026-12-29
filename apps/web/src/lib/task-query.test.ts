@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '@ops-dashboard/core';
 import {
   compareProjectTasks,
+  compareCompletedTasks,
   compareTasks,
   compareTasksBy,
   matchesTaskSearch,
@@ -132,6 +133,24 @@ describe('compareTasks', () => {
     expect([valid, malformed].sort(compareTasks).map((item) => item.id)).toEqual([
       'malformed',
       'valid',
+    ]);
+  });
+});
+
+describe('compareCompletedTasks', () => {
+  it('puts the latest completion first and unreadable times last', () => {
+    const tasks = [
+      task('unknown', { completedAt: 'not-a-timestamp', scheduledFor: '2026-07-01' }),
+      task('older', { completedAt: '2026-07-15T09:00:00.000Z', scheduledFor: '2026-07-10' }),
+      task('missing', { scheduledFor: '2026-07-02' }),
+      task('newer', { completedAt: '2026-07-16T09:00:00.000Z', scheduledFor: '2026-07-16' }),
+    ];
+
+    expect(tasks.sort(compareCompletedTasks).map((item) => item.id)).toEqual([
+      'newer',
+      'older',
+      'unknown',
+      'missing',
     ]);
   });
 });
