@@ -74,9 +74,9 @@ export function KanbanBoard() {
     return {
       tasks: tasks.filter((task) => !task.deletedAt && task.status !== 'archived'),
       projects: projects.filter((project) => !project.deletedAt),
-      organizations: organizations.filter(
-        (organization) => !organization.deletedAt && !organization.archivedAt,
-      ),
+      // Archived organizations too: they only name the cards here, and a task
+      // in one was labelled "Personal".
+      organizations: organizations.filter((organization) => !organization.deletedAt),
     };
   });
 

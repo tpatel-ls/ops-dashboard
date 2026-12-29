@@ -598,9 +598,7 @@ export function ProjectsBoard() {
       db.domains.toArray().then((all) => all.filter((d) => !d.deletedAt)),
       db.organizations
         .toArray()
-        .then((all) =>
-          all.filter((organization) => !organization.deletedAt && !organization.archivedAt),
-        ),
+        .then((all) => all.filter((organization) => !organization.deletedAt)),
       db.tasks.toArray(),
       db.workLogs.toArray().then((all) => all.filter((w) => !w.deletedAt)),
     ]);
@@ -618,7 +616,13 @@ export function ProjectsBoard() {
       hoursLogged: workLoggedHours(workLogs.filter((w) => w.projectId === project.id)),
     }));
 
-    return { cardData, domains, organizations };
+    return {
+      cardData,
+      domains,
+      // Cards name an archived organization, or its projects read "Personal",
+      // but the new project form offers only active ones.
+      organizations: organizations.filter((organization) => !organization.archivedAt),
+    };
   }, [ctx]);
 
   // When a project is updated (e.g. via ProjectDetail), refresh the selected project

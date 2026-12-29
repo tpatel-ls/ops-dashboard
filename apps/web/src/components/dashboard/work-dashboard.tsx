@@ -35,9 +35,9 @@ export function WorkDashboard() {
     ]);
     return {
       projects,
-      organizations: organizations.filter(
-        (organization) => !organization.deletedAt && !organization.archivedAt,
-      ),
+      // Archived organizations too: they only name rows here, and a task in
+      // one was labelled "Personal".
+      organizations: organizations.filter((organization) => !organization.deletedAt),
       model: buildWorkDashboard(tasks, projects, ctx, today),
     };
   }, [ctx, today]);
