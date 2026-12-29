@@ -391,3 +391,23 @@ describe('processBrainDump food log offline', () => {
     expect(results.map((result) => result.title)).toEqual(['Log food: 2 eggs']);
   });
 });
+
+describe('processBrainDump long line offline', () => {
+  it('keeps the whole line in the notes when the title cannot hold it', async () => {
+    mocks.fetchWithTimeout.mockReset();
+    mocks.fetchWithTimeout.mockRejectedValue(new Error('offline'));
+    mocks.createCapture.mockReset();
+    mocks.createCapture.mockResolvedValue({ id: 'capture' });
+    mocks.addTask.mockReset();
+    mocks.addTask.mockImplementation(async (title: string) => ({ id: 'task', title }));
+    const line = `${'x'.repeat(499)}😀 and the part that used to be lost`;
+
+    const results = await processBrainDump(`${line}\nshort one`, 'notepad');
+
+    expect(results).toHaveLength(2);
+    expect(mocks.addTask.mock.calls).toEqual([
+      [`${'x'.repeat(499)}😀`, { notes: line }],
+      ['short one'],
+    ]);
+  });
+});
