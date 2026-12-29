@@ -205,6 +205,9 @@ export function RoutineChecklist() {
                             <span className="text-primary inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums">
                               <Flame className="size-3" aria-hidden />
                               {streak}
+                              {/* The flame is the only thing on screen that says
+                                  what this number counts. */}
+                              <span className="sr-only"> day streak</span>
                             </span>
                           )}
                         </li>
