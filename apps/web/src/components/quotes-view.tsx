@@ -230,6 +230,8 @@ export function AddThoughtInput({ quote, onDone }: AddThoughtInputProps) {
 export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?: RemovalFocus }) {
   const [thoughtsExpanded, setThoughtsExpanded] = useState(false);
   const [addingThought, setAddingThought] = useState(false);
+  // Adding or cancelling a thought unmounts its form with the focus in it.
+  const thoughtButtonRef = useReturnFocus<HTMLButtonElement>(addingThought);
   const [confirming, setConfirming] = useState(false);
   const thoughts = safeQuoteThoughts(quote.thoughts);
   const tags = safeQuoteTags(quote.tags);
@@ -416,6 +418,7 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
       {/* Action row */}
       <div className="flex items-center justify-between">
         <button
+          ref={thoughtButtonRef}
           type="button"
           // "See thoughts" also opened the add form, and with that form
           // already open it closed the form and showed no thoughts.

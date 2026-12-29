@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Quote } from '@ops-dashboard/core';
@@ -251,5 +251,23 @@ describe('QuoteCard thoughts button', () => {
 
     expect(screen.getByText('Worth rereading.')).toBeTruthy();
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Half a thought');
+  });
+
+  it('returns focus to the button when the thought form closes', async () => {
+    updateQuote.mockResolvedValue(undefined);
+    render(createElement(QuoteCard, { quote }));
+    fireEvent.click(screen.getByRole('button', { name: /^See thoughts/ }));
+    const add = screen.getByRole('button', { name: /^Add thought/ });
+
+    fireEvent.click(add);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(add);
+
+    fireEvent.click(add);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Still true.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    expect(document.activeElement).toBe(add);
   });
 });
