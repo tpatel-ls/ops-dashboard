@@ -305,6 +305,8 @@ function DomainCard({
 
 export function DomainsView() {
   const [creating, setCreating] = useState(false);
+  // Cancel and Escape remove the form with the focus in it.
+  const newButtonRef = useReturnFocus<HTMLButtonElement>(creating);
   const [showArchived, setShowArchived] = useState(false);
 
   // Each card used to run its own live query over every project and task, so
@@ -336,7 +338,9 @@ export function DomainsView() {
           {active.length} active domain{active.length !== 1 ? 's' : ''}
         </span>
         <button
+          ref={newButtonRef}
           type="button"
+          aria-expanded={creating}
           onClick={() => setCreating((v) => !v)}
           className={cn(
             'inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',

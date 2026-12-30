@@ -149,3 +149,20 @@ describe('DomainsView counts', () => {
     expect(screen.getByText('3 open tasks')).toBeTruthy();
   });
 });
+
+describe('DomainsView create form', () => {
+  it('reports whether it is open and returns focus to its button when cancelled', () => {
+    render(createElement(DomainsView));
+    const add = screen.getByRole('button', { name: 'New domain' });
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(add);
+    expect(add.getAttribute('aria-expanded')).toBe('true');
+    const cancel = screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!;
+    cancel.focus();
+    fireEvent.click(cancel);
+
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(add);
+  });
+});
