@@ -3,17 +3,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Quote } from '@ops-dashboard/core';
+import type { Book, Quote } from '@ops-dashboard/core';
 
-const { deleteQuote, updateQuote } = vi.hoisted(() => ({
+const { createQuote, deleteQuote, updateQuote } = vi.hoisted(() => ({
+  createQuote: vi.fn(),
   deleteQuote: vi.fn(),
   updateQuote: vi.fn(),
 }));
-vi.mock('@/lib/quotes', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/quotes')>()),
-  deleteQuote,
-  updateQuote,
-}));
+vi.mock('@/lib/quotes', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/quotes')>();
+  createQuote.mockImplementation(actual.createQuote);
+  return { ...actual, createQuote, deleteQuote, updateQuote };
+});
 
 const { AddThoughtInput, QuoteCard, QuoteForm } = await import('./quotes-view');
 
@@ -282,5 +283,47 @@ describe('QuoteCard thoughts button', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
     expect(document.activeElement).toBe(add);
+  });
+});
+
+describe('QuoteForm book link', () => {
+  const books = [{ id: 'b-1', title: 'Dune', author: 'Frank Herbert' }] as unknown as Book[];
+
+  it('files a book quote under the chosen book and fills in its details', async () => {
+    createQuote.mockResolvedValueOnce({});
+    const onSaved = vi.fn();
+    render(createElement(QuoteForm, { books, onSaved, onCancel: () => {} }));
+    fireEvent.change(screen.getByLabelText('Quote text'), { target: { value: 'Fear.' } });
+    expect(screen.queryByLabelText('Quote book')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Quote source type'), { target: { value: 'book' } });
+    fireEvent.change(screen.getByLabelText('Quote author'), { target: { value: 'F. Herbert' } });
+    fireEvent.change(screen.getByLabelText('Quote book'), { target: { value: 'b-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Quote' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    // The typed author is kept; the empty source takes the book's title.
+    expect(createQuote).toHaveBeenLastCalledWith({
+      text: 'Fear.',
+      author: 'F. Herbert',
+      source: 'Dune',
+      sourceType: 'book',
+      bookId: 'b-1',
+      tags: [],
+    });
+  });
+
+  it('drops the book when the quote turns out not to be from one', async () => {
+    createQuote.mockResolvedValueOnce({});
+    const onSaved = vi.fn();
+    render(createElement(QuoteForm, { books, onSaved, onCancel: () => {} }));
+    fireEvent.change(screen.getByLabelText('Quote text'), { target: { value: 'Fear.' } });
+    const type = screen.getByLabelText('Quote source type');
+    fireEvent.change(type, { target: { value: 'book' } });
+    fireEvent.change(screen.getByLabelText('Quote book'), { target: { value: 'b-1' } });
+    fireEvent.change(type, { target: { value: 'article' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Quote' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(createQuote.mock.lastCall![0]).not.toHaveProperty('bookId');
   });
 });
