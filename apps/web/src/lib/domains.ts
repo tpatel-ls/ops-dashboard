@@ -127,3 +127,7 @@ export const updateDomain = (id: string, patch: Partial<Domain>) =>
 
 export const archiveDomain = (id: string) =>
   patchRecord<Domain>('domains', id, { archivedAt: new Date().toISOString() });
+
+/** An explicit undefined, which `toRow` sends as null to clear it elsewhere. */
+export const restoreDomain = (id: string) =>
+  patchRecord<Domain>('domains', id, { archivedAt: undefined });

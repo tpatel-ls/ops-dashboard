@@ -8,6 +8,7 @@ import { getDb } from '@ops-dashboard/core';
 import type { Domain } from '@ops-dashboard/core';
 import {
   archiveDomain,
+  restoreDomain,
   compareDomains,
   countDomainWork,
   type DomainWorkCounts,
@@ -153,8 +154,8 @@ function DomainCard({
   const [opened, setOpened] = useState<Domain | null>(null);
   const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
 
-  // The archived list has no restore action, so archiving is one way from
-  // here. Ask for a second activation like a delete does.
+  // Archiving takes the domain out of every picker, so ask for a second
+  // activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
   // The archive used to be fired and forgotten, so a rejected write was an
@@ -176,6 +177,18 @@ function DomainCard({
     } catch (err) {
       removalFocus?.forget();
       setArchiveError(saveErrorMessage('Could not archive this domain.', err));
+    }
+  }
+
+  async function handleRestore(trigger: HTMLButtonElement) {
+    setArchiveError(null);
+    // A restored domain leaves the archived list the same way.
+    removalFocus?.remember(trigger);
+    try {
+      await restoreDomain(domain.id);
+    } catch (err) {
+      removalFocus?.forget();
+      setArchiveError(saveErrorMessage('Could not restore this domain.', err));
     }
   }
 
@@ -275,7 +288,17 @@ function DomainCard({
             <Archive className="size-3.5" />
           </button>
         </div>
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          onClick={(event) => void handleRestore(event.currentTarget)}
+          data-removal-focus="restore"
+          aria-label={`Restore ${domain.name}`}
+          className="text-muted-foreground hover:bg-accent hover:text-foreground h-9 shrink-0 rounded-md px-3 text-xs"
+        >
+          Restore
+        </button>
+      )}
     </div>
   );
 }
@@ -392,7 +415,11 @@ export function DomainsView() {
             <ul className="mt-2 flex flex-col gap-1.5">
               {archived.map((d) => (
                 <li key={d.id}>
-                  <DomainCard domain={d} counts={countsOf(d.id)} />
+                  <DomainCard
+                    domain={d}
+                    counts={countsOf(d.id)}
+                    removalFocus={{ remember, forget }}
+                  />
                 </li>
               ))}
             </ul>
