@@ -731,3 +731,50 @@ describe('project panel add forms', () => {
     }
   });
 });
+
+describe('MilestonesSection remove', () => {
+  const beta = { id: 'm1', title: 'Beta', done: false };
+  const launch = { id: 'm2', title: 'Launch day', done: true };
+  const withMilestones = (milestones: unknown[]) =>
+    ({ id: 'p-1', name: 'Launch', status: 'active', milestones }) as unknown as Project;
+
+  it('removes a milestone only on a second activation and moves focus to the next', async () => {
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null);
+    try {
+      const { rerender } = render(
+        createElement(MilestonesSection, { project: withMilestones([beta, launch]) }),
+      );
+      const remove = screen.getByRole('button', { name: 'Remove milestone: Beta' });
+      remove.focus();
+      fireEvent.click(remove);
+      expect(updateProject).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(remove));
+      expect(updateProject).toHaveBeenCalledWith('p-1', { milestones: [launch] });
+
+      rerender(createElement(MilestonesSection, { project: withMilestones([launch]) }));
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Remove milestone: Launch day' }),
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+
+  it('reports a removal that fails', async () => {
+    const updateProject = vi
+      .spyOn(projectsLib, 'updateProject')
+      .mockRejectedValue(new Error('Database closed'));
+    try {
+      render(createElement(MilestonesSection, { project: withMilestones([beta]) }));
+      const remove = screen.getByRole('button', { name: 'Remove milestone: Beta' });
+      fireEvent.click(remove);
+      fireEvent.click(remove);
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Could not remove this milestone. Database closed',
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+});
