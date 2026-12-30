@@ -14,6 +14,7 @@ import {
   safePersonFacts,
 } from '@/lib/people';
 import { relativeTimeLabel } from '@/lib/relative-time';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useNow } from '@/lib/use-now';
 import { PersonDetail } from '@/components/person-detail';
 import { cn } from '@ops-dashboard/ui';
@@ -199,6 +200,8 @@ function PersonCard({ person, domain, now, onClick }: PersonCardProps) {
 
 export function PeopleView() {
   const [creating, setCreating] = useState(false);
+  // Cancel and Escape remove the form with the focus in it.
+  const newButtonRef = useReturnFocus<HTMLButtonElement>(creating);
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [query, setQuery] = useState('');
   // Measured during render alone, a card whose last interaction was today
@@ -255,7 +258,9 @@ export function PeopleView() {
             {data ? `${visiblePeople.length} of ${data.peopleWithDomains.length}` : '-'}
           </span>
           <button
+            ref={newButtonRef}
             type="button"
+            aria-expanded={creating}
             onClick={() => setCreating((v) => !v)}
             className={cn(
               'ml-auto inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',

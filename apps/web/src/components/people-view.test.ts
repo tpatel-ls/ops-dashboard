@@ -85,3 +85,20 @@ describe('PeopleView', () => {
     expect(screen.getByText('yesterday')).toBeTruthy();
   });
 });
+
+describe('PeopleView create form', () => {
+  it('reports whether it is open and returns focus to its button when cancelled', () => {
+    render(createElement(PeopleView));
+    const add = screen.getByRole('button', { name: 'New person' });
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(add);
+    expect(add.getAttribute('aria-expanded')).toBe('true');
+    const cancel = screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!;
+    cancel.focus();
+    fireEvent.click(cancel);
+
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(add);
+  });
+});
