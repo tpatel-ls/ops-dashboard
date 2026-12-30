@@ -35,7 +35,8 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     domains: { toArray: async () => [] },
   }),
 }));
-const { archiveRoutine, deleteRoutine } = vi.hoisted(() => ({
+const { archiveRoutine, deleteRoutine, restoreRoutine } = vi.hoisted(() => ({
+  restoreRoutine: vi.fn(),
   archiveRoutine: vi.fn(),
   deleteRoutine: vi.fn(),
 }));
@@ -43,6 +44,7 @@ vi.mock('@/lib/routines', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/routines')>()),
   archiveRoutine,
   deleteRoutine,
+  restoreRoutine,
 }));
 
 const { RoutinesView } = await import('./routines-view');
@@ -52,6 +54,7 @@ afterEach(() => {
   routines = [];
   archiveRoutine.mockReset();
   deleteRoutine.mockReset();
+  restoreRoutine.mockReset();
 });
 
 const routine = (id: string, name: string, timeOfDay: string) =>
@@ -106,6 +109,42 @@ describe('RoutinesView focus after a routine leaves the active list', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Delete routine: Stretch' }),
+    );
+  });
+});
+
+describe('RoutinesView restore', () => {
+  it('brings an archived routine back and moves focus to the next one', async () => {
+    routines = [
+      { ...routine('r-1', 'Stretch', 'morning'), archivedAt: '2026-12-01T12:00:00.000Z' },
+      { ...routine('r-2', 'Read', 'evening'), archivedAt: '2026-12-01T12:00:00.000Z' },
+    ];
+    restoreRoutine.mockImplementation(async (id: string) => {
+      routines = routines.map((row) => (row.id === id ? { ...row, archivedAt: undefined } : row));
+    });
+    render(createElement(RoutinesView));
+    fireEvent.click(await screen.findByRole('button', { name: /^Archived/ }));
+
+    const restore = screen.getByRole('button', { name: 'Restore Stretch' });
+    restore.focus();
+    await act(async () => fireEvent.click(restore));
+    await act(async () => refresh());
+
+    expect(screen.getByRole('button', { name: 'Archive routine: Stretch' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore Read' }));
+  });
+
+  it('reports a restore that fails', async () => {
+    routines = [
+      { ...routine('r-1', 'Stretch', 'morning'), archivedAt: '2026-12-01T12:00:00.000Z' },
+    ];
+    restoreRoutine.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(RoutinesView));
+    fireEvent.click(await screen.findByRole('button', { name: /^Archived/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Stretch' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not restore this routine. Database closed',
     );
   });
 });

@@ -7,6 +7,7 @@ import { getDb } from '@ops-dashboard/core';
 import type { Domain, Routine, RoutineCheck } from '@ops-dashboard/core';
 import {
   archiveRoutine,
+  restoreRoutine,
   computeStreak,
   deleteRoutine,
   fixedRoutineProgressLabel,
@@ -57,9 +58,9 @@ function RoutineCard({ routine, checks, domain, today, removalFocus }: RoutineCa
   const progressLabel = fixedRoutineProgressLabel(routine, today);
 
   const [confirming, setConfirming] = useState(false);
-  // The archived list has no restore action, and an archived routine can no
-  // longer be checked in, so archiving is one way from here. Ask for a
-  // second activation like a delete does.
+  // An archived routine can no longer be checked in, and days missed while it
+  // is archived break its streak. Ask for a second activation like a delete
+  // does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
   // The check, archive, and delete writes had no catch, so a rejection (the
@@ -305,11 +306,57 @@ function TimeOfDaySection({
 
 /* ─── ArchivedSection ──────────────────────────────────────────── */
 
-interface ArchivedSectionProps {
-  routines: Routine[];
+function ArchivedRoutineRow({
+  routine,
+  removalFocus,
+}: {
+  routine: Routine;
+  removalFocus: RemovalFocus;
+}) {
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleRestore(trigger: HTMLButtonElement) {
+    setError(null);
+    // A restored routine leaves this list and takes the focused button with it.
+    removalFocus.remember(trigger);
+    try {
+      await restoreRoutine(routine.id);
+    } catch (err) {
+      removalFocus.forget();
+      setError(saveErrorMessage('Could not restore this routine.', err));
+    }
+  }
+
+  return (
+    <li className="surface-flat flex flex-wrap items-center gap-3 px-4 py-3">
+      <span className="size-5 shrink-0" aria-hidden />
+      <span className="text-muted-foreground flex-1 text-[13px] line-through opacity-60">
+        {routine.name}
+      </span>
+      <button
+        type="button"
+        onClick={(event) => void handleRestore(event.currentTarget)}
+        data-removal-focus="restore"
+        aria-label={`Restore ${routine.name}`}
+        className="text-muted-foreground hover:bg-accent hover:text-foreground h-9 shrink-0 rounded-md px-3 text-xs"
+      >
+        Restore
+      </button>
+      {error ? (
+        <p role="alert" className="text-destructive basis-full text-xs">
+          {error}
+        </p>
+      ) : null}
+    </li>
+  );
 }
 
-function ArchivedSection({ routines }: ArchivedSectionProps) {
+interface ArchivedSectionProps {
+  routines: Routine[];
+  removalFocus: RemovalFocus;
+}
+
+function ArchivedSection({ routines, removalFocus }: ArchivedSectionProps) {
   const [expanded, setExpanded] = useState(false);
 
   if (routines.length === 0) return null;
@@ -337,15 +384,7 @@ function ArchivedSection({ routines }: ArchivedSectionProps) {
       {expanded && (
         <ul className="grid gap-1.5">
           {routines.map((r) => (
-            <li key={r.id} className="surface-flat flex items-center gap-3 px-4 py-3 opacity-50">
-              <span className="size-5 shrink-0" aria-hidden />
-              <span className="text-muted-foreground flex-1 text-[13px] line-through">
-                {r.name}
-              </span>
-              <span className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
-                archived
-              </span>
-            </li>
+            <ArchivedRoutineRow key={r.id} routine={r} removalFocus={removalFocus} />
           ))}
         </ul>
       )}
@@ -434,7 +473,7 @@ export function RoutinesView() {
       )}
 
       {/* Archived */}
-      <ArchivedSection routines={archived} />
+      <ArchivedSection routines={archived} removalFocus={{ remember, forget }} />
     </div>
   );
 }
