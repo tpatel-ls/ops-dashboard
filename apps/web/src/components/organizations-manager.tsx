@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, Building2, Pencil, Plus } from 'lucide-react';
+import { Archive, Building2, ChevronRight, Pencil, Plus } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Organization } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
@@ -11,6 +11,7 @@ import {
   archiveOrganization,
   createOrganization,
   nextOrgColor,
+  restoreOrganization,
   updateOrganization,
 } from '@/lib/organizations';
 import { compareOrganizations } from '@/lib/org-lanes';
@@ -137,8 +138,8 @@ export function OrgRow({
   // The organization as it was when the form opened, or null while it is closed.
   const [opened, setOpened] = useState<Organization | null>(null);
   const renameButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
-  // Archiving takes the lane out of every switcher and nothing in the app
-  // restores it, so ask for a second activation like a delete does.
+  // Archiving takes the lane out of every switcher, so ask for a second
+  // activation like a delete does.
   const [confirmingArchive, setConfirmingArchive] = useState(false);
 
   // The archive used to be fired and forgotten, so a rejected write was an
@@ -231,27 +232,70 @@ export function OrgRow({
   );
 }
 
+function ArchivedOrgRow({ org, removalFocus }: { org: Organization; removalFocus: RemovalFocus }) {
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleRestore(trigger: HTMLButtonElement) {
+    setError(null);
+    // A restored lane leaves this list and takes the focused button with it.
+    removalFocus.remember(trigger);
+    try {
+      await restoreOrganization(org.id);
+    } catch (err) {
+      removalFocus.forget();
+      setError(saveErrorMessage('Could not restore this organization.', err));
+    }
+  }
+
+  return (
+    <div className="surface-flat flex min-w-0 flex-wrap items-center gap-2 px-3 py-2">
+      <span
+        aria-hidden
+        className="size-3 shrink-0 rounded-full opacity-60"
+        style={{ background: org.color }}
+      />
+      <span className="text-muted-foreground min-w-0 flex-1 truncate text-sm">{org.name}</span>
+      <button
+        type="button"
+        onClick={(event) => void handleRestore(event.currentTarget)}
+        data-removal-focus="restore"
+        aria-label={`Restore ${org.name}`}
+        className="text-muted-foreground hover:bg-accent hover:text-foreground h-9 shrink-0 rounded-md px-3 text-xs"
+      >
+        Restore
+      </button>
+      {error ? (
+        <p role="alert" className="text-destructive basis-full text-xs">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Manage org lanes from Settings: add the second org, rename, recolor,
- * archive. Projects/tasks keep their lane when an org is archived; the lane
- * just leaves the switcher.
+ * archive, restore. Projects/tasks keep their lane when an org is archived;
+ * the lane just leaves the switcher.
  */
 export function OrganizationsManager() {
   const [creating, setCreating] = useState(false);
   const addButtonRef = useReturnFocus<HTMLButtonElement>(creating);
+  const [showArchived, setShowArchived] = useState(false);
 
   const data = useLiveQuery(async () => {
     const db = getDb();
     const [orgs, projects] = await Promise.all([db.organizations.toArray(), db.projects.toArray()]);
     const active = orgs.filter((o) => !o.deletedAt && !o.archivedAt).sort(compareOrganizations);
+    const archived = orgs.filter((o) => !o.deletedAt && o.archivedAt).sort(compareOrganizations);
     const counts = new Map<string, number>();
     for (const p of projects) {
       if (p.deletedAt || p.archivedAt || !p.orgId) continue;
       counts.set(p.orgId, (counts.get(p.orgId) ?? 0) + 1);
     }
-    return { active, counts };
+    return { active, archived, counts };
   });
-  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.active);
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data);
 
   return (
     <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
@@ -292,6 +336,27 @@ export function OrganizationsManager() {
           Add organization
         </button>
       )}
+      {data && data.archived.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            aria-expanded={showArchived}
+            className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex h-10 w-fit items-center gap-1.5 rounded-md px-2 text-[11px]"
+          >
+            <ChevronRight
+              className={cn('size-3.5 transition-transform', showArchived && 'rotate-90')}
+              aria-hidden
+            />
+            {data.archived.length} archived
+          </button>
+          {showArchived
+            ? data.archived.map((org) => (
+                <ArchivedOrgRow key={org.id} org={org} removalFocus={{ remember, forget }} />
+              ))
+            : null}
+        </div>
+      ) : null}
     </div>
   );
 }

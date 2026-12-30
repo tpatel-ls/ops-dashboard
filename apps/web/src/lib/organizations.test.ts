@@ -29,7 +29,12 @@ vi.mock('./records', () => ({
   softDeleteRecord: vi.fn(),
 }));
 
-import { createOrganization, nextOrgColor, updateOrganization } from './organizations';
+import {
+  createOrganization,
+  nextOrgColor,
+  restoreOrganization,
+  updateOrganization,
+} from './organizations';
 
 describe('nextOrgColor', () => {
   it('falls back deterministically for malformed record counts', () => {
@@ -157,5 +162,29 @@ describe('updateOrganization', () => {
     await updateOrganization('org-1', { name: '  Acme  ' });
 
     expect(mocks.patchRecord).toHaveBeenCalledWith('organizations', 'org-1', { name: 'Acme' });
+  });
+});
+
+describe('restoreOrganization', () => {
+  const archived = { id: 'org-1', name: 'Acme', archivedAt: '2026-12-01T12:00:00.000Z' };
+
+  beforeEach(() => mocks.patchRecord.mockClear());
+
+  it('clears the archive date', async () => {
+    mocks.toArray.mockResolvedValue([archived]);
+    await restoreOrganization('org-1');
+
+    expect(mocks.patchRecord).toHaveBeenCalledWith('organizations', 'org-1', {
+      archivedAt: undefined,
+    });
+  });
+
+  it('refuses when an active organization has taken the name', async () => {
+    mocks.toArray.mockResolvedValue([archived, { id: 'org-2', name: 'ACME' }]);
+
+    await expect(restoreOrganization('org-1')).rejects.toThrow(
+      'An active organization already has this name.',
+    );
+    expect(mocks.patchRecord).not.toHaveBeenCalled();
   });
 });

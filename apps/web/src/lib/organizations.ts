@@ -121,5 +121,25 @@ async function updateOrganizationName(id: string, fields: Partial<Organization>)
   return patchRecord<Organization>('organizations', id, fields);
 }
 
+/**
+ * Bring an archived organization back. One added under the same name since
+ * then keeps the name: names are unique among active organizations, so the restore is refused.
+ */
+export async function restoreOrganization(id: string) {
+  const organizations = await getDb().organizations.toArray();
+  const existing = organizations.find((organization) => organization.id === id);
+  if (!existing || existing.deletedAt) return null;
+  const name = organizationNameKey(existing.name);
+  const duplicate = organizations.some(
+    (organization) =>
+      organization.id !== id &&
+      !organization.deletedAt &&
+      !organization.archivedAt &&
+      organizationNameKey(organization.name) === name,
+  );
+  if (duplicate) throw new Error('An active organization already has this name.');
+  return patchRecord<Organization>('organizations', id, { archivedAt: undefined });
+}
+
 export const archiveOrganization = (id: string) =>
   patchRecord<Organization>('organizations', id, { archivedAt: new Date().toISOString() });
