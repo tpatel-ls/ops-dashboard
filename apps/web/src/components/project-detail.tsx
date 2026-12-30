@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { Check, CheckSquare, ChevronRight, Layers, ListChecks, Plus, Timer, X } from 'lucide-react';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { getDb, localDay, newId } from '@ops-dashboard/core';
 import type {
   ChecklistItem,
@@ -60,6 +61,50 @@ const STATUS_CLASSES: Record<ProjectStatus, string> = {
   done: 'border-border bg-bg-sunken text-muted-foreground',
   archived: 'border-border bg-bg-sunken text-subtle-foreground',
 };
+
+/**
+ * Removes one entry of a list on a second activation, as the person panel
+ * does for facts: nothing restores a removed entry.
+ */
+function RemoveEntryButton({
+  kind,
+  name,
+  onRemove,
+}: {
+  kind: 'milestone' | 'item';
+  name: string;
+  onRemove: (trigger: HTMLElement) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+
+  function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    onRemove(event.currentTarget);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onBlur={() => setConfirming(false)}
+      data-removal-focus={kind}
+      aria-label={`${confirming ? 'Confirm remove' : 'Remove'} ${kind}: ${name}`}
+      title={confirming ? 'Click again to confirm' : 'Remove'}
+      className={cn(
+        'inline-flex size-6 shrink-0 items-center justify-center rounded transition-opacity',
+        confirming
+          ? 'bg-destructive text-destructive-foreground opacity-100'
+          : 'text-muted-foreground hover:text-destructive opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
+      )}
+    >
+      <X className="size-3.5" aria-hidden />
+    </button>
+  );
+}
 
 // ─── Milestone section ───────────────────────────────────────────────────────
 
@@ -120,8 +165,23 @@ export function MilestonesSection({ project }: { project: Project }) {
     }
   }
 
+  // A removed milestone takes its focused button with it, and focus fell to
+  // the page body, outside the panel's focus trap.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(project.milestones);
+
+  async function removeMilestone(id: string, trigger: HTMLElement) {
+    setToggleError(null);
+    remember(trigger);
+    try {
+      await updateProject(project.id, { milestones: milestones.filter((m) => m.id !== id) });
+    } catch (err) {
+      forget();
+      setToggleError(saveErrorMessage('Could not remove this milestone.', err));
+    }
+  }
+
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Layers className="text-muted-foreground size-3.5" aria-hidden />
@@ -227,7 +287,7 @@ export function MilestonesSection({ project }: { project: Project }) {
       ) : (
         <ul className="flex flex-col gap-1">
           {milestones.map((m) => (
-            <li key={m.id} className="flex items-center gap-2">
+            <li key={m.id} className="group flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => void toggleMilestone(m.id)}
@@ -256,6 +316,11 @@ export function MilestonesSection({ project }: { project: Project }) {
                   {taskDateLabel(m.dueAt, today, m.done)}
                 </time>
               ) : null}
+              <RemoveEntryButton
+                kind="milestone"
+                name={m.title}
+                onRemove={(trigger) => void removeMilestone(m.id, trigger)}
+              />
             </li>
           ))}
         </ul>
