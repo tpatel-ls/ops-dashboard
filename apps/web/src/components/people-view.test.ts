@@ -40,6 +40,14 @@ describe('CreatePersonForm', () => {
 });
 
 describe('PeopleView', () => {
+  it('does not report a failed search while the first person is being added', () => {
+    render(createElement(PeopleView));
+    fireEvent.click(screen.getByRole('button', { name: 'Add your first person' }));
+
+    expect(screen.getByRole('textbox', { name: 'Person name' })).toBeTruthy();
+    expect(screen.queryByText(/No people match/)).toBeNull();
+  });
+
   it('names each card once, not again through its avatar', () => {
     people = [
       { id: 'p1', name: 'Ada Lovelace', facts: [], interactions: [] },
