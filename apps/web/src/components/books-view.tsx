@@ -246,10 +246,8 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // The reading timeline is checked on save: a book marked finished straight
-  // from "want to read" has no start date, so moving it back to reading starts
-  // it after it finished and is rejected. The select then snapped back with
-  // nothing said and the rejection unhandled.
+  // A rejected write used to escape unhandled, and the control snapped back
+  // with nothing said.
   async function save(patch: Partial<Book>) {
     setError(null);
     try {
@@ -274,6 +272,13 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
     }
     if (status === 'finished' && !book.finishedAt) {
       patch.finishedAt = new Date().toISOString();
+    }
+    // A book being read again, or put back on the list, is not finished. The
+    // old date stayed on it, so finishing it a second time kept the first
+    // date, and a book marked finished with no start date could not go back
+    // to reading at all: it would have started after it finished.
+    if ((status === 'reading' || status === 'want') && book.finishedAt) {
+      patch.finishedAt = undefined;
     }
     await save(patch);
   }
