@@ -241,6 +241,14 @@ async function updateRoutineSchedule(id: string, fields: Partial<Routine>) {
 export const archiveRoutine = (id: string) =>
   patchRecord<Routine>('routines', id, { archivedAt: new Date().toISOString() });
 
+/**
+ * Put an archived routine back in use. Its checks were never removed, so its
+ * history comes back with it. The explicit undefined is sent as null, which
+ * clears the archive date on other devices too.
+ */
+export const restoreRoutine = (id: string) =>
+  patchRecord<Routine>('routines', id, { archivedAt: undefined });
+
 export const deleteRoutine = (id: string) => softDeleteRecord<Routine>('routines', id);
 
 /**
