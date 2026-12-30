@@ -292,30 +292,34 @@ export function PeopleView() {
               />
             ))}
           </div>
-        ) : data.peopleWithDomains.length === 0 && !creating ? (
-          /* Empty state */
-          <div className="surface flex h-72 flex-col items-center justify-center gap-3 text-center">
-            <div className="bg-primary-soft flex size-12 items-center justify-center rounded-full">
-              <Users className="text-primary size-5" aria-hidden />
-            </div>
-            <div>
-              <div className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
-                People
+        ) : data.peopleWithDomains.length === 0 ? (
+          // With the form open there is nothing to add here. This fell through
+          // to the search message, which read: No people match "".
+          creating ? null : (
+            /* Empty state */
+            <div className="surface flex h-72 flex-col items-center justify-center gap-3 text-center">
+              <div className="bg-primary-soft flex size-12 items-center justify-center rounded-full">
+                <Users className="text-primary size-5" aria-hidden />
               </div>
-              <h2 className="mt-1 text-xl font-semibold tracking-tight">A clean slate.</h2>
-              <p className="text-muted-foreground mt-1 max-w-xs text-sm">
-                Add the people who matter - store facts and log interactions so nothing slips
-                through the cracks.
-              </p>
+              <div>
+                <div className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
+                  People
+                </div>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">A clean slate.</h2>
+                <p className="text-muted-foreground mt-1 max-w-xs text-sm">
+                  Add the people who matter - store facts and log interactions so nothing slips
+                  through the cracks.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium hover:opacity-90"
+              >
+                <Plus className="size-3.5" /> Add your first person
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-medium hover:opacity-90"
-            >
-              <Plus className="size-3.5" /> Add your first person
-            </button>
-          </div>
+          )
         ) : visiblePeople.length === 0 ? (
           <div className="text-muted-foreground flex min-h-36 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm">
             No people match &quot;{query.trim()}&quot;.
