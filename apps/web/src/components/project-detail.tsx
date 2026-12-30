@@ -401,8 +401,33 @@ export function ChecklistsSection({ project }: { project: Project }) {
     }
   }
 
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(project.checklists);
+
+  async function saveRemoval(updated: NamedChecklist[], trigger: HTMLElement, failure: string) {
+    setError(null);
+    remember(trigger);
+    try {
+      await updateProject(project.id, { checklists: updated });
+    } catch (err) {
+      forget();
+      setError(saveErrorMessage(failure, err));
+    }
+  }
+
+  function removeItem(listId: string, itemId: string, trigger: HTMLElement) {
+    const updated = checklists.map((cl) =>
+      cl.id === listId ? { ...cl, items: cl.items.filter((it) => it.id !== itemId) } : cl,
+    );
+    void saveRemoval(updated, trigger, 'Could not remove this item.');
+  }
+
+  function removeList(listId: string, trigger: HTMLElement) {
+    const updated = checklists.filter((cl) => cl.id !== listId);
+    void saveRemoval(updated, trigger, 'Could not remove this checklist.');
+  }
+
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ListChecks className="text-muted-foreground size-3.5" aria-hidden />
@@ -478,6 +503,8 @@ export function ChecklistsSection({ project }: { project: Project }) {
               onToggleExpand={() => setExpandedList(expandedList === cl.id ? null : cl.id)}
               onToggleItem={(itemId) => void toggleItem(cl.id, itemId)}
               onAddItem={(text) => addItem(cl.id, text)}
+              onRemoveItem={(itemId, trigger) => removeItem(cl.id, itemId, trigger)}
+              onRemove={(trigger) => removeList(cl.id, trigger)}
             />
           ))}
         </div>
@@ -492,13 +519,18 @@ function ChecklistGroup({
   onToggleExpand,
   onToggleItem,
   onAddItem,
+  onRemoveItem,
+  onRemove,
 }: {
   checklist: NamedChecklist;
   expanded: boolean;
   onToggleExpand: () => void;
   onToggleItem: (id: string) => void;
   onAddItem: (text: string) => Promise<boolean>;
+  onRemoveItem: (id: string, trigger: HTMLElement) => void;
+  onRemove: (trigger: HTMLElement) => void;
 }) {
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [addingItem, setAddingItem] = useState(false);
   const addItemButtonRef = useReturnFocus<HTMLButtonElement>(addingItem);
   const [itemText, setItemText] = useState('');
@@ -550,7 +582,7 @@ function ChecklistGroup({
               <li className="text-subtle-foreground py-1 text-xs">Empty checklist.</li>
             ) : (
               checklist.items.map((it) => (
-                <li key={it.id} className="flex items-center gap-2">
+                <li key={it.id} className="group flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onToggleItem(it.id)}
@@ -572,6 +604,11 @@ function ChecklistGroup({
                   >
                     {it.text}
                   </span>
+                  <RemoveEntryButton
+                    kind="item"
+                    name={it.text}
+                    onRemove={(trigger) => onRemoveItem(it.id, trigger)}
+                  />
                 </li>
               ))
             )}
@@ -617,6 +654,31 @@ function ChecklistGroup({
               <Plus className="size-3" /> Add item
             </button>
           )}
+          {/* Here rather than on the header, so it is only offered once the
+              items it would take with it are on screen. */}
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={(event) => {
+                if (!confirmingRemove) {
+                  setConfirmingRemove(true);
+                  return;
+                }
+                setConfirmingRemove(false);
+                onRemove(event.currentTarget);
+              }}
+              onBlur={() => setConfirmingRemove(false)}
+              data-removal-focus="checklist"
+              className={cn(
+                'rounded-md px-2 py-1 text-[11px] transition-colors',
+                confirmingRemove
+                  ? 'bg-destructive text-destructive-foreground'
+                  : 'text-muted-foreground hover:text-destructive',
+              )}
+            >
+              {confirmingRemove ? 'Confirm remove checklist' : 'Remove checklist'}
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

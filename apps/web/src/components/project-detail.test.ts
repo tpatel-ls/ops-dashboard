@@ -778,3 +778,65 @@ describe('MilestonesSection remove', () => {
     }
   });
 });
+
+describe('ChecklistsSection remove', () => {
+  const venue = { id: 'a', text: 'Book venue', done: false };
+  const invites = { id: 'b', text: 'Send invites', done: true };
+  const prep = { id: 'cl-1', name: 'Prep', items: [venue, invites] };
+  const other = { id: 'cl-2', name: 'Travel', items: [] };
+  const withLists = (checklists: unknown[]) =>
+    ({ id: 'p-1', name: 'Launch', status: 'active', checklists }) as unknown as Project;
+
+  it('removes an item, then a whole checklist, each on a second activation', async () => {
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null);
+    try {
+      const { rerender } = render(
+        createElement(ChecklistsSection, { project: withLists([prep, other]) }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+      const item = screen.getByRole('button', { name: 'Remove item: Book venue' });
+      item.focus();
+      fireEvent.click(item);
+      expect(updateProject).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(item));
+      const shorter = { ...prep, items: [invites] };
+      expect(updateProject).toHaveBeenLastCalledWith('p-1', { checklists: [shorter, other] });
+      rerender(createElement(ChecklistsSection, { project: withLists([shorter, other]) }));
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Remove item: Send invites' }),
+      );
+
+      const list = screen.getByRole('button', { name: 'Remove checklist' });
+      list.focus();
+      fireEvent.click(list);
+      expect(updateProject).toHaveBeenCalledTimes(1);
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm remove checklist' })),
+      );
+      expect(updateProject).toHaveBeenLastCalledWith('p-1', { checklists: [other] });
+      rerender(createElement(ChecklistsSection, { project: withLists([other]) }));
+      expect(document.activeElement).not.toBe(document.body);
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+
+  it('reports a removal that fails', async () => {
+    const updateProject = vi
+      .spyOn(projectsLib, 'updateProject')
+      .mockRejectedValue(new Error('Database closed'));
+    try {
+      render(createElement(ChecklistsSection, { project: withLists([prep]) }));
+      fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+      const item = screen.getByRole('button', { name: 'Remove item: Book venue' });
+      fireEvent.click(item);
+      fireEvent.click(item);
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Could not remove this item. Database closed',
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+});
