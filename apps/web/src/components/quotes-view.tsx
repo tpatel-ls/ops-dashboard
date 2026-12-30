@@ -6,7 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { ChevronDown, ChevronUp, MessageSquarePlus, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
-import type { Quote, QuoteSourceType } from '@ops-dashboard/core';
+import type { Book, Quote, QuoteSourceType } from '@ops-dashboard/core';
 import {
   compareQuoteRecency,
   createQuote,
@@ -18,6 +18,7 @@ import {
 } from '@/lib/quotes';
 import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
+import { compareText } from '@/lib/compare-text';
 import { excerpt } from '@/lib/excerpt';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
@@ -38,19 +39,31 @@ const SOURCE_TYPES: QuoteSourceType[] = ['book', 'article', 'podcast', 'conversa
 /* ─── Create Form ──────────────────────────────────────────────── */
 
 interface QuoteFormProps {
+  /** Books a quote can be filed under, so it shows among that book's highlights. */
+  books?: Book[];
   onSaved: () => void;
   onCancel: () => void;
 }
 
-export function QuoteForm({ onSaved, onCancel }: QuoteFormProps) {
+export function QuoteForm({ books = [], onSaved, onCancel }: QuoteFormProps) {
   const titleId = useId();
   const [text, setText] = useState('');
   const [author, setAuthor] = useState('');
   const [source, setSource] = useState('');
   const [sourceType, setSourceType] = useState<QuoteSourceType | ''>('');
+  const [bookId, setBookId] = useState('');
   const [tagsRaw, setTagsRaw] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function chooseBook(id: string) {
+    setBookId(id);
+    const book = books.find((candidate) => candidate.id === id);
+    if (!book) return;
+    // Fill in what the book already says, but never over something typed.
+    if (!source.trim()) setSource(book.title);
+    if (!author.trim() && book.author) setAuthor(book.author);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,6 +77,8 @@ export function QuoteForm({ onSaved, onCancel }: QuoteFormProps) {
         ...(author.trim() ? { author: author.trim() } : {}),
         ...(source.trim() ? { source: source.trim() } : {}),
         ...(sourceType ? { sourceType } : {}),
+        // The picker is only on screen for a book quote.
+        ...(sourceType === 'book' && bookId ? { bookId } : {}),
         tags,
       });
       onSaved();
@@ -133,6 +148,21 @@ export function QuoteForm({ onSaved, onCancel }: QuoteFormProps) {
           onChange={(e) => setTagsRaw(e.target.value)}
         />
       </div>
+      {sourceType === 'book' && books.length > 0 ? (
+        <select
+          className="input"
+          aria-label="Quote book"
+          value={bookId}
+          onChange={(e) => chooseBook(e.target.value)}
+        >
+          <option value="">Not from a book on my list</option>
+          {books.map((book) => (
+            <option key={book.id} value={book.id}>
+              {book.title}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {error ? (
         <p role="alert" className="text-destructive text-xs">
           {error}
@@ -500,6 +530,11 @@ export function QuotesView() {
         return compareQuoteRecency(a, b);
       });
   });
+  const books = useLiveQuery(async () =>
+    (await getDb().books.toArray())
+      .filter((book) => !book.deletedAt)
+      .sort((a, b) => compareText(a.title, b.title)),
+  );
   const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(quotes);
 
   if (quotes === undefined) {
@@ -514,7 +549,11 @@ export function QuotesView() {
     <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
       {/* Add button / form */}
       {formOpen ? (
-        <QuoteForm onSaved={() => setFormOpen(false)} onCancel={() => setFormOpen(false)} />
+        <QuoteForm
+          books={books}
+          onSaved={() => setFormOpen(false)}
+          onCancel={() => setFormOpen(false)}
+        />
       ) : (
         <button
           type="button"

@@ -29,7 +29,10 @@ vi.mock('dexie-react-hooks', async () => {
 });
 vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
-  getDb: () => ({ quotes: { toArray: async () => quotes } }),
+  getDb: () => ({
+    quotes: { toArray: async () => quotes },
+    books: { toArray: async () => [] },
+  }),
 }));
 const { deleteQuote, updateQuote } = vi.hoisted(() => ({
   deleteQuote: vi.fn(),
