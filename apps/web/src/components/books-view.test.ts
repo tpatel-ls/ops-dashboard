@@ -30,11 +30,12 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   }),
 }));
 
-const deleteBook = vi.hoisted(() => vi.fn());
+const { deleteBook, updateBook } = vi.hoisted(() => ({ deleteBook: vi.fn(), updateBook: vi.fn() }));
 vi.mock('@/lib/books', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/books')>();
   deleteBook.mockImplementation(actual.deleteBook);
-  return { ...actual, deleteBook };
+  updateBook.mockImplementation(actual.updateBook);
+  return { ...actual, deleteBook, updateBook };
 });
 
 const { BookCard, BookForm, BooksView } = await import('./books-view');
@@ -62,17 +63,9 @@ describe('BookForm', () => {
 });
 
 describe('BookCard', () => {
-  it('reports a status change the reading timeline rejects', async () => {
-    // Finished straight from "want to read", so there is a finish date and no
-    // start date. Reading now would start it after it finished.
-    const book = {
-      id: 'b-1',
-      title: 'Dune',
-      status: 'finished',
-      finishedAt: '2026-01-05T12:00:00.000Z',
-      tags: [],
-    } as unknown as Book;
-    liveBooks = [book];
+  it('reports a status change that fails to save', async () => {
+    const book = { id: 'b-1', title: 'Dune', status: 'want', tags: [] } as unknown as Book;
+    updateBook.mockRejectedValueOnce(new Error('Database closed'));
     render(createElement(BookCard, { book, quotes: [] }));
 
     fireEvent.change(screen.getByLabelText('Reading status: Dune'), {
@@ -80,8 +73,36 @@ describe('BookCard', () => {
     });
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Could not save this change. Book finish date must not precede its start date.',
+      'Could not save this change. Database closed',
     );
+  });
+
+  it('clears the finish date of a book that goes back to being read', () => {
+    updateBook.mockResolvedValue(null);
+    const book = {
+      id: 'b-1',
+      title: 'Dune',
+      status: 'finished',
+      finishedAt: '2026-01-05T12:00:00.000Z',
+      tags: [],
+    } as unknown as Book;
+    render(createElement(BookCard, { book, quotes: [] }));
+    const status = screen.getByLabelText('Reading status: Dune');
+
+    // The start date is new, so the old finish date would have come before it
+    // and the save would have been refused.
+    fireEvent.change(status, { target: { value: 'reading' } });
+    const reading = updateBook.mock.lastCall![1] as Partial<Book>;
+    expect(reading).toMatchObject({ status: 'reading', startedAt: expect.any(String) });
+    expect(Object.hasOwn(reading, 'finishedAt')).toBe(true);
+    expect(reading.finishedAt).toBeUndefined();
+
+    fireEvent.change(status, { target: { value: 'want' } });
+    expect(updateBook.mock.lastCall).toEqual(['b-1', { status: 'want', finishedAt: undefined }]);
+
+    // Giving up on a book says nothing about when it was finished before.
+    fireEvent.change(status, { target: { value: 'abandoned' } });
+    expect(updateBook.mock.lastCall).toEqual(['b-1', { status: 'abandoned' }]);
   });
 
   it('shows a status this build does not know as the group it is filed under', () => {
