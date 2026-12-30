@@ -41,16 +41,23 @@ function FactsSection({ person }: { person: Person }) {
   // to the page body, outside the panel's focus trap.
   const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(person.facts);
 
+  // Enter calls this directly, so a second press while the first save was in
+  // flight added the fact twice.
+  const savingFact = useRef(false);
+
   async function addFact() {
     const l = label.trim();
     const v = value.trim();
-    if (!l || !v) return;
+    if (!l || !v || savingFact.current) return;
+    savingFact.current = true;
     setError(null);
     try {
       await updatePerson(person.id, { facts: [...facts, makeFact(l, v)] });
     } catch (err) {
       setError(saveErrorMessage('Could not save this fact. Your draft is still here.', err));
       return;
+    } finally {
+      savingFact.current = false;
     }
     setLabel('');
     setValue('');
@@ -244,9 +251,13 @@ function InteractionsSection({ person }: { person: Person }) {
 
   const sorted = [...interactions].sort(compareInteractionRecency);
 
+  // As for a fact, a second click must not log the interaction twice.
+  const savingInteraction = useRef(false);
+
   async function addInteraction() {
     const n = note.trim();
-    if (!n) return;
+    if (!n || savingInteraction.current) return;
+    savingInteraction.current = true;
     setError(null);
     try {
       await updatePerson(person.id, {
@@ -255,6 +266,8 @@ function InteractionsSection({ person }: { person: Person }) {
     } catch (err) {
       setError(saveErrorMessage('Could not log this interaction. Your draft is still here.', err));
       return;
+    } finally {
+      savingInteraction.current = false;
     }
     setNote('');
     setDate('');
