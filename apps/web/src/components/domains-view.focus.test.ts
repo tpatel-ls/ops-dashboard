@@ -41,10 +41,14 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     },
   }),
 }));
-const { archiveDomain } = vi.hoisted(() => ({ archiveDomain: vi.fn() }));
+const { archiveDomain, restoreDomain } = vi.hoisted(() => ({
+  archiveDomain: vi.fn(),
+  restoreDomain: vi.fn(),
+}));
 vi.mock('@/lib/domains', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/domains')>()),
   archiveDomain,
+  restoreDomain,
 }));
 
 const { DomainsView } = await import('./domains-view');
@@ -54,6 +58,7 @@ afterEach(() => {
   domains = [];
   tableReads = 0;
   archiveDomain.mockReset();
+  restoreDomain.mockReset();
 });
 
 const domain = (id: string, name: string, order: number) =>
@@ -123,5 +128,39 @@ describe('DomainsView counts', () => {
 
     expect(tableReads).toBe(1);
     expect(screen.getAllByText('0 open tasks')).toHaveLength(3);
+  });
+});
+
+describe('DomainsView restore', () => {
+  it('brings an archived domain back and moves focus to the next one', async () => {
+    domains = [
+      { ...domain('d-1', 'Health', 0), archivedAt: '2026-12-01T12:00:00.000Z' },
+      { ...domain('d-2', 'Work', 1), archivedAt: '2026-12-01T12:00:00.000Z' },
+    ];
+    restoreDomain.mockImplementation(async (id: string) => {
+      domains = domains.map((row) => (row.id === id ? { ...row, archivedAt: undefined } : row));
+    });
+    render(createElement(DomainsView));
+    fireEvent.click(await screen.findByRole('button', { name: /archived$/ }));
+
+    const restore = screen.getByRole('button', { name: 'Restore Health' });
+    restore.focus();
+    await act(async () => fireEvent.click(restore));
+    await act(async () => refresh());
+
+    expect(screen.getByRole('button', { name: 'Archive Health' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore Work' }));
+  });
+
+  it('reports a restore that fails', async () => {
+    domains = [{ ...domain('d-1', 'Health', 0), archivedAt: '2026-12-01T12:00:00.000Z' }];
+    restoreDomain.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(DomainsView));
+    fireEvent.click(await screen.findByRole('button', { name: /archived$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Health' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not restore this domain. Database closed',
+    );
   });
 });
