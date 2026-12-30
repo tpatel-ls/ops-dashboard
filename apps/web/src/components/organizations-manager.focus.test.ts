@@ -34,10 +34,14 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
     projects: { toArray: async () => [] },
   }),
 }));
-const { archiveOrganization } = vi.hoisted(() => ({ archiveOrganization: vi.fn() }));
+const { archiveOrganization, restoreOrganization } = vi.hoisted(() => ({
+  archiveOrganization: vi.fn(),
+  restoreOrganization: vi.fn(),
+}));
 vi.mock('@/lib/organizations', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/organizations')>()),
   archiveOrganization,
+  restoreOrganization,
 }));
 
 const { OrganizationsManager } = await import('./organizations-manager');
@@ -46,6 +50,7 @@ afterEach(() => {
   cleanup();
   organizations = [];
   archiveOrganization.mockReset();
+  restoreOrganization.mockReset();
 });
 
 const org = (id: string, name: string, sortOrder: number) =>
@@ -102,5 +107,41 @@ describe('OrganizationsManager focus after an organization is archived', () => {
     await confirmArchive('Acme');
 
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Archive Acme' }));
+  });
+});
+
+describe('OrganizationsManager restore', () => {
+  it('brings an archived organization back and moves focus to the next one', async () => {
+    organizations = [
+      { ...org('o-1', 'Acme', 0), archivedAt: '2026-12-01T12:00:00.000Z' },
+      { ...org('o-2', 'Globex', 1), archivedAt: '2026-12-01T12:00:00.000Z' },
+    ];
+    restoreOrganization.mockImplementation(async (id: string) => {
+      organizations = organizations.map((row) =>
+        row.id === id ? { ...row, archivedAt: undefined } : row,
+      );
+    });
+    render(createElement(OrganizationsManager));
+    fireEvent.click(await screen.findByRole('button', { name: /archived$/ }));
+
+    const restore = screen.getByRole('button', { name: 'Restore Acme' });
+    restore.focus();
+    await act(async () => fireEvent.click(restore));
+    await act(async () => refresh());
+
+    expect(screen.getByRole('button', { name: 'Archive Acme' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore Globex' }));
+  });
+
+  it('reports a restore that fails', async () => {
+    organizations = [{ ...org('o-1', 'Acme', 0), archivedAt: '2026-12-01T12:00:00.000Z' }];
+    restoreOrganization.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(OrganizationsManager));
+    fireEvent.click(await screen.findByRole('button', { name: /archived$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Acme' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not restore this organization. Database closed',
+    );
   });
 });
