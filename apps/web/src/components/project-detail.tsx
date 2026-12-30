@@ -75,9 +75,14 @@ export function MilestonesSection({ project }: { project: Project }) {
   const done = milestones.filter((m) => m.done).length;
   const pct = milestones.length > 0 ? Math.round((done / milestones.length) * 100) : 0;
 
+  // Enter calls this directly, so a second press while the first save was in
+  // flight added the milestone twice.
+  const addingMilestone = useRef(false);
+
   async function addMilestone() {
     const title = newTitle.trim();
-    if (!title) return;
+    if (!title || addingMilestone.current) return;
+    addingMilestone.current = true;
     const milestone: Milestone = {
       id: newId(),
       title,
@@ -92,6 +97,8 @@ export function MilestonesSection({ project }: { project: Project }) {
     } catch (err) {
       setError(saveErrorMessage('Could not add this milestone. Your draft is still here.', err));
       return;
+    } finally {
+      addingMilestone.current = false;
     }
     setNewTitle('');
     setNewDue('');
@@ -273,9 +280,13 @@ export function ChecklistsSection({ project }: { project: Project }) {
 
   const checklists = safeProjectChecklists(project.checklists);
 
+  // As for a milestone, a second Enter must not add the checklist twice.
+  const savingList = useRef(false);
+
   async function addList() {
     const name = newListName.trim();
-    if (!name) return;
+    if (!name || savingList.current) return;
+    savingList.current = true;
     const list: NamedChecklist = { id: newId(), name, items: [] };
     setError(null);
     try {
@@ -283,6 +294,8 @@ export function ChecklistsSection({ project }: { project: Project }) {
     } catch (err) {
       setError(saveErrorMessage('Could not add this checklist. Your draft is still here.', err));
       return;
+    } finally {
+      savingList.current = false;
     }
     setNewListName('');
     setAddingList(false);
@@ -428,8 +441,15 @@ function ChecklistGroup({
 
   // Close the field only once the item is saved, so a rejected one (over the
   // 500 character limit) stays put instead of being discarded.
+  // A second Enter while that save is in flight must not add the item twice.
+  const savingItem = useRef(false);
+
   async function addItem() {
-    if (!(await onAddItem(itemText.trim()))) return;
+    if (savingItem.current) return;
+    savingItem.current = true;
+    const saved = await onAddItem(itemText.trim());
+    savingItem.current = false;
+    if (!saved) return;
     setItemText('');
     setAddingItem(false);
   }

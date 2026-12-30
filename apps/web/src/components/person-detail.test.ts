@@ -414,3 +414,33 @@ describe('PersonDetail delete confirmation focus', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete person' }));
   });
 });
+
+describe('PersonDetail repeated submits', () => {
+  it('save one fact and one interaction while the first save is in flight', async () => {
+    let settle = () => {};
+    const updatePerson = vi
+      .spyOn(peopleLib, 'updatePerson')
+      .mockImplementation(() => new Promise((resolve) => (settle = () => resolve(null))));
+    try {
+      renderDetail();
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      fireEvent.change(screen.getByLabelText('Fact label'), { target: { value: 'Birthday' } });
+      const value = screen.getByLabelText('Fact value');
+      fireEvent.change(value, { target: { value: 'March 15' } });
+      fireEvent.keyDown(value, { key: 'Enter' });
+      fireEvent.keyDown(value, { key: 'Enter' });
+      expect(updatePerson).toHaveBeenCalledTimes(1);
+      await act(async () => settle());
+
+      fireEvent.click(screen.getByRole('button', { name: 'Log' }));
+      fireEvent.change(screen.getByLabelText('Interaction notes'), { target: { value: 'Tea' } });
+      const log = screen.getByRole('button', { name: 'Log interaction' });
+      fireEvent.click(log);
+      fireEvent.click(log);
+      expect(updatePerson).toHaveBeenCalledTimes(2);
+      await act(async () => settle());
+    } finally {
+      updatePerson.mockRestore();
+    }
+  });
+});

@@ -690,3 +690,44 @@ describe('project panel toggle failures', () => {
     }
   });
 });
+
+describe('project panel add forms', () => {
+  it('add one entry when Enter is pressed twice before the save settles', async () => {
+    let settle = () => {};
+    const updateProject = vi
+      .spyOn(projectsLib, 'updateProject')
+      .mockImplementation(() => new Promise((resolve) => (settle = () => resolve(null))));
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      milestones: [],
+      checklists: [{ id: 'cl-1', name: 'Prep', items: [] }],
+    } as unknown as Project;
+    const enterTwice = async (label: string) => {
+      const field = screen.getByLabelText(label);
+      fireEvent.change(field, { target: { value: 'Beta' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(updateProject).toHaveBeenCalledTimes(1);
+      await act(async () => settle());
+      expect(screen.queryByLabelText(label)).toBeNull();
+      updateProject.mockClear();
+    };
+    try {
+      render(createElement(MilestonesSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add milestone' }));
+      await enterTwice('Milestone title');
+      cleanup();
+
+      render(createElement(ChecklistsSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      await enterTwice('New item for Prep');
+      fireEvent.click(screen.getByRole('button', { name: 'Add checklist' }));
+      await enterTwice('Checklist name');
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+});
