@@ -211,6 +211,19 @@ describe('QuoteCard failures', () => {
   });
 });
 
+describe('QuoteCard favourite button', () => {
+  it('reports that a quote never marked as a favourite is not pressed', () => {
+    const quote = { id: 'q-1', text: 'Keep going.', tags: [], thoughts: [] } as unknown as Quote;
+    render(createElement(QuoteCard, { quote }));
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Favourite quote: Keep going.' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+});
+
 describe('QuoteCard text', () => {
   it('keeps the line breaks of a quote written on several lines', () => {
     const text = 'Two roads diverged\nin a yellow wood';

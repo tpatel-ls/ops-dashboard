@@ -439,7 +439,9 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
             type="button"
             onClick={handleFavorite}
             title={quote.favorite ? 'Unfavorite' : 'Favorite'}
-            aria-pressed={quote.favorite}
+            // A new quote has no favorite value, and an undefined one left the
+            // state off, so this did not read as a toggle until it was used.
+            aria-pressed={Boolean(quote.favorite)}
             aria-label={`Favourite quote: ${quoteName}`}
             className={cn(
               'inline-flex size-7 items-center justify-center rounded-md transition-colors',
