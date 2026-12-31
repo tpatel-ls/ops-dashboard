@@ -19,7 +19,7 @@ vi.mock('./records', () => ({
 }));
 
 import { deleteBook } from './books';
-import { deleteCapture } from './captures';
+import { deleteCapture, restoreCapture } from './captures';
 import { deleteContent } from './content';
 import { archiveDomain } from './domains';
 import { deleteFoodLog } from './food-logs';
@@ -69,5 +69,15 @@ describe('archive delegations', () => {
     expect(Date.parse((patch as { archivedAt: string }).archivedAt)).toBeTypeOf('number');
     expect(Number.isFinite(Date.parse((patch as { archivedAt: string }).archivedAt))).toBe(true);
     expect(records.softDeleteRecord).not.toHaveBeenCalled();
+  });
+});
+
+describe('capture restore', () => {
+  it('returns the capture to pending and drops a route that may be deleted', async () => {
+    await restoreCapture('record-1');
+    const [table, id, patch] = records.patchRecord.mock.calls[0]!;
+    expect([table, id]).toEqual(['captures', 'record-1']);
+    expect(Object.keys(patch as object)).toEqual(['status', 'routedTo']);
+    expect(patch).toEqual({ status: 'pending', routedTo: undefined });
   });
 });

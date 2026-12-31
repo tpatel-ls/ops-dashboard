@@ -11,12 +11,18 @@ import {
   Repeat,
   StickyNote,
   Trash2,
+  Undo2,
   Utensils,
   X,
 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Capture, CaptureKind } from '@ops-dashboard/core';
-import { compareCaptureRecency, dismissCapture, deleteCapture } from '@/lib/captures';
+import {
+  compareCaptureRecency,
+  dismissCapture,
+  deleteCapture,
+  restoreCapture,
+} from '@/lib/captures';
 import { ExpandableText } from '@/components/expandable-text';
 import { ViewShell } from '@/components/view-shell';
 import { cn } from '@ops-dashboard/ui';
@@ -213,7 +219,24 @@ function CaptureRow({
           >
             <X className="size-4" aria-hidden />
           </button>
-        ) : null}
+        ) : (
+          <button
+            type="button"
+            title="Move back to pending"
+            aria-label={`Move capture back to pending: ${captureLabel}`}
+            data-removal-focus="restore"
+            onClick={(event) =>
+              void run(
+                event.currentTarget,
+                () => restoreCapture(cap.id),
+                'Could not move this capture back to pending.',
+              )
+            }
+            className="text-subtle-foreground hover:bg-bg-sunken hover:text-foreground flex size-10 items-center justify-center rounded-md sm:size-8"
+          >
+            <Undo2 className="size-4" aria-hidden />
+          </button>
+        )}
         <button
           type="button"
           title={confirmingDelete ? 'Click again to confirm' : 'Delete'}
