@@ -4,7 +4,15 @@ import { useId, useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
-import { ChevronDown, ChevronUp, MessageSquarePlus, Plus, Star, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Book, Quote, QuoteSourceType } from '@ops-dashboard/core';
 import {
@@ -20,6 +28,7 @@ import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { compareText } from '@/lib/compare-text';
 import { excerpt } from '@/lib/excerpt';
+import { knownValue } from '@/lib/known-value';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
 import { LoadingStatus } from '@/components/loading-status';
@@ -39,20 +48,32 @@ const SOURCE_TYPES: QuoteSourceType[] = ['book', 'article', 'podcast', 'conversa
 /* ─── Create Form ──────────────────────────────────────────────── */
 
 interface QuoteFormProps {
+  /** The quote to edit. Without one the form creates a quote. */
+  quote?: Quote;
   /** Books a quote can be filed under, so it shows among that book's highlights. */
   books?: Book[];
   onSaved: () => void;
   onCancel: () => void;
 }
 
-export function QuoteForm({ books = [], onSaved, onCancel }: QuoteFormProps) {
+export function QuoteForm({ quote, books = [], onSaved, onCancel }: QuoteFormProps) {
   const titleId = useId();
-  const [text, setText] = useState('');
-  const [author, setAuthor] = useState('');
-  const [source, setSource] = useState('');
-  const [sourceType, setSourceType] = useState<QuoteSourceType | ''>('');
-  const [bookId, setBookId] = useState('');
-  const [tagsRaw, setTagsRaw] = useState('');
+  // The fields as they were when the form opened, to tell what was edited here
+  // from what changed on another device in the meantime.
+  const [opened] = useState({
+    text: quote?.text ?? '',
+    author: quote?.author ?? '',
+    source: quote?.source ?? '',
+    sourceType: knownValue<QuoteSourceType | ''>(quote?.sourceType, SOURCE_TYPES, ''),
+    bookId: quote?.bookId ?? '',
+    tagsRaw: safeQuoteTags(quote?.tags).join(', '),
+  });
+  const [text, setText] = useState(opened.text);
+  const [author, setAuthor] = useState(opened.author);
+  const [source, setSource] = useState(opened.source);
+  const [sourceType, setSourceType] = useState(opened.sourceType);
+  const [bookId, setBookId] = useState(opened.bookId);
+  const [tagsRaw, setTagsRaw] = useState(opened.tagsRaw);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,15 +93,30 @@ export function QuoteForm({ books = [], onSaved, onCancel }: QuoteFormProps) {
     setError(null);
     try {
       const tags = parseTagInput(tagsRaw);
-      await createQuote({
-        text: text.trim(),
-        ...(author.trim() ? { author: author.trim() } : {}),
-        ...(source.trim() ? { source: source.trim() } : {}),
-        ...(sourceType ? { sourceType } : {}),
-        // The picker is only on screen for a book quote.
-        ...(sourceType === 'book' && bookId ? { bookId } : {}),
-        tags,
-      });
+      // The picker is only on screen for a book quote.
+      const chosenBookId = sourceType === 'book' && bookId ? bookId : undefined;
+      if (quote) {
+        await updateQuote(quote.id, {
+          ...(text !== opened.text ? { text: text.trim() } : {}),
+          ...(author !== opened.author ? { author: author.trim() || undefined } : {}),
+          ...(source !== opened.source ? { source: source.trim() || undefined } : {}),
+          ...(sourceType !== opened.sourceType ? { sourceType: sourceType || undefined } : {}),
+          // A quote that is no longer from a book leaves that book's highlights.
+          ...(sourceType !== opened.sourceType || bookId !== opened.bookId
+            ? { bookId: chosenBookId }
+            : {}),
+          ...(tagsRaw !== opened.tagsRaw ? { tags } : {}),
+        });
+      } else {
+        await createQuote({
+          text: text.trim(),
+          ...(author.trim() ? { author: author.trim() } : {}),
+          ...(source.trim() ? { source: source.trim() } : {}),
+          ...(sourceType ? { sourceType } : {}),
+          ...(chosenBookId ? { bookId: chosenBookId } : {}),
+          tags,
+        });
+      }
       onSaved();
     } catch (err) {
       setError(saveErrorMessage('Could not save this quote. Your draft is still here.', err));
@@ -99,7 +135,7 @@ export function QuoteForm({ books = [], onSaved, onCancel }: QuoteFormProps) {
         id={titleId}
         className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase"
       >
-        New Quote
+        {quote ? 'Edit Quote' : 'New Quote'}
       </div>
       <textarea
         className="input min-h-[90px] resize-y"
@@ -257,7 +293,18 @@ export function AddThoughtInput({ quote, onDone }: AddThoughtInputProps) {
 
 /* ─── QuoteCard ────────────────────────────────────────────────── */
 
-export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?: RemovalFocus }) {
+export function QuoteCard({
+  quote,
+  books,
+  removalFocus,
+}: {
+  quote: Quote;
+  books?: Book[];
+  removalFocus?: RemovalFocus;
+}) {
+  const [editing, setEditing] = useState(false);
+  // The form replaces the card's content, the Edit button included.
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   const [thoughtsExpanded, setThoughtsExpanded] = useState(false);
   const [addingThought, setAddingThought] = useState(false);
   // Adding or cancelling a thought unmounts its form with the focus in it.
@@ -333,6 +380,19 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
   // they act on, so use a short excerpt instead of making a screen reader
   // read the whole quote before each button.
   const quoteName = excerpt(quote.text, 60);
+
+  if (editing) {
+    return (
+      <li>
+        <QuoteForm
+          quote={quote}
+          books={books}
+          onSaved={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
 
   return (
     <li
@@ -466,6 +526,16 @@ export function QuoteCard({ quote, removalFocus }: { quote: Quote; removalFocus?
 
         <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
           <button
+            ref={editButtonRef}
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label={`Edit quote: ${quoteName}`}
+            title="Edit quote"
+            className="text-muted-foreground hover:text-foreground inline-flex size-7 items-center justify-center rounded-md transition-colors"
+          >
+            <Pencil className="size-3.5" aria-hidden />
+          </button>
+          <button
             type="button"
             onClick={handleFavorite}
             title={quote.favorite ? 'Unfavorite' : 'Favorite'}
@@ -587,7 +657,12 @@ export function QuotesView() {
       {quotes.length > 0 && (
         <ul className="flex flex-col gap-2">
           {quotes.map((quote) => (
-            <QuoteCard key={quote.id} quote={quote} removalFocus={{ remember, forget }} />
+            <QuoteCard
+              key={quote.id}
+              quote={quote}
+              books={books}
+              removalFocus={{ remember, forget }}
+            />
           ))}
         </ul>
       )}
