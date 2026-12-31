@@ -3,7 +3,17 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
-import { Check, CheckSquare, ChevronRight, Layers, ListChecks, Plus, Timer, X } from 'lucide-react';
+import {
+  Check,
+  CheckSquare,
+  ChevronRight,
+  Layers,
+  ListChecks,
+  Pencil,
+  Plus,
+  Timer,
+  X,
+} from 'lucide-react';
 import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { getDb, localDay, newId } from '@ops-dashboard/core';
 import type {
@@ -103,6 +113,116 @@ function RemoveEntryButton({
     >
       <X className="size-3.5" aria-hidden />
     </button>
+  );
+}
+
+// ─── Name and outcome ────────────────────────────────────────────────────────
+
+export function ProjectSummarySection({ project }: { project: Project }) {
+  // The project as it was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<Project | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+
+  if (opened) {
+    return <ProjectSummaryForm opened={opened} onDone={() => setOpened(null)} />;
+  }
+
+  return (
+    <section className="flex flex-col items-start gap-1">
+      {project.description ? (
+        <p className="text-muted-foreground text-sm whitespace-pre-wrap">{project.description}</p>
+      ) : null}
+      <button
+        ref={editButtonRef}
+        type="button"
+        onClick={() => setOpened(project)}
+        className="text-muted-foreground hover:text-foreground inline-flex min-h-9 items-center gap-1 text-[11px]"
+      >
+        <Pencil className="size-3" aria-hidden /> Edit name and outcome
+      </button>
+    </section>
+  );
+}
+
+function ProjectSummaryForm({ opened, onDone }: { opened: Project; onDone: () => void }) {
+  const openedDescription = opened.description ?? '';
+  const [name, setName] = useState(opened.name);
+  const [description, setDescription] = useState(openedDescription);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (saving || !name.trim()) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // Save only what was edited here, so an untouched field cannot undo a
+      // change that synced in while the form was open.
+      await updateProject(opened.id, {
+        ...(name !== opened.name ? { name } : {}),
+        ...(description !== openedDescription
+          ? { description: description.trim() || undefined }
+          : {}),
+      });
+    } catch (err) {
+      setError(saveErrorMessage('Could not save this project. Your changes are still here.', err));
+      setSaving(false);
+      return;
+    }
+    onDone();
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      aria-label="Edit name and outcome"
+      className="surface-flat flex flex-col gap-2 p-3"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || isComposingKeyEvent(e)) return;
+        // Close just this form: the panel closes on any Escape that reaches
+        // window.
+        e.stopPropagation();
+        onDone();
+      }}
+    >
+      <input
+        className="input"
+        aria-label="Project name"
+        required
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <textarea
+        className="input min-h-20 resize-y"
+        placeholder="Outcome (optional)"
+        aria-label="Project outcome"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDone}
+          className="text-muted-foreground hover:text-foreground rounded-md px-3 py-1 text-xs"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving || !name.trim()}
+          className="bg-primary text-primary-foreground rounded-md px-3 py-1 text-xs font-medium disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -1245,11 +1365,7 @@ export function ProjectDetail({ project, onClose, domains }: ProjectDetailProps)
         {/* Body */}
         <div className="flex-1 scrollbar-thin overflow-y-auto p-3 sm:p-5">
           <div className="flex flex-col gap-5 sm:gap-6">
-            {project.description ? (
-              <p className="text-muted-foreground text-sm whitespace-pre-wrap">
-                {project.description}
-              </p>
-            ) : null}
+            <ProjectSummarySection project={project} />
 
             <MetaSection project={project} domains={domains} />
 
