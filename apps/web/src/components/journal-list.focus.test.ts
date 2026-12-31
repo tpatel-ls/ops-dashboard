@@ -71,9 +71,11 @@ describe('JournalList focus after an entry is deleted', () => {
     });
     render(createElement(JournalList));
 
-    await confirmDelete(/Long walk/);
+    await confirmDelete(/^Delete entry .*Long walk/);
 
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Quiet day/ }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /^Delete entry .*Quiet day/ }),
+    );
   });
 
   it('keeps focus on the journal area once the last entry is deleted', async () => {
@@ -83,7 +85,7 @@ describe('JournalList focus after an entry is deleted', () => {
     });
     render(createElement(JournalList));
 
-    await confirmDelete(/Long walk/);
+    await confirmDelete(/^Delete entry .*Long walk/);
 
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.textContent).toContain('A clean slate.');
