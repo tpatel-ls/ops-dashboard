@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Flag, Plus, Trash2 } from 'lucide-react';
+import { Flag, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Note } from '@ops-dashboard/core';
 import { compareNoteRecency, createNote, deleteNote, safeNoteTags, updateNote } from '@/lib/notes';
@@ -18,32 +18,54 @@ import { LoadingStatus } from '@/components/loading-status';
 /* ─── Create Form ──────────────────────────────────────────────── */
 
 interface NoteFormProps {
+  /** The note to edit. Without one the form creates a note. */
+  note?: Note;
   onSaved: () => void;
   onCancel: () => void;
 }
 
-export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
+export function NoteForm({ note, onSaved, onCancel }: NoteFormProps) {
   const titleId = useId();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [source, setSource] = useState('');
-  const [tagsRaw, setTagsRaw] = useState('');
+  // The fields as they were when the form opened, to tell what was edited here
+  // from what changed on another device in the meantime.
+  const [opened] = useState({
+    title: note?.title ?? '',
+    body: note?.body ?? '',
+    source: note?.source ?? '',
+    tagsRaw: safeNoteTags(note?.tags).join(', '),
+  });
+  const [title, setTitle] = useState(opened.title);
+  const [body, setBody] = useState(opened.body);
+  const [source, setSource] = useState(opened.source);
+  const [tagsRaw, setTagsRaw] = useState(opened.tagsRaw);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // A stored note can have a title and no body, and must stay editable.
+  const canSave = Boolean(body.trim() || (note && title.trim()));
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!canSave) return;
     setSaving(true);
     setError(null);
     try {
       const tags = parseTagInput(tagsRaw);
-      await createNote({
-        ...(title.trim() ? { title: title.trim() } : {}),
-        body: body.trim(),
-        ...(source.trim() ? { source: source.trim() } : {}),
-        tags,
-      });
+      if (note) {
+        await updateNote(note.id, {
+          ...(title !== opened.title ? { title: title.trim() || undefined } : {}),
+          ...(body !== opened.body ? { body: body.trim() } : {}),
+          ...(source !== opened.source ? { source: source.trim() || undefined } : {}),
+          ...(tagsRaw !== opened.tagsRaw ? { tags } : {}),
+        });
+      } else {
+        await createNote({
+          ...(title.trim() ? { title: title.trim() } : {}),
+          body: body.trim(),
+          ...(source.trim() ? { source: source.trim() } : {}),
+          tags,
+        });
+      }
       onSaved();
     } catch (err) {
       setError(saveErrorMessage('Could not save this note. Your draft is still here.', err));
@@ -62,7 +84,7 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
         id={titleId}
         className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase"
       >
-        New Note
+        {note ? 'Edit Note' : 'New Note'}
       </div>
       <input
         className="input"
@@ -76,7 +98,7 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
         className="input min-h-[100px] resize-y"
         placeholder="Note body…"
         aria-label="Note body"
-        required
+        required={!note}
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
@@ -109,7 +131,7 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
         </button>
         <button
           type="submit"
-          disabled={saving || !body.trim()}
+          disabled={saving || !canSave}
           className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors disabled:opacity-50"
         >
           {saving ? 'Saving…' : 'Save Note'}
@@ -123,6 +145,9 @@ export function NoteForm({ onSaved, onCancel }: NoteFormProps) {
 
 export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: RemovalFocus }) {
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // The form replaces the card's content, the Edit button included.
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   const tags = safeNoteTags(note.tags);
   // Names the row in its controls; untitled notes fall back to the body.
   const name = note.title?.trim() || excerpt(note.body, 60);
@@ -157,6 +182,18 @@ export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: Re
     }
   }
 
+  if (editing) {
+    return (
+      <li>
+        <NoteForm
+          note={note}
+          onSaved={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
+
   return (
     <li className="surface-flat group hover:border-border-strong relative flex flex-col gap-2.5 px-4 py-3 transition-all hover:shadow-[0_4px_18px_-12px_rgba(0,0,0,0.35)]">
       {/* Header */}
@@ -172,6 +209,16 @@ export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: Re
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+          <button
+            ref={editButtonRef}
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label={`Edit note: ${name}`}
+            title="Edit note"
+            className="text-muted-foreground hover:text-foreground inline-flex size-9 items-center justify-center rounded-md transition-colors"
+          >
+            <Pencil className="size-3.5" aria-hidden />
+          </button>
           <button
             type="button"
             onClick={handleFlag}
