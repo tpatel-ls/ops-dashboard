@@ -85,12 +85,13 @@ const STATUS_CLASSES: Record<ProjectStatus, string> = {
   archived: 'border-border bg-bg-sunken text-subtle-foreground',
 };
 
-type ProjectStatusFilter = 'all' | Exclude<ProjectStatus, 'archived'>;
+type ProjectStatusFilter = 'all' | ProjectStatus;
 const STATUS_FILTERS: Array<{ id: ProjectStatusFilter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'active', label: 'Active' },
   { id: 'paused', label: 'Paused' },
   { id: 'done', label: 'Done' },
+  { id: 'archived', label: 'Archived' },
 ];
 
 // ─── Create project form ──────────────────────────────────────────────────────
@@ -723,7 +724,7 @@ export function ProjectsBoard() {
             <div
               role="group"
               aria-label="Project status"
-              className="bg-bg-sunken grid w-full grid-cols-4 items-center gap-0.5 rounded-lg border p-0.5 sm:w-auto"
+              className="bg-bg-sunken grid w-full grid-cols-5 items-center gap-0.5 rounded-lg border p-0.5 sm:w-auto"
             >
               {STATUS_FILTERS.map((filter) => (
                 <button
@@ -732,7 +733,7 @@ export function ProjectsBoard() {
                   aria-pressed={statusFilter === filter.id}
                   onClick={() => setStatusFilter(filter.id)}
                   className={cn(
-                    'min-h-10 rounded-md px-3 text-xs font-medium transition-colors sm:min-h-8',
+                    'min-h-10 rounded-md px-0.5 text-[11px] font-medium transition-colors sm:min-h-8 sm:px-3 sm:text-xs',
                     statusFilter === filter.id
                       ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',
