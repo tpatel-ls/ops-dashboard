@@ -195,6 +195,21 @@ describe('ProjectsBoard', () => {
     expect(screen.getByText(/Due Jan 3, 2020/).textContent).toContain('overdue');
   });
 
+  it('narrows the board to archived projects', async () => {
+    projects = [
+      { id: 'p1', name: 'Atlas', kind: 'project', status: 'active' },
+      { id: 'p2', name: 'Borealis', kind: 'project', status: 'archived' },
+    ];
+    render(createElement(ProjectsBoard));
+    await screen.findByText('Atlas');
+    const filter = screen.getByRole('button', { name: 'Archived' });
+    fireEvent.click(filter);
+
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Borealis')).toBeTruthy();
+    expect(screen.queryByText('Atlas')).toBeNull();
+  });
+
   it('returns focus to New project when the form is cancelled', async () => {
     projects = [{ id: 'p1', name: 'Atlas', kind: 'project', status: 'active' }];
     render(createElement(ProjectsBoard));
