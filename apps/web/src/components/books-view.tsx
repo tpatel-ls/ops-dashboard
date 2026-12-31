@@ -5,7 +5,7 @@ import { useReturnFocus } from '@/lib/use-return-focus';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 import { useFollowFocus, type FollowFocus } from '@/lib/use-follow-focus';
-import { BookOpen, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Book, BookStatus, Quote } from '@ops-dashboard/core';
 import {
@@ -35,14 +35,19 @@ const STATUS_LABELS: Record<BookStatus, string> = {
 /* ─── Create Form ──────────────────────────────────────────────── */
 
 interface BookFormProps {
+  /** The book to edit. Without one the form adds a book. */
+  book?: Book;
   onSaved: () => void;
   onCancel: () => void;
 }
 
-export function BookForm({ onSaved, onCancel }: BookFormProps) {
+export function BookForm({ book, onSaved, onCancel }: BookFormProps) {
   const titleId = useId();
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
+  // The fields as they were when the form opened, to tell what was edited here
+  // from what changed on another device in the meantime.
+  const [opened] = useState({ title: book?.title ?? '', author: book?.author ?? '' });
+  const [title, setTitle] = useState(opened.title);
+  const [author, setAuthor] = useState(opened.author);
   const [status, setStatus] = useState<BookStatus>('want');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,14 +58,26 @@ export function BookForm({ onSaved, onCancel }: BookFormProps) {
     setSaving(true);
     setError(null);
     try {
-      await createBook({
-        title: title.trim(),
-        ...(author.trim() ? { author: author.trim() } : {}),
-        status,
-      });
+      if (book) {
+        await updateBook(book.id, {
+          ...(title !== opened.title ? { title: title.trim() } : {}),
+          ...(author !== opened.author ? { author: author.trim() || undefined } : {}),
+        });
+      } else {
+        await createBook({
+          title: title.trim(),
+          ...(author.trim() ? { author: author.trim() } : {}),
+          status,
+        });
+      }
       onSaved();
     } catch (err) {
-      setError(saveErrorMessage('Could not add this book. Your details are still here.', err));
+      setError(
+        saveErrorMessage(
+          `Could not ${book ? 'save' : 'add'} this book. Your details are still here.`,
+          err,
+        ),
+      );
     } finally {
       setSaving(false);
     }
@@ -76,7 +93,7 @@ export function BookForm({ onSaved, onCancel }: BookFormProps) {
         id={titleId}
         className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase"
       >
-        New Book
+        {book ? 'Edit Book' : 'New Book'}
       </div>
       <input
         className="input"
@@ -95,18 +112,21 @@ export function BookForm({ onSaved, onCancel }: BookFormProps) {
           value={author}
           onChange={(e) => setAuthor(e.target.value)}
         />
-        <select
-          className="input"
-          aria-label="Book status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value as BookStatus)}
-        >
-          {STATUS_ORDER.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
+        {/* A saved book changes status on its card, which also sets its dates. */}
+        {book ? null : (
+          <select
+            className="input"
+            aria-label="Book status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as BookStatus)}
+          >
+            {STATUS_ORDER.map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       {error ? (
         <p role="alert" className="text-destructive text-xs">
@@ -126,7 +146,7 @@ export function BookForm({ onSaved, onCancel }: BookFormProps) {
           disabled={saving || !title.trim()}
           className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition-colors disabled:opacity-50"
         >
-          {saving ? 'Saving…' : 'Add Book'}
+          {saving ? 'Saving…' : book ? 'Save Book' : 'Add Book'}
         </button>
       </div>
     </form>
@@ -244,6 +264,9 @@ interface BookCardProps {
 
 export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProps) {
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  // The form replaces the card's content, the Edit button included.
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   const [error, setError] = useState<string | null>(null);
 
   // A rejected write used to escape unhandled, and the control snapped back
@@ -303,6 +326,18 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
     }
   }
 
+  if (editing) {
+    return (
+      <li>
+        <BookForm
+          book={book}
+          onSaved={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
+
   return (
     <li className="surface-flat group hover:border-border-strong relative flex gap-3 px-4 py-3 transition-all hover:shadow-[0_4px_18px_-12px_rgba(0,0,0,0.35)]">
       {/* Cover placeholder */}
@@ -335,27 +370,38 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
             )}
           </div>
 
-          {/* Delete */}
-          <button
-            type="button"
-            onClick={handleDelete}
-            onBlur={() => setConfirming(false)}
-            data-removal-focus
-            title={confirming ? 'Click again to confirm' : 'Delete book'}
-            aria-label={
-              confirming
-                ? `Delete book: ${book.title}. Activate again to confirm`
-                : `Delete book: ${book.title}`
-            }
-            className={cn(
-              'inline-flex size-9 shrink-0 items-center justify-center rounded-md transition-colors sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
-              confirming
-                ? 'bg-destructive text-destructive-foreground'
-                : 'text-muted-foreground hover:text-destructive',
-            )}
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              ref={editButtonRef}
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label={`Edit book: ${book.title}`}
+              title="Edit book"
+              className="text-muted-foreground hover:text-foreground inline-flex size-9 items-center justify-center rounded-md transition-colors sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+            >
+              <Pencil className="size-3.5" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              onBlur={() => setConfirming(false)}
+              data-removal-focus
+              title={confirming ? 'Click again to confirm' : 'Delete book'}
+              aria-label={
+                confirming
+                  ? `Delete book: ${book.title}. Activate again to confirm`
+                  : `Delete book: ${book.title}`
+              }
+              className={cn(
+                'inline-flex size-9 shrink-0 items-center justify-center rounded-md transition-colors sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100',
+                confirming
+                  ? 'bg-destructive text-destructive-foreground'
+                  : 'text-muted-foreground hover:text-destructive',
+              )}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+            </button>
+          </div>
         </div>
 
         {/* Rating + status change */}
