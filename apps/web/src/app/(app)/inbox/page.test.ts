@@ -31,14 +31,16 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({ captures: { toArray: async () => captures } }),
 }));
-const { deleteCapture, dismissCapture } = vi.hoisted(() => ({
+const { deleteCapture, dismissCapture, restoreCapture } = vi.hoisted(() => ({
   deleteCapture: vi.fn(),
   dismissCapture: vi.fn(),
+  restoreCapture: vi.fn(),
 }));
 vi.mock('@/lib/captures', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/captures')>()),
   deleteCapture,
   dismissCapture,
+  restoreCapture,
 }));
 
 const { default: InboxPage } = await import('./page');
@@ -48,6 +50,7 @@ afterEach(() => {
   captures = [];
   deleteCapture.mockReset();
   dismissCapture.mockReset();
+  restoreCapture.mockReset();
 });
 
 const capture = {
@@ -123,6 +126,42 @@ describe('InboxPage focus after a row leaves the list', () => {
 
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Delete capture: Book flights' }),
+    );
+  });
+});
+
+describe('InboxPage restore', () => {
+  const restore = 'Move capture back to pending: Call the bank';
+
+  it('moves a dismissed capture back to pending, and offers it on no other row', async () => {
+    captures = [capture];
+    restoreCapture.mockImplementation(async () => {
+      captures = [capture];
+    });
+    const { unmount } = render(createElement(InboxPage));
+    await screen.findByRole('button', { name: 'Dismiss capture: Call the bank' });
+    expect(screen.queryByRole('button', { name: restore })).toBeNull();
+    unmount();
+
+    captures = [{ ...capture, status: 'dismissed' }];
+    render(createElement(InboxPage));
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismissed' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: restore })));
+    await act(async () => refresh());
+
+    expect(restoreCapture).toHaveBeenCalledWith('c-1');
+    expect(screen.getByText('No dismissed captures.')).toBeTruthy();
+  });
+
+  it('reports a restore that fails', async () => {
+    captures = [{ ...capture, status: 'dismissed' }];
+    restoreCapture.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(InboxPage));
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismissed' }));
+    fireEvent.click(screen.getByRole('button', { name: restore }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not move this capture back to pending. Database closed',
     );
   });
 });

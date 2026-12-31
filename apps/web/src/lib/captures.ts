@@ -80,4 +80,12 @@ export const setCaptureRoute = (
 export const dismissCapture = (id: string) =>
   patchRecord<Capture>('captures', id, { status: 'dismissed' });
 
+/**
+ * Puts a dismissed capture back in the queue. Undoing a routed capture deletes
+ * the record it made and then dismisses it, so a kept route could point at a
+ * deleted record. A pending capture has not been routed, so drop the route.
+ */
+export const restoreCapture = (id: string) =>
+  patchRecord<Capture>('captures', id, { status: 'pending', routedTo: undefined });
+
 export const deleteCapture = (id: string) => softDeleteRecord<Capture>('captures', id);
