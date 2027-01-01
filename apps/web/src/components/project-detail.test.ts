@@ -894,3 +894,56 @@ describe('MilestonesSection edit', () => {
     }
   });
 });
+
+describe('ChecklistsSection edit', () => {
+  const venue = { id: 'a', text: 'Bok venue', done: true };
+  const invites = { id: 'b', text: 'Send invites', done: false };
+  const project = {
+    id: 'p-1',
+    name: 'Launch',
+    status: 'active',
+    checklists: [{ id: 'cl-1', name: 'Prep', items: [venue, invites] }],
+  } as unknown as Project;
+
+  it('rewords one item in place', async () => {
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null);
+    try {
+      render(createElement(ChecklistsSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit item: Bok venue' }));
+      fireEvent.change(screen.getByLabelText('Checklist item'), {
+        target: { value: 'Book venue' },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      });
+
+      expect(updateProject).toHaveBeenCalledWith('p-1', {
+        checklists: [
+          { id: 'cl-1', name: 'Prep', items: [{ ...venue, text: 'Book venue' }, invites] },
+        ],
+      });
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Edit item: Bok venue' }),
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+
+  it('keeps an item that is too long in its field with the reason', async () => {
+    render(createElement(ChecklistsSection, { project }));
+    fireEvent.click(screen.getByRole('button', { name: /Prep/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit item: Bok venue' }));
+    const text = 'x'.repeat(501);
+    fireEvent.change(screen.getByLabelText('Checklist item'), { target: { value: text } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save this item. Your text is still here. Checklist item must contain at most 500 characters.',
+    );
+    expect((screen.getByLabelText('Checklist item') as HTMLInputElement).value).toBe(text);
+  });
+});
