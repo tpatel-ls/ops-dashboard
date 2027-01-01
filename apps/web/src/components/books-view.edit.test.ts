@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Book } from '@ops-dashboard/core';
+import type { Book, Quote } from '@ops-dashboard/core';
 
 const { updateBook } = vi.hoisted(() => ({ updateBook: vi.fn() }));
 vi.mock('@/lib/books', async (importOriginal) => ({
@@ -66,5 +66,15 @@ describe('BookCard editing', () => {
       'Could not save this book. Your details are still here. Database closed',
     );
     expect((screen.getByLabelText('Book title') as HTMLInputElement).value).toBe('Dune');
+  });
+});
+
+describe('BookCard highlights', () => {
+  it('keeps the line breaks of a multi-line quote', async () => {
+    const quote = { id: 'q1', bookId: 'b1', text: 'First line\nSecond line', tags: [] };
+    render(createElement(BookCard, { book, quotes: [quote] as unknown as Quote[] }));
+    await press('1 highlight from Dun');
+
+    expect(screen.getByText(/Second line/).className).toContain('whitespace-pre-wrap');
   });
 });

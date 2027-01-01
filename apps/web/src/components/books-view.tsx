@@ -239,7 +239,7 @@ function BookHighlights({
         <ul className="mt-2 flex flex-col gap-2">
           {bookQuotes.map((q) => (
             <li key={q.id} className="bg-bg-sunken rounded-md px-3 py-2">
-              <p className="text-foreground text-[13px] leading-snug italic">
+              <p className="text-foreground text-[13px] leading-snug wrap-anywhere whitespace-pre-wrap italic">
                 &ldquo;{q.text}&rdquo;
               </p>
               {q.author && (

@@ -90,3 +90,13 @@ describe('QuoteCard editing', () => {
     );
   });
 });
+
+describe('QuoteCard thoughts', () => {
+  it('keeps the line breaks of notes captured with a quote', async () => {
+    const thoughts = [{ id: 't1', text: 'Said at lunch\nAbout hiring', at: '2026-12-01' }];
+    render(createElement(QuoteCard, { quote: { ...quote, thoughts } as unknown as Quote }));
+    fireEvent.click(screen.getByRole('button', { name: /^Thoughts \(1\)/ }));
+
+    expect(screen.getByText(/About hiring/).className).toContain('whitespace-pre-wrap');
+  });
+});
