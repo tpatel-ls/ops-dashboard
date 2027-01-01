@@ -848,3 +848,57 @@ describe('TaskEditDrawer status changes', () => {
     );
   });
 });
+
+describe('TaskEditDrawer checklist step edit', () => {
+  it('corrects a step in place and keeps the others', async () => {
+    const pack = { id: 'c1', text: 'Pakc bags', done: true };
+    const book = { id: 'c2', text: 'Book taxi', done: false };
+    vi.mocked(updateTask).mockReset();
+    liveTask = {
+      id: 'task-1',
+      title: 'Trip',
+      status: 'todo',
+      priority: 0,
+      tags: [],
+      reminders: [],
+      checklist: [pack, book],
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit step: Pakc bags' }));
+    const field = screen.getByLabelText('Checklist step');
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: 'Pack bags' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    expect(updateTask).toHaveBeenCalledWith('task-1', {
+      checklist: [{ ...pack, text: 'Pack bags' }, book],
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit step: Pakc bags' }),
+    );
+  });
+
+  it('closes only the step form on Escape', async () => {
+    liveTask = {
+      id: 'task-1',
+      title: 'Trip',
+      status: 'todo',
+      priority: 0,
+      tags: [],
+      reminders: [],
+      checklist: [{ id: 'c1', text: 'Pack bags', done: false }],
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit step: Pack bags' }));
+    fireEvent.keyDown(screen.getByLabelText('Checklist step'), { key: 'Escape' });
+
+    expect(screen.queryByLabelText('Checklist step')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+});

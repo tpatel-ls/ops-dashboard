@@ -8,6 +8,7 @@ import {
   Check,
   Hash,
   Link2,
+  Pencil,
   Plus,
   RefreshCw,
   Star,
@@ -17,12 +18,14 @@ import {
 import { addDays } from 'date-fns';
 import { getDb, isoDay, localDay, newId, todayIso } from '@ops-dashboard/core';
 import type { ChecklistItem, Priority, RecurrenceRule, Task } from '@ops-dashboard/core';
+import { InlineEditForm } from '@/components/inline-edit-form';
 import { LoadingStatus } from '@/components/loading-status';
 import { useAppStore } from '@/lib/app-store';
 import { wrapTabFocus } from '@/lib/focus-trap';
 import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import {
   availableTask,
   safeChecklistItems,
@@ -720,6 +723,11 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   checklist={checklist}
                   item={item}
                   onSave={(next) => void save({ checklist: next })}
+                  onRename={(text) =>
+                    updateTask(task.id, {
+                      checklist: checklist.map((c) => (c.id === item.id ? { ...c, text } : c)),
+                    })
+                  }
                 />
               ))}
               <div className="flex items-center gap-2">
@@ -842,11 +850,42 @@ function ChecklistRow({
   checklist,
   item,
   onSave,
+  onRename,
 }: {
   checklist: ChecklistItem[];
   item: ChecklistItem;
   onSave: (checklist: ChecklistItem[]) => void;
+  onRename: (text: string) => Promise<unknown>;
 }) {
+  // A step could not be corrected: fixing a typo meant removing it and adding
+  // it again at the end. Holds the text the form opened with, or null.
+  const [opened, setOpened] = useState<string | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+  const [text, setText] = useState('');
+
+  if (opened !== null) {
+    return (
+      <InlineEditForm
+        label={`Edit step: ${opened}`}
+        canSave={Boolean(text.trim())}
+        failure="Could not save this step. Your text is still here."
+        onSave={async () => {
+          if (text !== opened) await onRename(text.trim());
+        }}
+        onDone={() => setOpened(null)}
+      >
+        <input
+          className="input"
+          aria-label="Checklist step"
+          autoFocus
+          required
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </InlineEditForm>
+    );
+  }
+
   return (
     <div className="flex min-h-10 items-center gap-2">
       <button
@@ -865,6 +904,18 @@ function ChecklistRow({
       <span className={cn('flex-1 text-sm', item.done && 'text-muted-foreground line-through')}>
         {item.text}
       </span>
+      <button
+        ref={editButtonRef}
+        type="button"
+        onClick={() => {
+          setText(item.text);
+          setOpened(item.text);
+        }}
+        className="text-subtle-foreground hover:bg-accent hover:text-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-md"
+        aria-label={`Edit step: ${item.text}`}
+      >
+        <Pencil className="size-3" aria-hidden />
+      </button>
       <button
         type="button"
         onClick={() => {
