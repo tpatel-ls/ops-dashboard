@@ -327,3 +327,36 @@ describe('FoodLogRow editing', () => {
     );
   });
 });
+
+describe('FoodLogRow calorie correction', () => {
+  const eggs = { name: 'Eggs', quantity: '2', calories: 140, protein: 12 };
+  const toast = { name: 'Toast', calories: 900 };
+  const log = { ...foodLog, items: [eggs, toast], totalCalories: 1040 } as FoodLog;
+  const press = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }));
+    });
+
+  it('saves the corrected item and leaves the others as estimated', async () => {
+    render(createElement(FoodLogRow, { log }));
+    await press('Edit Two eggs');
+    fireEvent.change(screen.getByLabelText('Toast (kcal)'), { target: { value: '90' } });
+    await press('Save');
+
+    expect(updateFoodLog).toHaveBeenCalledWith('log-1', {
+      items: [eggs, { ...toast, calories: 90 }],
+    });
+  });
+
+  it('asks for a number instead of storing an emptied field as zero', async () => {
+    render(createElement(FoodLogRow, { log }));
+    await press('Edit Two eggs');
+    fireEvent.change(screen.getByLabelText('Toast (kcal)'), { target: { value: '' } });
+    await press('Save');
+
+    expect(updateFoodLog).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save this entry. Your changes are still here. Enter the calories for Toast.',
+    );
+  });
+});
