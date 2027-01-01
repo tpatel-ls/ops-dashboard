@@ -80,10 +80,12 @@ function JournalEntryForm({ entry, onDone }: { entry: JournalEntry; onDone: () =
     title: entry.title ?? '',
     body: entry.body,
     tagsRaw: safeJournalTags(entry.tags).join(', '),
+    mood: entry.mood ?? '',
   });
   const [title, setTitle] = useState(opened.title);
   const [body, setBody] = useState(opened.body);
   const [tagsRaw, setTagsRaw] = useState(opened.tagsRaw);
+  const [mood, setMood] = useState(opened.mood);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -97,6 +99,7 @@ function JournalEntryForm({ entry, onDone }: { entry: JournalEntry; onDone: () =
         ...(title !== opened.title ? { title: title.trim() || undefined } : {}),
         ...(body !== opened.body ? { body: body.trim() } : {}),
         ...(tagsRaw !== opened.tagsRaw ? { tags: parseTagInput(tagsRaw) } : {}),
+        ...(mood !== opened.mood ? { mood: mood || undefined } : {}),
       });
       onDone();
     } catch (err) {
@@ -140,6 +143,24 @@ function JournalEntryForm({ entry, onDone }: { entry: JournalEntry; onDone: () =
         value={tagsRaw}
         onChange={(e) => setTagsRaw(e.target.value)}
       />
+      {/* The mood is often the AI's reading of a photo or a voice note, and a
+          wrong one could not be changed once the entry was saved. */}
+      <select
+        className="input"
+        aria-label="Entry mood"
+        value={mood}
+        onChange={(e) => setMood(e.target.value)}
+      >
+        <option value="">No mood</option>
+        {opened.mood && !Object.hasOwn(MOOD_GLYPH, opened.mood) ? (
+          <option value={opened.mood}>{opened.mood}</option>
+        ) : null}
+        {Object.entries(MOOD_GLYPH).map(([key, { label }]) => (
+          <option key={key} value={key}>
+            {label}
+          </option>
+        ))}
+      </select>
       {error ? (
         <p role="alert" className="text-destructive text-xs">
           {error}
