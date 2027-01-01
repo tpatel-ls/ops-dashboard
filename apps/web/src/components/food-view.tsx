@@ -15,11 +15,12 @@ import {
   Loader2,
   Mic,
   MicOff,
+  Pencil,
   Trash2,
   Utensils,
   Wheat,
 } from 'lucide-react';
-import { getDb } from '@ops-dashboard/core';
+import { getDb, localDay } from '@ops-dashboard/core';
 import type { FoodLog, MealType } from '@ops-dashboard/core';
 import { cn } from '@ops-dashboard/ui';
 import { countLabel } from '@/lib/count-label';
@@ -41,7 +42,9 @@ import { appendTranscript, useVoiceInput } from '@/lib/use-voice-input';
 import { useToday } from '@/lib/use-today';
 import { ViewShell } from '@/components/view-shell';
 import { saveErrorMessage } from '@/lib/save-error';
+import { InlineEditForm } from '@/components/inline-edit-form';
 import { LoadingStatus } from '@/components/loading-status';
+import { useReturnFocus } from '@/lib/use-return-focus';
 
 const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const MEAL_LABEL: Record<MealType, string> = {
@@ -485,6 +488,71 @@ function MealGroup({
   );
 }
 
+/**
+ * Corrects a logged entry. Quick log always files under today, so a meal
+ * remembered the next morning could not be put on the day it was eaten.
+ */
+function FoodLogForm({
+  log,
+  removalFocus,
+  onDone,
+}: {
+  log: FoodLog;
+  removalFocus?: RemovalFocus;
+  onDone: () => void;
+}) {
+  // The fields as they were when the form opened, to tell what was edited here
+  // from what changed on another device in the meantime.
+  const [opened] = useState({ description: log.description, day: localDay(log.date) ?? '' });
+  const [description, setDescription] = useState(opened.description);
+  const [day, setDay] = useState(opened.day);
+  const fieldsRef = useRef<HTMLDivElement>(null);
+
+  async function save() {
+    const patch: Partial<FoodLog> = {};
+    if (description !== opened.description) patch.description = description;
+    if (day !== opened.day) patch.date = day;
+    if (Object.keys(patch).length === 0) return;
+    // An entry given another day leaves the one on screen, form and all.
+    if (patch.date && fieldsRef.current) removalFocus?.remember(fieldsRef.current);
+    try {
+      await updateFoodLog(log.id, patch);
+    } catch (err) {
+      removalFocus?.forget();
+      throw err;
+    }
+  }
+
+  return (
+    <InlineEditForm
+      label={`Edit ${opened.description}`}
+      canSave={Boolean(description.trim() && day)}
+      failure="Could not save this entry. Your changes are still here."
+      onSave={save}
+      onDone={onDone}
+    >
+      <div ref={fieldsRef} className="grid gap-2 sm:grid-cols-[1fr_auto]">
+        <input
+          className="input"
+          aria-label="Food description"
+          autoFocus
+          required
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+        <input
+          className="input"
+          type="date"
+          aria-label="Day eaten"
+          required
+          value={day}
+          onChange={(e) => setDay(e.target.value)}
+        />
+      </div>
+    </InlineEditForm>
+  );
+}
+
 export function FoodLogRow({
   log,
   removalFocus,
@@ -495,6 +563,9 @@ export function FoodLogRow({
   moveFocus?: FollowFocus;
 }) {
   const items = safeFoodItems(log.items);
+  const [editing, setEditing] = useState(false);
+  // The form replaces the row's content, the Edit button included.
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   // Ask for a second activation like every other delete. A stray click
   // removed the entry, and logging it again costs another AI estimate.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -527,6 +598,14 @@ export function FoodLogRow({
       removalFocus?.forget();
       setError(saveErrorMessage('Could not delete this entry.', err));
     }
+  }
+
+  if (editing) {
+    return (
+      <li className="surface-flat flex rounded-[14px] px-4 py-3">
+        <FoodLogForm log={log} removalFocus={removalFocus} onDone={() => setEditing(false)} />
+      </li>
+    );
   }
 
   return (
@@ -590,6 +669,16 @@ export function FoodLogRow({
             </option>
           ))}
         </select>
+        <button
+          ref={editButtonRef}
+          type="button"
+          title="Edit"
+          aria-label={`Edit ${log.description}`}
+          onClick={() => setEditing(true)}
+          className="text-subtle-foreground hover:bg-accent hover:text-foreground flex size-7 items-center justify-center rounded-md transition-colors"
+        >
+          <Pencil className="size-4" aria-hidden />
+        </button>
         <button
           type="button"
           title={confirmingDelete ? 'Click again to confirm' : 'Delete'}
