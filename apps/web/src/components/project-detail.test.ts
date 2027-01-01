@@ -1009,3 +1009,30 @@ describe('LogWorkSection logged work', () => {
     );
   });
 });
+
+describe('LinkedTasksSection days', () => {
+  it('shows the day of each dated task and says when it is overdue', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 30, 9));
+    projectTasks = [
+      { id: 't1', title: 'Late', status: 'todo', projectId: 'p-1', scheduledFor: '2026-12-20' },
+      { id: 't2', title: 'Next', status: 'todo', projectId: 'p-1', scheduledFor: '2026-12-31' },
+      { id: 't3', title: 'Someday', status: 'todo', projectId: 'p-1' },
+      { id: 't4', title: 'Shipped', status: 'done', projectId: 'p-1', scheduledFor: '2026-12-20' },
+    ];
+    try {
+      const project = { id: 'p-1', name: 'Launch', status: 'active' } as Project;
+      render(createElement(LinkedTasksSection, { project }));
+      const dayOf = (title: string) =>
+        screen.getByText(title).closest('li')!.querySelector('time')?.textContent;
+
+      await screen.findByText('Late');
+      expect(dayOf('Late')).toBe('Overdue · Dec 20');
+      expect(dayOf('Next')).toBe('Tomorrow');
+      expect(dayOf('Someday')).toBeUndefined();
+      expect(dayOf('Shipped')).toBe('Dec 20');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -50,6 +50,7 @@ import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 import { isActiveProject } from '@/lib/project-query';
 import { saveErrorMessage } from '@/lib/save-error';
+import { taskDueOrScheduledDay, taskIsOverdue } from '@/lib/task-dates';
 import { taskDateLabel } from '@/lib/task-presentation';
 import { useToday } from '@/lib/use-today';
 
@@ -991,6 +992,7 @@ function ChecklistItemRow({
 
 export function LinkedTasksSection({ project }: { project: Project }) {
   const openEdit = useAppStore((s) => s.openEdit);
+  const today = useToday();
   const [adding, setAdding] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1091,6 +1093,7 @@ export function LinkedTasksSection({ project }: { project: Project }) {
             <TaskRow
               key={t.id}
               task={t}
+              today={today}
               onOpen={() => openEdit(t.id)}
               onToggle={() => void toggleTask(t)}
             />
@@ -1103,14 +1106,18 @@ export function LinkedTasksSection({ project }: { project: Project }) {
 
 function TaskRow({
   task,
+  today,
   onOpen,
   onToggle,
 }: {
   task: Task;
+  today: string;
   onOpen: () => void;
   onToggle: () => void;
 }) {
   const done = task.status === 'done';
+  // Every other task list shows the day; here the task had to be opened first.
+  const day = taskDueOrScheduledDay(task);
   return (
     <li
       className={cn(
@@ -1142,6 +1149,17 @@ function TaskRow({
       >
         {task.title}
       </button>
+      {day ? (
+        <time
+          dateTime={day}
+          className={cn(
+            'shrink-0 font-mono text-[10px]',
+            taskIsOverdue(task, today) ? 'text-destructive' : 'text-subtle-foreground',
+          )}
+        >
+          {taskDateLabel(day, today, done)}
+        </time>
+      ) : null}
     </li>
   );
 }
