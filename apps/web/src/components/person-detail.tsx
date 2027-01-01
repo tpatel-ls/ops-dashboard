@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { Calendar, Lightbulb, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { getDb } from '@ops-dashboard/core';
+import { getDb, localDay } from '@ops-dashboard/core';
 import type { Domain, Interaction, Person, PersonFact } from '@ops-dashboard/core';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useNow } from '@/lib/use-now';
@@ -447,6 +447,13 @@ function InteractionsSection({ person }: { person: Person }) {
               key={interaction.id}
               interaction={interaction}
               now={now}
+              onSave={(next) =>
+                updatePerson(person.id, {
+                  interactions: interactions.map((other) =>
+                    other.id === interaction.id ? next : other,
+                  ),
+                })
+              }
               onRemove={(trigger) => void removeInteraction(interaction.id, trigger)}
             />
           ))}
@@ -464,10 +471,12 @@ function InteractionsSection({ person }: { person: Person }) {
 function InteractionRow({
   interaction,
   now,
+  onSave,
   onRemove,
 }: {
   interaction: Interaction;
   now: Date;
+  onSave: (next: Interaction) => Promise<unknown>;
   onRemove: (trigger: HTMLElement) => void;
 }) {
   const relative = relativeTimeLabel(interaction.date, now);
@@ -484,6 +493,54 @@ function InteractionRow({
     onRemove(event.currentTarget);
   }
 
+  // A call logged on the wrong day, or a typo in the note, could only be
+  // removed. Holds the fields as they were when the form opened, or null.
+  const [opened, setOpened] = useState<{ note: string; day: string } | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+  const [note, setNote] = useState('');
+  const [day, setDay] = useState('');
+
+  if (opened) {
+    return (
+      <li className="surface-flat flex p-3">
+        <InlineEditForm
+          label={`Edit interaction: ${excerpt(opened.note, 60)}`}
+          canSave={Boolean(note.trim() && day)}
+          failure="Could not save this interaction. Your changes are still here."
+          // Only what was edited here. An untouched day keeps the time the
+          // interaction was logged with, which the date field cannot show.
+          onSave={async () => {
+            if (note === opened.note && day === opened.day) return;
+            const edited = makeInteraction(
+              note !== opened.note ? note : interaction.note,
+              day !== opened.day ? day : interaction.date,
+            );
+            await onSave({ ...edited, id: interaction.id });
+          }}
+          onDone={() => setOpened(null)}
+        >
+          <textarea
+            className="input resize-y"
+            aria-label="Interaction notes"
+            rows={3}
+            autoFocus
+            required
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <input
+            type="date"
+            className="input"
+            aria-label="Interaction date"
+            required
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
+        </InlineEditForm>
+      </li>
+    );
+  }
+
   return (
     <li className="group surface-flat flex gap-2.5 px-3 py-2.5">
       <div className="mt-0.5 flex-shrink-0">
@@ -497,6 +554,21 @@ function InteractionRow({
           <span className="text-subtle-foreground font-mono text-[10px]">{relative}</span>
         ) : null}
       </div>
+      <button
+        ref={editButtonRef}
+        type="button"
+        onClick={() => {
+          const fields = { note: interaction.note, day: localDay(interaction.date) ?? '' };
+          setNote(fields.note);
+          setDay(fields.day);
+          setOpened(fields);
+        }}
+        aria-label={`Edit interaction: ${excerpt(interaction.note, 60)}`}
+        title="Edit"
+        className="text-muted-foreground hover:text-foreground inline-flex size-6 shrink-0 items-center justify-center rounded opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+      >
+        <Pencil className="size-3.5" aria-hidden />
+      </button>
       <button
         type="button"
         onClick={handleRemove}

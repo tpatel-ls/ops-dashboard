@@ -499,3 +499,50 @@ describe('PersonDetail fact edit', () => {
     expect((screen.getByLabelText('Fact label') as HTMLInputElement).value).toBe(label);
   });
 });
+
+describe('PersonDetail interaction edit', () => {
+  const call = { id: 'i1', note: 'Caled about rent', date: '2026-12-20T16:30:00.000Z' };
+  const lunch = { id: 'i2', note: 'Lunch', date: '2026-12-10' };
+  const withInteractions = { ...person, interactions: [call, lunch] } as unknown as Person;
+  const edit = { name: 'Edit interaction: Caled about rent' };
+  const save = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+  it('corrects the note without losing the logged time, and moves the day', async () => {
+    const updatePerson = vi.spyOn(peopleLib, 'updatePerson').mockResolvedValue(null);
+    try {
+      render(
+        createElement(PersonDetail, {
+          person: withInteractions,
+          domains: [],
+          onClose: () => {},
+          onDeleted: () => {},
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', edit));
+      expect((screen.getByLabelText('Interaction date') as HTMLInputElement).value).toBe(
+        '2026-12-20',
+      );
+      fireEvent.change(screen.getByLabelText('Interaction notes'), {
+        target: { value: 'Called about rent' },
+      });
+      await save();
+      expect(updatePerson).toHaveBeenLastCalledWith('person-1', {
+        interactions: [{ ...call, note: 'Called about rent' }, lunch],
+      });
+
+      fireEvent.click(screen.getByRole('button', edit));
+      fireEvent.change(screen.getByLabelText('Interaction date'), {
+        target: { value: '2026-12-19' },
+      });
+      await save();
+      expect(updatePerson).toHaveBeenLastCalledWith('person-1', {
+        interactions: [{ ...call, date: '2026-12-19' }, lunch],
+      });
+    } finally {
+      updatePerson.mockRestore();
+    }
+  });
+});
