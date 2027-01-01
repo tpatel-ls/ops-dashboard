@@ -444,3 +444,58 @@ describe('PersonDetail repeated submits', () => {
     }
   });
 });
+
+describe('PersonDetail fact edit', () => {
+  const birthday = { id: 'f1', label: 'Birthday', value: 'March 5' };
+  const city = { id: 'f2', label: 'City', value: 'Tulsa' };
+  const withFacts = { ...person, facts: [birthday, city] } as unknown as Person;
+  const open = async () => {
+    render(
+      createElement(PersonDetail, {
+        person: withFacts,
+        domains: [],
+        onClose: () => {},
+        onDeleted: () => {},
+      }),
+    );
+    // The panel takes focus on the next frame; edit after that, as a user would.
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit fact: Birthday' }));
+  };
+
+  it('corrects one fact in place', async () => {
+    const updatePerson = vi.spyOn(peopleLib, 'updatePerson').mockResolvedValue(null);
+    try {
+      await open();
+      fireEvent.change(screen.getByLabelText('Fact value'), { target: { value: ' March 15 ' } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      });
+
+      expect(updatePerson).toHaveBeenCalledWith('person-1', {
+        facts: [{ ...birthday, value: 'March 15' }, city],
+      });
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Edit fact: Birthday' }),
+      );
+    } finally {
+      updatePerson.mockRestore();
+    }
+  });
+
+  it('names the field that is too long and keeps the text', async () => {
+    await open();
+    const label = 'x'.repeat(201);
+    fireEvent.change(screen.getByLabelText('Fact label'), { target: { value: label } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save this fact. Your changes are still here. Fact label must contain at most 200 characters.',
+    );
+    expect((screen.getByLabelText('Fact label') as HTMLInputElement).value).toBe(label);
+  });
+});
