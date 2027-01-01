@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { Archive, ChevronDown, ChevronUp, Check, Flame, Trash2 } from 'lucide-react';
+import { Archive, ChevronDown, ChevronUp, Check, Flame, Pencil, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Domain, Routine, RoutineCheck } from '@ops-dashboard/core';
 import {
@@ -19,10 +19,13 @@ import { cn } from '@ops-dashboard/ui';
 import { knownValue } from '@/lib/known-value';
 import { useToday } from '@/lib/use-today';
 import { RoutineForm } from '@/components/routine-form';
+import { RoutineEditForm } from '@/components/routine-edit-form';
 import { LoadingStatus } from '@/components/loading-status';
 import { countLabel } from '@/lib/count-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
+import { useFollowFocus, type FollowFocus } from '@/lib/use-follow-focus';
+import { useReturnFocus } from '@/lib/use-return-focus';
 
 /* ─── helpers ─────────────────────────────────────────────────── */
 
@@ -40,12 +43,24 @@ const TIME_OF_DAY_ORDER = ['morning', 'afternoon', 'evening', 'anytime'];
 interface RoutineCardProps {
   routine: Routine;
   checks: RoutineCheck[];
-  domain: Domain | undefined;
+  domains: Domain[];
   today: string;
   removalFocus?: RemovalFocus;
+  moveFocus: FollowFocus;
 }
 
-function RoutineCard({ routine, checks, domain, today, removalFocus }: RoutineCardProps) {
+function RoutineCard({
+  routine,
+  checks,
+  domains,
+  today,
+  removalFocus,
+  moveFocus,
+}: RoutineCardProps) {
+  const domain = domains.find((candidate) => candidate.id === routine.domainId);
+  const [editing, setEditing] = useState(false);
+  // The form replaces the card's content, the Edit button included.
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   const doneToday = isRoutineDoneOn(checks, routine.id, today);
   // toggleRoutineCheck refuses a day outside the routine's start and end, so a
   // finished fixed routine must not offer a check that can only fail.
@@ -121,6 +136,19 @@ function RoutineCard({ routine, checks, domain, today, removalFocus }: RoutineCa
       event.currentTarget,
       () => deleteRoutine(routine.id),
       'Could not delete this routine.',
+    );
+  }
+
+  if (editing) {
+    return (
+      <li className="surface-flat flex px-4 py-3">
+        <RoutineEditForm
+          routine={routine}
+          domains={domains}
+          moveFocus={moveFocus}
+          onDone={() => setEditing(false)}
+        />
+      </li>
     );
   }
 
@@ -212,6 +240,17 @@ function RoutineCard({ routine, checks, domain, today, removalFocus }: RoutineCa
       {/* Actions (visible on hover) */}
       <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
         <button
+          ref={editButtonRef}
+          type="button"
+          onClick={() => setEditing(true)}
+          data-follow-focus={`${routine.id}-edit`}
+          className="text-muted-foreground hover:text-foreground inline-flex size-7 items-center justify-center rounded-md transition-colors"
+          aria-label={`Edit routine: ${routine.name}`}
+          title="Edit"
+        >
+          <Pencil className="size-3.5" aria-hidden />
+        </button>
+        <button
           type="button"
           onClick={handleArchive}
           onBlur={() => setConfirmingArchive(false)}
@@ -257,6 +296,7 @@ interface TimeOfDaySectionProps {
   domains: Domain[];
   today: string;
   removalFocus: RemovalFocus;
+  moveFocus: FollowFocus;
 }
 
 function TimeOfDaySection({
@@ -266,10 +306,10 @@ function TimeOfDaySection({
   domains,
   today,
   removalFocus,
+  moveFocus,
 }: TimeOfDaySectionProps) {
   if (routines.length === 0) return null;
 
-  const domainMap = new Map(domains.map((d) => [d.id, d]));
   const doneCount = routines.filter((r) => isRoutineDoneOn(checks, r.id, today)).length;
 
   return (
@@ -294,9 +334,10 @@ function TimeOfDaySection({
             key={r.id}
             routine={r}
             checks={checks}
-            domain={r.domainId ? domainMap.get(r.domainId) : undefined}
+            domains={domains}
             today={today}
             removalFocus={removalFocus}
+            moveFocus={moveFocus}
           />
         ))}
       </ul>
@@ -414,6 +455,13 @@ export function RoutinesView() {
     return { routines, checks, domains };
   });
   const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(data?.routines);
+  // A new time of day files the routine under another heading, which mounts
+  // its card again there.
+  const {
+    containerRef: moveFocusRef,
+    follow,
+    forget: forgetMove,
+  } = useFollowFocus<HTMLDivElement>(data?.routines);
 
   if (data === undefined) {
     return (
@@ -457,7 +505,7 @@ export function RoutinesView() {
 
       {/* Active routines grouped by time of day */}
       {hasActive && (
-        <div className="grid gap-6">
+        <div ref={moveFocusRef} className="grid gap-6">
           {TIME_OF_DAY_ORDER.map((tod) => (
             <TimeOfDaySection
               key={tod}
@@ -467,6 +515,7 @@ export function RoutinesView() {
               domains={domains}
               today={today}
               removalFocus={{ remember, forget }}
+              moveFocus={{ follow, forget: forgetMove }}
             />
           ))}
         </div>
