@@ -503,15 +503,32 @@ function FoodLogForm({
 }) {
   // The fields as they were when the form opened, to tell what was edited here
   // from what changed on another device in the meantime.
-  const [opened] = useState({ description: log.description, day: localDay(log.date) ?? '' });
+  const [opened] = useState({
+    description: log.description,
+    day: localDay(log.date) ?? '',
+    items: safeFoodItems(log.items),
+  });
   const [description, setDescription] = useState(opened.description);
   const [day, setDay] = useState(opened.day);
+  // Calories are an AI estimate, and a wrong one could not be corrected. Each
+  // field holds text, by position, since items have no id.
+  const [openedCalories] = useState(() => opened.items.map((item) => String(item.calories)));
+  const [calories, setCalories] = useState(openedCalories);
   const fieldsRef = useRef<HTMLDivElement>(null);
 
   async function save() {
     const patch: Partial<FoodLog> = {};
     if (description !== opened.description) patch.description = description;
     if (day !== opened.day) patch.date = day;
+    if (calories.some((value, i) => value !== openedCalories[i])) {
+      patch.items = opened.items.map((item, i) => {
+        const value = calories[i]!;
+        if (value === openedCalories[i]) return item;
+        // An empty field would otherwise be stored as 0 kcal.
+        if (!value.trim()) throw new Error(`Enter the calories for ${item.name}.`);
+        return { ...item, calories: Number(value) };
+      });
+    }
     if (Object.keys(patch).length === 0) return;
     // An entry given another day leaves the one on screen, form and all.
     if (patch.date && fieldsRef.current) removalFocus?.remember(fieldsRef.current);
@@ -549,6 +566,24 @@ function FoodLogForm({
           onChange={(e) => setDay(e.target.value)}
         />
       </div>
+      {opened.items.map((item, i) => (
+        <label
+          key={i}
+          className="text-muted-foreground flex items-center justify-between gap-2 text-xs"
+        >
+          <span className="min-w-0 wrap-anywhere">{item.name} (kcal)</span>
+          <input
+            className="input w-24 shrink-0"
+            type="number"
+            min={0}
+            step="any"
+            value={calories[i]}
+            onChange={(e) =>
+              setCalories((values) => values.map((value, j) => (j === i ? e.target.value : value)))
+            }
+          />
+        </label>
+      ))}
     </InlineEditForm>
   );
 }
