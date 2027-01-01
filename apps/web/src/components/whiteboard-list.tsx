@@ -4,12 +4,15 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { cn } from '@ops-dashboard/ui';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, PenLine, Plus, Trash2 } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
-import { createWhiteboard, softDeleteWhiteboard } from '@/lib/whiteboards';
+import type { Whiteboard } from '@ops-dashboard/core';
+import { createWhiteboard, renameWhiteboard, softDeleteWhiteboard } from '@/lib/whiteboards';
 import { compareWhiteboardUpdates, whiteboardUpdatedLabel } from '@/lib/whiteboard-presentation';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
+import { useReturnFocus } from '@/lib/use-return-focus';
+import { InlineEditForm } from '@/components/inline-edit-form';
 
 export function WhiteboardList() {
   const [name, setName] = useState('');
@@ -87,25 +90,84 @@ export function WhiteboardList() {
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2">
           {boards?.map((b) => (
-            <li key={b.id} className="surface dot-grid relative h-36 overflow-hidden">
-              <Link
-                href={`/whiteboards/${b.id}`}
-                className="hover:bg-accent/30 flex h-full flex-col justify-between p-3 pr-12 transition-colors"
-              >
-                <div className="flex min-w-0 items-center gap-2 text-xs">
-                  <Pencil className="text-primary size-3.5" aria-hidden />
-                  <span className="text-foreground truncate font-medium">{b.name}</span>
-                </div>
-                <div className="text-subtle-foreground font-mono text-[10px]">
-                  {whiteboardUpdatedLabel(b.updatedAt)}
-                </div>
-              </Link>
-              <DeleteWhiteboardButton id={b.id} name={b.name} removalFocus={{ remember, forget }} />
-            </li>
+            <WhiteboardCard key={b.id} board={b} removalFocus={{ remember, forget }} />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+/** A board could be named once and never renamed, so a typo stayed for good. */
+export function WhiteboardCard({
+  board,
+  removalFocus,
+}: {
+  board: Whiteboard;
+  removalFocus?: RemovalFocus;
+}) {
+  // The name as it was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  // The form replaces the card's content, the Rename button included.
+  const renameButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+
+  if (opened !== null) {
+    return (
+      <li className="surface flex min-h-36 p-3">
+        <InlineEditForm
+          label={`Rename whiteboard: ${opened}`}
+          canSave={Boolean(name.trim())}
+          failure="Could not rename this whiteboard. Your name is still here."
+          // Saving an untouched name would undo a rename that synced in while
+          // the form was open.
+          onSave={async () => {
+            if (name !== opened) await renameWhiteboard(board.id, name);
+          }}
+          onDone={() => setOpened(null)}
+        >
+          <input
+            className="input"
+            aria-label="New whiteboard name"
+            autoFocus
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </InlineEditForm>
+      </li>
+    );
+  }
+
+  return (
+    <li className="surface dot-grid relative h-36 overflow-hidden">
+      <Link
+        href={`/whiteboards/${board.id}`}
+        className="hover:bg-accent/30 flex h-full flex-col justify-between p-3 pr-22 transition-colors"
+      >
+        <div className="flex min-w-0 items-center gap-2 text-xs">
+          <PenLine className="text-primary size-3.5" aria-hidden />
+          <span className="text-foreground truncate font-medium">{board.name}</span>
+        </div>
+        <div className="text-subtle-foreground font-mono text-[10px]">
+          {whiteboardUpdatedLabel(board.updatedAt)}
+        </div>
+      </Link>
+      <button
+        ref={renameButtonRef}
+        type="button"
+        onClick={() => {
+          setOpened(board.name);
+          setName(board.name);
+        }}
+        title="Rename whiteboard"
+        aria-label={`Rename ${board.name}`}
+        className="text-subtle-foreground hover:bg-accent hover:text-foreground absolute top-2 right-11 inline-flex size-9 items-center justify-center rounded-md transition-colors"
+      >
+        <Pencil className="size-4" aria-hidden />
+      </button>
+      <DeleteWhiteboardButton id={board.id} name={board.name} removalFocus={removalFocus} />
+    </li>
   );
 }
 
