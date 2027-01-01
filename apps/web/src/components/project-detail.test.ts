@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Domain, Organization, Project, Task } from '@ops-dashboard/core';
+import type { Domain, Organization, Project, Task, WorkLog } from '@ops-dashboard/core';
 
 let liveOrganizations: Array<Partial<Organization>> = [];
 let liveProjects: Array<Partial<Project>> = [];
@@ -30,11 +30,13 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
       toArray: async () => projectTasks,
       where: () => ({ equals: () => ({ toArray: async () => liveTasks }) }),
     },
-    workLogs: { toArray: async () => [] },
+    workLogs: { toArray: async () => liveWorkLogs },
   }),
 }));
 let liveTasks: Array<{ id: string; deletedAt?: string }> = [];
 let projectTasks: Array<Partial<Task>> = [];
+let liveWorkLogs: Array<Partial<WorkLog>> = [];
+const deleteWorkLog = vi.fn();
 const logWork = vi.fn();
 const addTaskToProject = vi.fn();
 vi.mock('@/lib/tasks', async (importOriginal) => ({
@@ -44,6 +46,7 @@ vi.mock('@/lib/tasks', async (importOriginal) => ({
 vi.mock('@/lib/worklogs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/worklogs')>()),
   logWork,
+  deleteWorkLog,
 }));
 
 const {
@@ -62,6 +65,8 @@ afterEach(() => {
   liveOrganizations = [];
   liveProjects = [];
   projectTasks = [];
+  liveWorkLogs = [];
+  deleteWorkLog.mockReset();
   logWork.mockReset();
   addTaskToProject.mockReset();
 });
@@ -945,5 +950,62 @@ describe('ChecklistsSection edit', () => {
       'Could not save this item. Your text is still here. Checklist item must contain at most 500 characters.',
     );
     expect((screen.getByLabelText('Checklist item') as HTMLInputElement).value).toBe(text);
+  });
+});
+
+describe('LogWorkSection logged work', () => {
+  const project = { id: 'p-1', name: 'Launch', status: 'active' } as Project;
+  const workLog = (id: string, at: string, minutes: number, note?: string) => ({
+    id,
+    projectId: 'p-1',
+    at,
+    minutes,
+    note,
+  });
+
+  it('lists this project, newest first, and removes an entry on a second activation', async () => {
+    deleteWorkLog.mockResolvedValue(undefined);
+    liveWorkLogs = [
+      workLog('w1', '2020-03-02T15:00:00.000Z', 30, 'Kickoff'),
+      workLog('w2', '2020-03-05T15:00:00.000Z', 45, 'Draft copy'),
+      { ...workLog('w3', '2020-03-06T15:00:00.000Z', 60), projectId: 'p-2' },
+      { ...workLog('w4', '2020-03-07T15:00:00.000Z', 60), deletedAt: '2020-03-08T00:00:00.000Z' },
+    ];
+    render(createElement(LogWorkSection, { project }));
+
+    const list = await screen.findByRole('list', { name: 'Logged work' });
+    expect(Array.from(list.children).map((row) => row.textContent)).toEqual([
+      'Mar 5, 202045mDraft copy',
+      'Mar 2, 202030mKickoff',
+    ]);
+    const remove = screen.getByRole('button', {
+      name: 'Remove work log: 45 minutes on Mar 5, 2020',
+    });
+    fireEvent.click(remove);
+    expect(deleteWorkLog).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(remove));
+    expect(deleteWorkLog).toHaveBeenCalledWith('w2');
+  });
+
+  it('keeps a long history behind a button and reports a removal that fails', async () => {
+    deleteWorkLog.mockRejectedValue(new Error('Database closed'));
+    liveWorkLogs = Array.from({ length: 7 }, (_, i) =>
+      workLog(`w${i}`, `2020-03-0${i + 1}T15:00:00.000Z`, 10 + i),
+    );
+    render(createElement(LogWorkSection, { project }));
+
+    const list = await screen.findByRole('list', { name: 'Logged work' });
+    expect(list.children).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7 work logs' }));
+    expect(list.children).toHaveLength(7);
+
+    const remove = screen.getByRole('button', {
+      name: 'Remove work log: 10 minutes on Mar 1, 2020',
+    });
+    fireEvent.click(remove);
+    await act(async () => fireEvent.click(remove));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not remove this work log. Database closed',
+    );
   });
 });

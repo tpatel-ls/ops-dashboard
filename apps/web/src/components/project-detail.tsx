@@ -37,7 +37,9 @@ import {
 import { wrapTabFocus } from '@/lib/focus-trap';
 import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
-import { logWork, workLoggedHours } from '@/lib/worklogs';
+import { deleteWorkLog, logWork, workLoggedHours, workLogMinutes } from '@/lib/worklogs';
+import { shortDayLabel } from '@/lib/calendar-label';
+import { newestFirstBy } from '@/lib/recency';
 import { validWorkMinutes } from '@/lib/work-logger';
 import { addTaskToProject, setTaskStatus, updateTask } from '@/lib/tasks';
 import { compareProjectTasks } from '@/lib/task-query';
@@ -82,7 +84,7 @@ function RemoveEntryButton({
   name,
   onRemove,
 }: {
-  kind: 'milestone' | 'item';
+  kind: 'milestone' | 'item' | 'work log';
   name: string;
   onRemove: (trigger: HTMLElement) => void;
 }) {
@@ -1146,6 +1148,9 @@ function TaskRow({
 
 // ─── Log work ─────────────────────────────────────────────────────────────────
 
+/** Entries listed before "Show all". */
+const RECENT_WORK_LOGS = 5;
+
 export function LogWorkSection({ project }: { project: Project }) {
   const [minutes, setMinutes] = useState('');
   const [note, setNote] = useState('');
@@ -1155,11 +1160,30 @@ export function LogWorkSection({ project }: { project: Project }) {
   const [minutesInvalid, setMinutesInvalid] = useState(false);
   const errorId = `project-${project.id}-log-error`;
 
-  const totalHours = useLiveQuery(async () => {
+  const logs = useLiveQuery(async () => {
     const all = await getDb().workLogs.toArray();
-    const logs = all.filter((w) => !w.deletedAt && w.projectId === project.id);
-    return workLoggedHours(logs).toFixed(1);
+    return all.filter((w) => !w.deletedAt && w.projectId === project.id).sort(newestFirstBy('at'));
   }, [project.id]);
+  const totalHours = logs && workLoggedHours(logs).toFixed(1);
+  const today = useToday();
+
+  // Logged work only ever showed as a total, so a note could not be read back
+  // and an entry logged twice, or with the wrong minutes, stayed in it.
+  const [showAll, setShowAll] = useState(false);
+  const shownLogs = showAll ? logs : logs?.slice(0, RECENT_WORK_LOGS);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(logs);
+
+  async function removeLog(id: string, trigger: HTMLElement) {
+    setRemoveError(null);
+    remember(trigger);
+    try {
+      await deleteWorkLog(id);
+    } catch (err) {
+      forget();
+      setRemoveError(saveErrorMessage('Could not remove this work log.', err));
+    }
+  }
 
   async function handleLog() {
     // Enter in the note field calls this directly, past the Log button's
@@ -1187,7 +1211,7 @@ export function LogWorkSection({ project }: { project: Project }) {
   }
 
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={containerRef} tabIndex={-1} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <Timer className="text-muted-foreground size-3.5" aria-hidden />
         <h3 className="text-subtle-foreground font-mono text-[10px] tracking-[0.18em] uppercase">
@@ -1274,6 +1298,48 @@ export function LogWorkSection({ project }: { project: Project }) {
           ) : null}
         </div>
       )}
+      {shownLogs && shownLogs.length > 0 ? (
+        <ul aria-label="Logged work" className="flex flex-col gap-1">
+          {shownLogs.map((log) => {
+            const day = localDay(log.at);
+            const dayLabel = day ? shortDayLabel(day, today) : 'Date unavailable';
+            const minutes = workLogMinutes(log.minutes);
+            return (
+              <li key={log.id} className="group flex items-start gap-2 text-xs">
+                <span className="text-subtle-foreground w-20 shrink-0 py-1 font-mono text-[10px]">
+                  {dayLabel}
+                </span>
+                <span className="text-muted-foreground w-12 shrink-0 py-1 font-mono text-[10px]">
+                  {minutes}m
+                </span>
+                <span className="min-w-0 flex-1 py-0.5 wrap-anywhere whitespace-pre-wrap">
+                  {log.note}
+                </span>
+                <RemoveEntryButton
+                  kind="work log"
+                  name={`${minutes} minutes on ${dayLabel}`}
+                  onRemove={(trigger) => void removeLog(log.id, trigger)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {logs && logs.length > RECENT_WORK_LOGS ? (
+        <button
+          type="button"
+          onClick={() => setShowAll((open) => !open)}
+          aria-expanded={showAll}
+          className="text-primary min-h-9 self-start text-xs font-medium hover:underline"
+        >
+          {showAll ? 'Show recent work only' : `Show all ${logs.length} work logs`}
+        </button>
+      ) : null}
+      {removeError ? (
+        <p role="alert" className="text-destructive text-xs">
+          {removeError}
+        </p>
+      ) : null}
     </section>
   );
 }
