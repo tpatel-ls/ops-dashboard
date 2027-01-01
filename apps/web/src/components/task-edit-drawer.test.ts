@@ -902,3 +902,45 @@ describe('TaskEditDrawer checklist step edit', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });
+
+describe('TaskEditDrawer removals', () => {
+  it('keep focus in the drawer when a tag or step takes its button away', async () => {
+    const step = (id: string, text: string) => ({ id, text, done: false });
+    vi.mocked(updateTask).mockReset();
+    vi.mocked(updateTask).mockImplementation(async (_id, patch) => {
+      liveTask = { ...liveTask!, ...patch };
+      for (const run of liveQueries) run();
+    });
+    liveTask = {
+      id: 'task-1',
+      title: 'Trip',
+      status: 'todo',
+      priority: 0,
+      tags: ['home'],
+      reminders: [],
+      checklist: [step('c1', 'Pack bags'), step('c2', 'Book taxi')],
+    } as unknown as Task;
+    useAppStore.setState({ editTaskId: 'task-1' });
+    render(createElement(TaskEditDrawer));
+    const remove = async (name: string) => {
+      const button = await screen.findByRole('button', { name });
+      button.focus();
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await vi.waitFor(() => expect(screen.queryByRole('button', { name })).toBeNull());
+    };
+
+    try {
+      await remove('Remove Pack bags');
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Book taxi' }));
+
+      // The last tag has no neighbour, so focus stays on the drawer's content.
+      await remove('Remove tag home');
+      expect(document.activeElement).not.toBe(document.body);
+      expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+    } finally {
+      vi.mocked(updateTask).mockReset();
+    }
+  });
+});

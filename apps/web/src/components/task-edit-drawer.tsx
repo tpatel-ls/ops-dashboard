@@ -25,6 +25,7 @@ import { wrapTabFocus } from '@/lib/focus-trap';
 import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import {
   availableTask,
@@ -264,6 +265,17 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
   // drawer is only rendered in the browser, after a task was picked.
   const [permission] = useState(notificationPermission);
 
+  // Removing a tag, reminder, or step takes the focused button with it, and
+  // focus fell to the page body, outside the drawer's focus trap.
+  const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(task);
+
+  async function saveRemoval(trigger: HTMLElement, patch: Partial<Task>): Promise<boolean> {
+    remember(trigger);
+    const saved = await save(patch);
+    if (!saved) forget();
+    return saved;
+  }
+
   // Every field saves as it changes, and `updateTask` throws on input it
   // rejects (an end time before the start, text past its length limit).
   // Unhandled, the edit silently did not stick.
@@ -313,7 +325,11 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <>
       {
-        <div className="space-y-5 p-4 sm:space-y-6 sm:p-5">
+        <div
+          ref={containerRef}
+          tabIndex={-1}
+          className="space-y-5 p-4 outline-none sm:space-y-6 sm:p-5"
+        >
           {saveError ? (
             <p role="alert" className="text-destructive text-xs">
               {saveError}
@@ -594,7 +610,10 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => save({ tags: tags.filter((x) => x !== t) })}
+                  onClick={(event) =>
+                    void saveRemoval(event.currentTarget, { tags: tags.filter((x) => x !== t) })
+                  }
+                  data-removal-focus="tag"
                   aria-label={`Remove tag ${t}`}
                   className="group bg-accent text-accent-foreground hover:bg-destructive/10 hover:text-destructive inline-flex min-h-8 items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
                 >
@@ -651,12 +670,14 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   </span>
                   <button
                     type="button"
-                    onClick={async () => {
+                    data-removal-focus="reminder"
+                    onClick={async (event) => {
                       // Take it off the task first. Deleting the scheduled
                       // reminder first and then failing the save left one
                       // still listed that would never fire, and a failed
                       // delete was an unhandled rejection with nothing said.
-                      if (!(await save({ reminders: reminders.filter((x) => x.id !== r.id) }))) {
+                      const remaining = reminders.filter((x) => x.id !== r.id);
+                      if (!(await saveRemoval(event.currentTarget, { reminders: remaining }))) {
                         return;
                       }
                       try {
@@ -723,6 +744,11 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                   checklist={checklist}
                   item={item}
                   onSave={(next) => void save({ checklist: next })}
+                  onRemove={(trigger) =>
+                    void saveRemoval(trigger, {
+                      checklist: checklist.filter((c) => c.id !== item.id),
+                    })
+                  }
                   onRename={(text) =>
                     updateTask(task.id, {
                       checklist: checklist.map((c) => (c.id === item.id ? { ...c, text } : c)),
@@ -850,11 +876,13 @@ function ChecklistRow({
   checklist,
   item,
   onSave,
+  onRemove,
   onRename,
 }: {
   checklist: ChecklistItem[];
   item: ChecklistItem;
   onSave: (checklist: ChecklistItem[]) => void;
+  onRemove: (trigger: HTMLElement) => void;
   onRename: (text: string) => Promise<unknown>;
 }) {
   // A step could not be corrected: fixing a typo meant removing it and adding
@@ -918,9 +946,8 @@ function ChecklistRow({
       </button>
       <button
         type="button"
-        onClick={() => {
-          onSave(checklist.filter((c) => c.id !== item.id));
-        }}
+        onClick={(event) => onRemove(event.currentTarget)}
+        data-removal-focus="step"
         className="text-subtle-foreground hover:bg-destructive/10 hover:text-destructive inline-flex size-9 shrink-0 items-center justify-center rounded-md"
         aria-label={`Remove ${item.text}`}
       >
