@@ -3,11 +3,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, useRef, useEffect } from 'react';
 import { useReturnFocus } from '@/lib/use-return-focus';
-import { Calendar, Lightbulb, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Lightbulb, MessageSquare, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { getDb } from '@ops-dashboard/core';
 import type { Domain, Interaction, Person, PersonFact } from '@ops-dashboard/core';
 import { relativeTimeLabel } from '@/lib/relative-time';
 import { useNow } from '@/lib/use-now';
+import { InlineEditForm } from '@/components/inline-edit-form';
 import { wrapTabFocus } from '@/lib/focus-trap';
 import { useModalLayer } from '@/lib/modal-layer';
 import { useBodyScrollLock } from '@/lib/use-body-scroll-lock';
@@ -171,6 +172,11 @@ function FactsSection({ person }: { person: Person }) {
             <FactRow
               key={fact.id}
               fact={fact}
+              onSave={(next) =>
+                updatePerson(person.id, {
+                  facts: facts.map((other) => (other.id === fact.id ? next : other)),
+                })
+              }
               onRemove={(trigger) => void removeFact(fact.id, trigger)}
             />
           ))}
@@ -187,9 +193,11 @@ function FactsSection({ person }: { person: Person }) {
 
 function FactRow({
   fact,
+  onSave,
   onRemove,
 }: {
   fact: PersonFact;
+  onSave: (next: PersonFact) => Promise<unknown>;
   onRemove: (trigger: HTMLElement) => void;
 }) {
   // Removing takes a second activation, as deleting a journal entry or a
@@ -205,6 +213,53 @@ function FactRow({
     onRemove(event.currentTarget);
   }
 
+  // A fact could be added and removed but not corrected. Holds the fact as it
+  // was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<PersonFact | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+  const [label, setLabel] = useState('');
+  const [value, setValue] = useState('');
+
+  if (opened) {
+    return (
+      <li className="surface-flat flex p-3">
+        <InlineEditForm
+          label={`Edit fact: ${opened.label}`}
+          canSave={Boolean(label.trim() && value.trim())}
+          failure="Could not save this fact. Your changes are still here."
+          // Only what was edited here, so an untouched field keeps a change
+          // that synced in while the form was open. makeFact names the field
+          // that is too long.
+          onSave={async () => {
+            if (label === opened.label && value === opened.value) return;
+            const edited = makeFact(
+              label !== opened.label ? label : fact.label,
+              value !== opened.value ? value : fact.value,
+            );
+            await onSave({ ...fact, label: edited.label, value: edited.value });
+          }}
+          onDone={() => setOpened(null)}
+        >
+          <input
+            className="input"
+            aria-label="Fact label"
+            required
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+          <input
+            className="input"
+            aria-label="Fact value"
+            autoFocus
+            required
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </InlineEditForm>
+      </li>
+    );
+  }
+
   return (
     <li className="group surface-flat flex items-center gap-2 px-3 py-2">
       <div className="min-w-0 flex-1">
@@ -215,6 +270,20 @@ function FactRow({
           <span className="text-foreground text-sm">{fact.value}</span>
         </div>
       </div>
+      <button
+        ref={editButtonRef}
+        type="button"
+        onClick={() => {
+          setLabel(fact.label);
+          setValue(fact.value);
+          setOpened(fact);
+        }}
+        aria-label={`Edit fact: ${fact.label}`}
+        title="Edit"
+        className="text-muted-foreground hover:text-foreground inline-flex size-6 items-center justify-center rounded opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+      >
+        <Pencil className="size-3.5" aria-hidden />
+      </button>
       <button
         type="button"
         onClick={handleRemove}
