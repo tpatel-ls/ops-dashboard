@@ -293,3 +293,37 @@ describe('FoodLogRow', () => {
     expect((select as HTMLSelectElement).value).toBe('snack');
   });
 });
+
+describe('FoodLogRow editing', () => {
+  const press = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }));
+    });
+
+  it('moves an entry to the day it was eaten without sending untouched fields', async () => {
+    render(createElement(FoodLogRow, { log: foodLog }));
+    await press('Edit Two eggs');
+    fireEvent.change(screen.getByLabelText('Day eaten'), { target: { value: '2026-11-25' } });
+    await press('Save');
+
+    expect(updateFoodLog).toHaveBeenCalledWith('log-1', { date: '2026-11-25' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Two eggs' }));
+  });
+
+  it('keeps the edit open when the save fails', async () => {
+    updateFoodLog.mockRejectedValueOnce(new Error('Database closed'));
+    render(createElement(FoodLogRow, { log: foodLog }));
+    await press('Edit Two eggs');
+    fireEvent.change(screen.getByLabelText('Food description'), {
+      target: { value: 'Three eggs' },
+    });
+    await press('Save');
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Could not save this entry. Your changes are still here. Database closed',
+    );
+    expect((screen.getByLabelText('Food description') as HTMLInputElement).value).toBe(
+      'Three eggs',
+    );
+  });
+});
