@@ -58,3 +58,25 @@ describe('JournalCard editing', () => {
     expect((screen.getByLabelText('Entry title') as HTMLInputElement).value).toBe('Launch');
   });
 });
+
+describe('JournalCard mood', () => {
+  it('corrects or clears the mood of a saved entry', async () => {
+    updateJournalEntry.mockResolvedValue(null);
+    render(createElement(JournalCard, { entry: { ...entry, mood: 'rough' } }));
+    await press(edit);
+    type('Entry mood', 'good');
+    await press('Save Entry');
+    expect(updateJournalEntry).toHaveBeenLastCalledWith('j1', { mood: 'good' });
+
+    await press(edit);
+    type('Entry mood', '');
+    await press('Save Entry');
+    expect(updateJournalEntry).toHaveBeenLastCalledWith('j1', { mood: undefined });
+  });
+
+  it('keeps a mood it has no label for instead of showing another', async () => {
+    render(createElement(JournalCard, { entry: { ...entry, mood: 'wistful' } }));
+    await press(edit);
+    expect((screen.getByLabelText('Entry mood') as HTMLSelectElement).value).toBe('wistful');
+  });
+});
