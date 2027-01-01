@@ -463,7 +463,7 @@ export function QuoteCard({
                   key={thought.id}
                   className="group/thought flex items-start justify-between gap-2"
                 >
-                  <p className="text-muted-foreground flex-1 text-[13px] leading-snug">
+                  <p className="text-muted-foreground min-w-0 flex-1 text-[13px] leading-snug wrap-anywhere whitespace-pre-wrap">
                     {thought.text}
                   </p>
                   <button
