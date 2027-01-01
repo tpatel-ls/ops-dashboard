@@ -840,3 +840,57 @@ describe('ChecklistsSection remove', () => {
     }
   });
 });
+
+describe('MilestonesSection edit', () => {
+  const beta = { id: 'm1', title: 'Beta', done: false, dueAt: '2026-12-03' };
+  const launch = { id: 'm2', title: 'Launch day', done: true };
+  const project = {
+    id: 'p-1',
+    name: 'Launch',
+    status: 'active',
+    milestones: [beta, launch],
+  } as unknown as Project;
+  const save = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+
+  it('renames, moves, and undates a milestone without reordering the list', async () => {
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null);
+    try {
+      render(createElement(MilestonesSection, { project }));
+      const edit = { name: 'Edit milestone: Beta' };
+      fireEvent.click(screen.getByRole('button', edit));
+      fireEvent.change(screen.getByLabelText('Milestone due date'), {
+        target: { value: '2026-12-10' },
+      });
+      await save();
+      expect(updateProject).toHaveBeenLastCalledWith('p-1', {
+        milestones: [{ ...beta, dueAt: '2026-12-10' }, launch],
+      });
+      expect(document.activeElement).toBe(screen.getByRole('button', edit));
+
+      fireEvent.click(screen.getByRole('button', edit));
+      fireEvent.change(screen.getByLabelText('Milestone title'), { target: { value: 'Beta 2' } });
+      fireEvent.change(screen.getByLabelText('Milestone due date'), { target: { value: '' } });
+      await save();
+      expect(updateProject).toHaveBeenLastCalledWith('p-1', {
+        milestones: [{ id: 'm1', title: 'Beta 2', done: false }, launch],
+      });
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+
+  it('writes nothing when nothing was edited', async () => {
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null);
+    try {
+      render(createElement(MilestonesSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit milestone: Beta' }));
+      await save();
+      expect(updateProject).not.toHaveBeenCalled();
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+});

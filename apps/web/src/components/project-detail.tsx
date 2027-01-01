@@ -14,6 +14,7 @@ import {
   Timer,
   X,
 } from 'lucide-react';
+import { InlineEditForm } from '@/components/inline-edit-form';
 import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { getDb, localDay, newId } from '@ops-dashboard/core';
 import type {
@@ -112,6 +113,32 @@ function RemoveEntryButton({
       )}
     >
       <X className="size-3.5" aria-hidden />
+    </button>
+  );
+}
+
+/** Opens the form that corrects one entry of a list. */
+function EditEntryButton({
+  kind,
+  name,
+  onEdit,
+  ref,
+}: {
+  kind: 'milestone';
+  name: string;
+  onEdit: () => void;
+  ref: React.Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onEdit}
+      aria-label={`Edit ${kind}: ${name}`}
+      title="Edit"
+      className="text-muted-foreground hover:text-foreground inline-flex size-6 shrink-0 items-center justify-center rounded opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+    >
+      <Pencil className="size-3.5" aria-hidden />
     </button>
   );
 }
@@ -407,41 +434,18 @@ export function MilestonesSection({ project }: { project: Project }) {
       ) : (
         <ul className="flex flex-col gap-1">
           {milestones.map((m) => (
-            <li key={m.id} className="group flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void toggleMilestone(m.id)}
-                className={cn(
-                  'inline-flex size-9 shrink-0 items-center justify-center rounded-md border transition-all',
-                  m.done
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border-strong hover:border-primary text-transparent',
-                )}
-                aria-label={`${m.done ? 'Mark incomplete' : 'Mark complete'}: ${m.title}`}
-              >
-                <Check className="size-2.5" strokeWidth={3} />
-              </button>
-              <span
-                className={cn('flex-1 text-sm', m.done && 'text-muted-foreground line-through')}
-              >
-                {m.title}
-              </span>
-              {m.dueAt ? (
-                // Read like a task's day ("Tomorrow", "Overdue · Dec 3"), not
-                // the stored "2026-12-03".
-                <time
-                  dateTime={m.dueAt}
-                  className="text-subtle-foreground shrink-0 font-mono text-[10px]"
-                >
-                  {taskDateLabel(m.dueAt, today, m.done)}
-                </time>
-              ) : null}
-              <RemoveEntryButton
-                kind="milestone"
-                name={m.title}
-                onRemove={(trigger) => void removeMilestone(m.id, trigger)}
-              />
-            </li>
+            <MilestoneRow
+              key={m.id}
+              milestone={m}
+              today={today}
+              onToggle={() => void toggleMilestone(m.id)}
+              onSave={(next) =>
+                updateProject(project.id, {
+                  milestones: milestones.map((other) => (other.id === m.id ? next : other)),
+                })
+              }
+              onRemove={(trigger) => void removeMilestone(m.id, trigger)}
+            />
           ))}
         </ul>
       )}
@@ -451,6 +455,115 @@ export function MilestonesSection({ project }: { project: Project }) {
         </p>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * A milestone could be removed but not corrected, so moving one to another
+ * day meant removing it and adding it again at the end of the list.
+ */
+function MilestoneRow({
+  milestone,
+  today,
+  onToggle,
+  onSave,
+  onRemove,
+}: {
+  milestone: Milestone;
+  today: string;
+  onToggle: () => void;
+  onSave: (next: Milestone) => Promise<unknown>;
+  onRemove: (trigger: HTMLElement) => void;
+}) {
+  // The milestone as it was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<Milestone | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+  const [title, setTitle] = useState('');
+  const [dueDay, setDueDay] = useState('');
+
+  if (opened) {
+    return (
+      <li className="surface-flat flex p-3">
+        <InlineEditForm
+          label={`Edit milestone: ${opened.title}`}
+          canSave={Boolean(title.trim())}
+          failure="Could not save this milestone. Your changes are still here."
+          // Only what was edited here, so an untouched field keeps a change
+          // that synced in while the form was open.
+          onSave={async () => {
+            if (title === opened.title && dueDay === (opened.dueAt ?? '')) return;
+            const next = { ...milestone };
+            if (title !== opened.title) next.title = title.trim();
+            if (dueDay !== (opened.dueAt ?? '')) {
+              if (dueDay) next.dueAt = dueDay;
+              else delete next.dueAt;
+            }
+            await onSave(next);
+          }}
+          onDone={() => setOpened(null)}
+        >
+          <input
+            className="input"
+            aria-label="Milestone title"
+            autoFocus
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input
+            type="date"
+            className="input"
+            aria-label="Milestone due date"
+            value={dueDay}
+            onChange={(e) => setDueDay(e.target.value)}
+          />
+        </InlineEditForm>
+      </li>
+    );
+  }
+
+  return (
+    <li className="group flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        className={cn(
+          'inline-flex size-9 shrink-0 items-center justify-center rounded-md border transition-all',
+          milestone.done
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border-strong hover:border-primary text-transparent',
+        )}
+        aria-label={`${milestone.done ? 'Mark incomplete' : 'Mark complete'}: ${milestone.title}`}
+      >
+        <Check className="size-2.5" strokeWidth={3} />
+      </button>
+      <span
+        className={cn('flex-1 text-sm', milestone.done && 'text-muted-foreground line-through')}
+      >
+        {milestone.title}
+      </span>
+      {milestone.dueAt ? (
+        // Read like a task's day ("Tomorrow", "Overdue · Dec 3"), not
+        // the stored "2026-12-03".
+        <time
+          dateTime={milestone.dueAt}
+          className="text-subtle-foreground shrink-0 font-mono text-[10px]"
+        >
+          {taskDateLabel(milestone.dueAt, today, milestone.done)}
+        </time>
+      ) : null}
+      <EditEntryButton
+        ref={editButtonRef}
+        kind="milestone"
+        name={milestone.title}
+        onEdit={() => {
+          setTitle(milestone.title);
+          setDueDay(milestone.dueAt ?? '');
+          setOpened(milestone);
+        }}
+      />
+      <RemoveEntryButton kind="milestone" name={milestone.title} onRemove={onRemove} />
+    </li>
   );
 }
 
