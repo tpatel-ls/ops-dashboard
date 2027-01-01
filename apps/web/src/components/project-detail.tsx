@@ -124,7 +124,7 @@ function EditEntryButton({
   onEdit,
   ref,
 }: {
-  kind: 'milestone';
+  kind: 'milestone' | 'item';
   name: string;
   onEdit: () => void;
   ref: React.Ref<HTMLButtonElement>;
@@ -634,6 +634,17 @@ export function ChecklistsSection({ project }: { project: Project }) {
     }
   }
 
+  /** Rejects when the save does, so the item's form can stay open and say why. */
+  function renameItem(listId: string, itemId: string, text: string) {
+    return updateProject(project.id, {
+      checklists: checklists.map((cl) =>
+        cl.id === listId
+          ? { ...cl, items: cl.items.map((it) => (it.id === itemId ? { ...it, text } : it)) }
+          : cl,
+      ),
+    });
+  }
+
   const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(project.checklists);
 
   async function saveRemoval(updated: NamedChecklist[], trigger: HTMLElement, failure: string) {
@@ -736,6 +747,7 @@ export function ChecklistsSection({ project }: { project: Project }) {
               onToggleExpand={() => setExpandedList(expandedList === cl.id ? null : cl.id)}
               onToggleItem={(itemId) => void toggleItem(cl.id, itemId)}
               onAddItem={(text) => addItem(cl.id, text)}
+              onRenameItem={(itemId, text) => renameItem(cl.id, itemId, text)}
               onRemoveItem={(itemId, trigger) => removeItem(cl.id, itemId, trigger)}
               onRemove={(trigger) => removeList(cl.id, trigger)}
             />
@@ -752,6 +764,7 @@ function ChecklistGroup({
   onToggleExpand,
   onToggleItem,
   onAddItem,
+  onRenameItem,
   onRemoveItem,
   onRemove,
 }: {
@@ -760,6 +773,7 @@ function ChecklistGroup({
   onToggleExpand: () => void;
   onToggleItem: (id: string) => void;
   onAddItem: (text: string) => Promise<boolean>;
+  onRenameItem: (id: string, text: string) => Promise<unknown>;
   onRemoveItem: (id: string, trigger: HTMLElement) => void;
   onRemove: (trigger: HTMLElement) => void;
 }) {
@@ -815,34 +829,13 @@ function ChecklistGroup({
               <li className="text-subtle-foreground py-1 text-xs">Empty checklist.</li>
             ) : (
               checklist.items.map((it) => (
-                <li key={it.id} className="group flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onToggleItem(it.id)}
-                    className={cn(
-                      'inline-flex size-4 shrink-0 items-center justify-center rounded border transition-all',
-                      it.done
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border-strong hover:border-primary text-transparent',
-                    )}
-                    aria-label={`${it.done ? 'Uncheck' : 'Check'}: ${it.text}`}
-                  >
-                    <Check className="size-2.5" strokeWidth={3} />
-                  </button>
-                  <span
-                    className={cn(
-                      'flex-1 text-sm',
-                      it.done && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    {it.text}
-                  </span>
-                  <RemoveEntryButton
-                    kind="item"
-                    name={it.text}
-                    onRemove={(trigger) => onRemoveItem(it.id, trigger)}
-                  />
-                </li>
+                <ChecklistItemRow
+                  key={it.id}
+                  item={it}
+                  onToggle={() => onToggleItem(it.id)}
+                  onRename={(text) => onRenameItem(it.id, text)}
+                  onRemove={(trigger) => onRemoveItem(it.id, trigger)}
+                />
               ))
             )}
           </ul>
@@ -915,6 +908,80 @@ function ChecklistGroup({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** An item's text was fixed once added, so a typo meant adding it again. */
+function ChecklistItemRow({
+  item,
+  onToggle,
+  onRename,
+  onRemove,
+}: {
+  item: ChecklistItem;
+  onToggle: () => void;
+  onRename: (text: string) => Promise<unknown>;
+  onRemove: (trigger: HTMLElement) => void;
+}) {
+  // The text as it was when the form opened, or null while it is closed.
+  const [opened, setOpened] = useState<string | null>(null);
+  const editButtonRef = useReturnFocus<HTMLButtonElement>(opened !== null);
+  const [text, setText] = useState('');
+
+  if (opened !== null) {
+    return (
+      <li className="flex py-1">
+        <InlineEditForm
+          label={`Edit item: ${opened}`}
+          canSave={Boolean(text.trim())}
+          failure="Could not save this item. Your text is still here."
+          onSave={async () => {
+            if (text !== opened) await onRename(text.trim());
+          }}
+          onDone={() => setOpened(null)}
+        >
+          <input
+            className="input"
+            aria-label="Checklist item"
+            autoFocus
+            required
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </InlineEditForm>
+      </li>
+    );
+  }
+
+  return (
+    <li className="group flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        className={cn(
+          'inline-flex size-4 shrink-0 items-center justify-center rounded border transition-all',
+          item.done
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border-strong hover:border-primary text-transparent',
+        )}
+        aria-label={`${item.done ? 'Uncheck' : 'Check'}: ${item.text}`}
+      >
+        <Check className="size-2.5" strokeWidth={3} />
+      </button>
+      <span className={cn('flex-1 text-sm', item.done && 'text-muted-foreground line-through')}>
+        {item.text}
+      </span>
+      <EditEntryButton
+        ref={editButtonRef}
+        kind="item"
+        name={item.text}
+        onEdit={() => {
+          setText(item.text);
+          setOpened(item.text);
+        }}
+      />
+      <RemoveEntryButton kind="item" name={item.text} onRemove={onRemove} />
+    </li>
   );
 }
 
