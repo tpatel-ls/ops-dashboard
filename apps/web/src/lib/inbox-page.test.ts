@@ -18,6 +18,7 @@ vi.mock('@/components/view-shell', () => ({
   ViewShell: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+const { useAppStore } = await import('@/lib/app-store');
 const { default: InboxPage } = await import('../app/(app)/inbox/page');
 
 function capture(patch: Partial<Capture>): Capture {
@@ -63,6 +64,16 @@ describe('InboxPage', () => {
 
     expect(screen.getByText('to constructor')).toBeTruthy();
     expect(screen.getByText('archived')).toBeTruthy();
+  });
+
+  it('opens the task a capture became', () => {
+    captures = [capture({ status: 'triaged', routedTo: { type: 'task', id: 'task-9' } })];
+    render(createElement(InboxPage));
+    fireEvent.click(screen.getByRole('button', { name: 'Triaged' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open task from Call the bank' }));
+
+    expect(useAppStore.getState().editTaskId).toBe('task-9');
+    useAppStore.getState().closeEdit();
   });
 
   it('deletes a capture only on a second activation', () => {
