@@ -654,7 +654,7 @@ export function FoodLogRow({
                 key={`${log.id}-${i}`}
                 className="text-muted-foreground flex items-baseline gap-1.5 text-xs"
               >
-                <span className="truncate">
+                <span className="min-w-0 wrap-anywhere">
                   {item.name}
                   {item.quantity ? (
                     <span className="text-subtle-foreground"> ({item.quantity})</span>

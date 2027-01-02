@@ -57,6 +57,14 @@ describe('NoteForm tags', () => {
 });
 
 describe('NoteCard', () => {
+  it('does not cut a long title, which is shown nowhere else', () => {
+    const title = 'Questions to settle before the quarterly planning meeting with the team';
+    const note = { id: 'n1', title, body: 'Budget', tags: [] } as unknown as Note;
+    render(createElement(NoteCard, { note }));
+
+    expect(screen.getByText(title).className).not.toMatch(/truncate|line-clamp/);
+  });
+
   it('names the note its flag and delete buttons act on', () => {
     render(
       createElement('ul', null, [

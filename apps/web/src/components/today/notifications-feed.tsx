@@ -105,7 +105,8 @@ export function NotificationsFeed() {
               <li key={n.id} className="flex items-start gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="truncate text-[13px] leading-5">{n.title}</span>
+                    {/* Nothing opens a notification, so show all of it here. */}
+                    <span className="min-w-0 text-[13px] leading-5 wrap-anywhere">{n.title}</span>
                     <span
                       className={cn(
                         'bg-bg-sunken text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] uppercase',
@@ -115,7 +116,7 @@ export function NotificationsFeed() {
                     </span>
                   </div>
                   {n.body && (
-                    <p className="text-muted-foreground mt-0.5 line-clamp-2 text-[12px]">
+                    <p className="text-muted-foreground mt-0.5 text-[12px] wrap-anywhere whitespace-pre-wrap">
                       {n.body}
                     </p>
                   )}
