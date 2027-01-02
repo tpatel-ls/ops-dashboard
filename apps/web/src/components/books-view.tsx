@@ -21,6 +21,8 @@ import { knownValue } from '@/lib/known-value';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useToday } from '@/lib/use-today';
 import { LoadingStatus } from '@/components/loading-status';
+import { LibrarySearch } from '@/components/library-search';
+import { matchesLibrarySearch } from '@/lib/library-search';
 import { countLabel } from '@/lib/count-label';
 
 /* ─── Constants ────────────────────────────────────────────────── */
@@ -489,6 +491,7 @@ function StatusGroup({ status, books, quotes, removalFocus, moveFocus }: StatusG
 /* ─── BooksView (main export) ───────────────────────────────────── */
 
 export function BooksView() {
+  const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const addButtonRef = useReturnFocus<HTMLButtonElement>(formOpen);
 
@@ -515,10 +518,13 @@ export function BooksView() {
   }
 
   const { books, quotes } = data;
+  const shownBooks = books.filter((book) =>
+    matchesLibrarySearch(query, [book.title, book.author, book.summary]),
+  );
 
   const grouped = STATUS_ORDER.reduce<Record<BookStatus, Book[]>>(
     (acc, status) => {
-      acc[status] = books.filter((b) => knownValue(b.status, STATUS_ORDER, 'want') === status);
+      acc[status] = shownBooks.filter((b) => knownValue(b.status, STATUS_ORDER, 'want') === status);
       return acc;
     },
     { want: [], reading: [], finished: [], abandoned: [] },
@@ -528,7 +534,14 @@ export function BooksView() {
     <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-6">
       {/* Add button / form */}
       {formOpen ? (
-        <BookForm onSaved={() => setFormOpen(false)} onCancel={() => setFormOpen(false)} />
+        <BookForm
+          onSaved={() => {
+            setFormOpen(false);
+            // A search left on would hide the new book.
+            setQuery('');
+          }}
+          onCancel={() => setFormOpen(false)}
+        />
       ) : (
         <button
           type="button"
@@ -557,6 +570,15 @@ export function BooksView() {
           </p>
         </div>
       )}
+
+      {books.length > 0 ? (
+        <LibrarySearch
+          noun="books"
+          query={query}
+          onQueryChange={setQuery}
+          matches={shownBooks.length}
+        />
+      ) : null}
 
       {/* Grouped by status */}
       {books.length > 0 && (

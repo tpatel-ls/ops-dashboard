@@ -32,6 +32,8 @@ import { knownValue } from '@/lib/known-value';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
 import { LoadingStatus } from '@/components/loading-status';
+import { LibrarySearch } from '@/components/library-search';
+import { matchesLibrarySearch } from '@/lib/library-search';
 
 /* ─── Constants ────────────────────────────────────────────────── */
 
@@ -585,6 +587,7 @@ export function QuoteCard({
 /* ─── QuotesView (main export) ─────────────────────────────────── */
 
 export function QuotesView() {
+  const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const addButtonRef = useReturnFocus<HTMLButtonElement>(formOpen);
 
@@ -615,13 +618,27 @@ export function QuotesView() {
     );
   }
 
+  const shownQuotes = quotes.filter((quote) =>
+    matchesLibrarySearch(query, [
+      quote.text,
+      quote.author,
+      quote.source,
+      ...safeQuoteThoughts(quote.thoughts).map((thought) => thought.text),
+      ...safeQuoteTags(quote.tags),
+    ]),
+  );
+
   return (
     <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
       {/* Add button / form */}
       {formOpen ? (
         <QuoteForm
           books={books}
-          onSaved={() => setFormOpen(false)}
+          onSaved={() => {
+            setFormOpen(false);
+            // A search left on would hide the new quote.
+            setQuery('');
+          }}
           onCancel={() => setFormOpen(false)}
         />
       ) : (
@@ -653,10 +670,19 @@ export function QuotesView() {
         </div>
       )}
 
+      {quotes.length > 0 ? (
+        <LibrarySearch
+          noun="quotes"
+          query={query}
+          onQueryChange={setQuery}
+          matches={shownQuotes.length}
+        />
+      ) : null}
+
       {/* Quotes list */}
       {quotes.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {quotes.map((quote) => (
+          {shownQuotes.map((quote) => (
             <QuoteCard
               key={quote.id}
               quote={quote}
