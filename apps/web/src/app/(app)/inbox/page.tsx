@@ -131,7 +131,11 @@ function CaptureRow({
   // found `Object.prototype` members, so a route type of "constructor" printed
   // "to function Object() { [native code] }", and an unknown status left an
   // empty, unstyled chip.
+  const openEdit = useAppStore((state) => state.openEdit);
   const routeType = cap.routedTo?.type;
+  // The chip said a capture became a task but not which one, and the AI often
+  // gives the task a title of its own, so finding it meant searching.
+  const routedTaskId = routeType === 'task' ? cap.routedTo?.id : undefined;
   const routeLabel = cap.routedTo
     ? `to ${typeof routeType === 'string' && Object.hasOwn(KIND_LABEL, routeType) ? KIND_LABEL[routeType] : String(routeType ?? 'record')}`
     : null;
@@ -177,7 +181,16 @@ function CaptureRow({
           </span>
 
           {/* Route chip */}
-          {routeLabel ? (
+          {routedTaskId ? (
+            <button
+              type="button"
+              onClick={() => openEdit(routedTaskId)}
+              className="bg-bg-sunken text-primary hover:bg-accent inline-flex min-h-8 items-center rounded-md px-2 text-[10px] font-medium"
+            >
+              Open task
+              <span className="sr-only"> from {captureLabel}</span>
+            </button>
+          ) : routeLabel ? (
             <span className="bg-bg-sunken text-muted-foreground rounded-md px-2 py-0.5 text-[10px]">
               {routeLabel}
             </span>
