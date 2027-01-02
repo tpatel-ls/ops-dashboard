@@ -49,6 +49,13 @@ describe('buildWorkContext', () => {
     expect(context).not.toContain('Finished task');
   });
 
+  it('names a priority, since a bare number does not say which end is urgent', () => {
+    const context = buildWorkContext({ tasks, projects, domains, organizations });
+
+    expect(context).toContain('priority:critical');
+    expect(context).not.toMatch(/priority:\d/);
+  });
+
   it('names the current local day so relative questions can be answered', () => {
     const context = buildWorkContext({ tasks, projects, domains, organizations });
 
