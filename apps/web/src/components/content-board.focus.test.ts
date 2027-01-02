@@ -32,6 +32,7 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   getDb: () => ({
     content: { toArray: async () => content },
     domains: { toArray: async () => [] },
+    tasks: { toArray: async () => [] },
   }),
 }));
 const { updateContent, deleteContent } = vi.hoisted(() => ({
