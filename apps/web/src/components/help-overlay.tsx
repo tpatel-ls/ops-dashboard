@@ -38,7 +38,7 @@ const SECTIONS: Array<{ heading: string; rows: Array<[string, string]> }> = [
     heading: 'Quick add',
     rows: [
       ['#tag', 'Adds a tag'],
-      ['!, !! and !!!', 'Sets priority Low, Med or Urgent'],
+      ['!, !! and !!!', 'Sets priority Low, Important or Critical'],
       ['tomorrow 3pm', 'Schedules with time'],
       ['tomorrow 3pm-4pm', 'Schedules a time block'],
       ['Cmd/Ctrl Enter', 'Save'],

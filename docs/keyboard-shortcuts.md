@@ -36,8 +36,8 @@ opened.
 
 - `#tag` add a tag (a tag needs a letter, so `#123` stays in the title)
 - `!` set priority 1 (Low)
-- `!!` set priority 2 (Med)
-- `!!!` (or more) set priority 3 (Urgent)
+- `!!` set priority 2 (Important)
+- `!!!` (or more) set priority 3 (Critical)
 - `tomorrow 3pm` add a natural-language schedule
 - `quarter to 5pm`, `quarter past 9am`, or `half past 3pm` a clock time
 - `on the 15th` the next 15th of a month (`the 3rd floor` stays in the title)

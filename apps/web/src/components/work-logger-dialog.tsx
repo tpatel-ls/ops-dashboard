@@ -48,6 +48,7 @@ import {
 import { compareOrganizations } from '@/lib/org-lanes';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '@/lib/browser-storage';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { LoadingStatus } from './loading-status';
 
@@ -479,7 +480,7 @@ function WorkLoggerPanel({
                 <span className="min-w-0 flex-1 truncate">
                   {selectedProject?.name ?? selectedDestinationName} ·{' '}
                   {taskScheduleLabel(schedule, scheduledDate, localDate())}
-                  {priority >= 2 ? ` · ${priority === 3 ? 'Critical' : 'Important'}` : ''}
+                  {priority >= 2 ? ` · ${PRIORITY_LABELS[priority]}` : ''}
                 </span>
                 <span className="text-primary shrink-0 text-[11px] font-semibold">Change</span>
                 <ChevronDown
@@ -871,8 +872,8 @@ function TaskDetailsFields({
           {(
             [
               [0, 'Normal'],
-              [2, 'Important'],
-              [3, 'Critical'],
+              [2, PRIORITY_LABELS[2]],
+              [3, PRIORITY_LABELS[3]],
             ] as const
           ).map(([value, label]) => (
             <button

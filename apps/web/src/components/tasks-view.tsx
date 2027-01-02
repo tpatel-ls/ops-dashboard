@@ -31,6 +31,7 @@ import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { taskDateLabel, taskResultSummary } from '@/lib/task-presentation';
 import { LoadingStatus } from '@/components/loading-status';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
@@ -148,7 +149,7 @@ function TaskRow({
                   : 'bg-warning/12 text-warning',
               )}
             >
-              {task.priority === 3 ? 'Critical' : 'Important'}
+              {PRIORITY_LABELS[task.priority]}
             </span>
           ) : null}
         </div>

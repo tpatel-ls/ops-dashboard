@@ -49,6 +49,7 @@ import {
   taskStartTimePatch,
 } from '@/lib/task-presentation';
 import { safeTaskTags } from '@/lib/task-query';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { linkOptions } from '@/lib/link-options';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useNow } from '@/lib/use-now';
@@ -57,7 +58,6 @@ import { cn } from '@ops-dashboard/ui';
 import { isComposingKeyEvent } from '@/lib/hotkeys';
 
 const STATUSES: Task['status'][] = ['backlog', 'todo', 'doing', 'blocked', 'done'];
-const PRIORITY_LABEL: Record<Priority, string> = { 0: 'None', 1: 'Low', 2: 'Med', 3: 'Urgent' };
 const RECURRENCE_OPTIONS = [
   { value: 'none', label: 'No repeat' },
   { value: 'daily', label: 'Daily' },
@@ -424,7 +424,7 @@ function DrawerBody({ task, onClose }: { task: Task; onClose: () => void }) {
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {PRIORITY_LABEL[p]}
+                  {PRIORITY_LABELS[p]}
                 </button>
               ))}
             </div>

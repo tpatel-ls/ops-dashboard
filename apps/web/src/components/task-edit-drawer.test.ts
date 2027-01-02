@@ -135,7 +135,7 @@ describe('TaskEditDrawer pickers', () => {
       ).map((button) => button.textContent);
 
     expect(pressed('Task status')).toEqual(['blocked']);
-    expect(pressed('Task priority')).toEqual(['Urgent']);
+    expect(pressed('Task priority')).toEqual(['Critical']);
     expect(pressed('Quick schedule task')).toEqual(['Clear date']);
     expect(screen.getByRole('button', { name: 'todo' }).getAttribute('aria-pressed')).toBe('false');
   });

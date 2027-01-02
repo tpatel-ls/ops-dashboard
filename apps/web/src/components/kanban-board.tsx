@@ -43,10 +43,9 @@ import { compareCompletedTasks, compareTasks } from '@/lib/task-query';
 import { addTask, setTaskStatus } from '@/lib/tasks';
 import { useOrgStore } from '@/lib/org-store';
 import { useToday } from '@/lib/use-today';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { countLabel } from '@/lib/count-label';
-
-const PRIORITY_LABEL = ['', '', 'Important', 'Critical'] as const;
 
 // dnd-kit's default instructions tell screen reader users to press Space to
 // pick a card up and use the arrow keys to move it. This board installs only a
@@ -478,7 +477,7 @@ function KanbanCard({
                 : 'bg-warning/12 text-warning',
             )}
           >
-            {PRIORITY_LABEL[task.priority]}
+            {PRIORITY_LABELS[task.priority]}
           </span>
         ) : null}
         {project ? (
