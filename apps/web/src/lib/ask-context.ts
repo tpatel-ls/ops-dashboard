@@ -1,6 +1,7 @@
-import type { Domain, Organization, Project, Task } from '@ops-dashboard/core';
+import type { Domain, Organization, Priority, Project, Task } from '@ops-dashboard/core';
 import { localDay } from '@ops-dashboard/core';
-import { compareTasks, safeTaskTags } from './task-query';
+import { PRIORITY_LABELS } from './priority-label';
+import { compareTasks, safeTaskPriority, safeTaskTags } from './task-query';
 
 /**
  * The most characters `/api/chat` reads from a question. The field stops at
@@ -131,7 +132,10 @@ export function buildWorkContext({
       const end = localDateTime(task.endAt);
       if (start) parts.push(`starts:${start}`);
       if (end) parts.push(`ends:${end}`);
-      if (task.priority > 0) parts.push(`priority:${task.priority}`);
+      // By name: a bare "priority:3" does not say whether 3 is the most or the
+      // least pressing, and nothing else in the prompt does either.
+      const priority = safeTaskPriority(task.priority) as Priority;
+      if (priority > 0) parts.push(`priority:${PRIORITY_LABELS[priority].toLowerCase()}`);
       if (organization) parts.push(`organization:${contextText(organization.name)}`);
       if (project) parts.push(`project:${contextText(project.name)}`);
       if (domain) parts.push(`domain:${contextText(domain.name)}`);
