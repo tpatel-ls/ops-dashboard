@@ -44,6 +44,12 @@ afterEach(() => {
 });
 
 describe('WhiteboardEditor', () => {
+  it('names the board that is open', () => {
+    render(createElement(WhiteboardEditor, { id: 'wb-1' }));
+
+    expect(screen.getByRole('heading', { name: 'Plan' })).toBeTruthy();
+  });
+
   it('says when a canvas change failed to save, and clears once one succeeds', async () => {
     saveWhiteboard.mockRejectedValueOnce(new DOMException('Quota', 'QuotaExceededError'));
     render(createElement(WhiteboardEditor, { id: 'wb-1' }));
