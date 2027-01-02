@@ -493,6 +493,35 @@ describe('ChecklistsSection', () => {
     expect((screen.getByLabelText('New item for Prep') as HTMLInputElement).value).toBe(text);
   });
 
+  it('renames a checklist and keeps its items', async () => {
+    const items = [{ id: 'a', text: 'Book venue', done: false }];
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      checklists: [{ id: 'cl-1', name: 'Perp', items }],
+    } as unknown as Project;
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null as never);
+    try {
+      render(createElement(ChecklistsSection, { project }));
+      fireEvent.click(screen.getByRole('button', { name: /Perp/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Rename checklist' }));
+      fireEvent.change(screen.getByLabelText('New checklist name'), { target: { value: 'Prep' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await vi.waitFor(() =>
+        expect(updateProject).toHaveBeenCalledWith('p-1', {
+          checklists: [{ id: 'cl-1', name: 'Prep', items }],
+        }),
+      );
+      // The form closes and hands focus back to the button that opened it.
+      const rename = await screen.findByRole('button', { name: 'Rename checklist' });
+      expect(document.activeElement).toBe(rename);
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
+
   it('reports a rejected checklist name and keeps the draft', async () => {
     const project = {
       id: 'p-1',

@@ -648,6 +648,13 @@ export function ChecklistsSection({ project }: { project: Project }) {
     });
   }
 
+  /** Rejects when the save does, as `renameItem` does. */
+  function renameList(listId: string, name: string) {
+    return updateProject(project.id, {
+      checklists: checklists.map((cl) => (cl.id === listId ? { ...cl, name } : cl)),
+    });
+  }
+
   const { containerRef, remember, forget } = useRemovalFocus<HTMLElement>(project.checklists);
 
   async function saveRemoval(updated: NamedChecklist[], trigger: HTMLElement, failure: string) {
@@ -752,6 +759,7 @@ export function ChecklistsSection({ project }: { project: Project }) {
               onAddItem={(text) => addItem(cl.id, text)}
               onRenameItem={(itemId, text) => renameItem(cl.id, itemId, text)}
               onRemoveItem={(itemId, trigger) => removeItem(cl.id, itemId, trigger)}
+              onRename={(name) => renameList(cl.id, name)}
               onRemove={(trigger) => removeList(cl.id, trigger)}
             />
           ))}
@@ -769,6 +777,7 @@ function ChecklistGroup({
   onAddItem,
   onRenameItem,
   onRemoveItem,
+  onRename,
   onRemove,
 }: {
   checklist: NamedChecklist;
@@ -778,12 +787,18 @@ function ChecklistGroup({
   onAddItem: (text: string) => Promise<boolean>;
   onRenameItem: (id: string, text: string) => Promise<unknown>;
   onRemoveItem: (id: string, trigger: HTMLElement) => void;
+  onRename: (name: string) => Promise<unknown>;
   onRemove: (trigger: HTMLElement) => void;
 }) {
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [addingItem, setAddingItem] = useState(false);
   const addItemButtonRef = useReturnFocus<HTMLButtonElement>(addingItem);
   const [itemText, setItemText] = useState('');
+  // A checklist's name was fixed once added, so a typo meant removing the
+  // list with every item in it. Holds the name the form opened with, or null.
+  const [openedName, setOpenedName] = useState<string | null>(null);
+  const renameButtonRef = useReturnFocus<HTMLButtonElement>(openedName !== null);
+  const [name, setName] = useState('');
   const done = checklist.items.filter((it) => it.done).length;
 
   // Close the field only once the item is saved, so a rejected one (over the
@@ -885,7 +900,42 @@ function ChecklistGroup({
           )}
           {/* Here rather than on the header, so it is only offered once the
               items it would take with it are on screen. */}
-          <div className="mt-2 flex justify-end">
+          {openedName !== null ? (
+            <div className="mt-2 flex">
+              <InlineEditForm
+                label={`Rename checklist: ${openedName}`}
+                canSave={Boolean(name.trim())}
+                failure="Could not rename this checklist. Your name is still here."
+                onSave={async () => {
+                  if (name !== openedName) await onRename(name.trim());
+                }}
+                onDone={() => setOpenedName(null)}
+              >
+                <input
+                  className="input"
+                  aria-label="New checklist name"
+                  autoFocus
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </InlineEditForm>
+            </div>
+          ) : null}
+          <div className="mt-2 flex justify-end gap-1">
+            {openedName === null ? (
+              <button
+                ref={renameButtonRef}
+                type="button"
+                onClick={() => {
+                  setName(checklist.name);
+                  setOpenedName(checklist.name);
+                }}
+                className="text-muted-foreground hover:text-foreground rounded-md px-2 py-1 text-[11px] transition-colors"
+              >
+                Rename checklist
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={(event) => {
