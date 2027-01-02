@@ -9,6 +9,7 @@ import { BookOpen, ChevronDown, ChevronUp, Pencil, Plus, Star, Trash2 } from 'lu
 import { getDb } from '@ops-dashboard/core';
 import type { Book, BookStatus, Quote } from '@ops-dashboard/core';
 import {
+  bookDateLabel,
   bookRatingStars,
   compareBookRecency,
   createBook,
@@ -18,6 +19,7 @@ import {
 import { cn } from '@ops-dashboard/ui';
 import { knownValue } from '@/lib/known-value';
 import { saveErrorMessage } from '@/lib/save-error';
+import { useToday } from '@/lib/use-today';
 import { LoadingStatus } from '@/components/loading-status';
 import { countLabel } from '@/lib/count-label';
 
@@ -268,6 +270,7 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
   // The form replaces the card's content, the Edit button included.
   const editButtonRef = useReturnFocus<HTMLButtonElement>(editing);
   const [error, setError] = useState<string | null>(null);
+  const dateLabel = bookDateLabel(book, useToday());
 
   // A rejected write used to escape unhandled, and the control snapped back
   // with nothing said.
@@ -369,6 +372,9 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
             {book.author && (
               <p className="text-muted-foreground mt-0.5 text-[12px]">{book.author}</p>
             )}
+            {dateLabel ? (
+              <p className="text-subtle-foreground mt-0.5 font-mono text-[10px]">{dateLabel}</p>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-1">

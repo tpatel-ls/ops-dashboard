@@ -1,7 +1,8 @@
 'use client';
 
-import { getDb } from '@ops-dashboard/core';
+import { getDb, localDay } from '@ops-dashboard/core';
 import type { Book, BookStatus } from '@ops-dashboard/core';
+import { shortDayLabel } from './calendar-label';
 import { newRecord, patchRecord, putRecord, softDeleteRecord } from './records';
 import { normalizeStringList } from './string-list';
 import { compareCreatedAtRecency } from './recency';
@@ -17,6 +18,22 @@ import { compareCreatedAtRecency } from './recency';
  */
 export function bookRatingStars(rating: number | undefined): number {
   return Number.isInteger(rating) && rating! >= 1 && rating! <= 5 ? rating! : 0;
+}
+
+/**
+ * When a book was started or finished, or undefined when there is nothing to
+ * say. Moving a book to Reading or Finished records the day, but no screen
+ * showed it.
+ */
+export function bookDateLabel(
+  book: Pick<Book, 'status' | 'startedAt' | 'finishedAt'>,
+  today: string,
+): string | undefined {
+  const started = localDay(book.startedAt);
+  const finished = localDay(book.finishedAt);
+  if (book.status === 'finished' && finished) return `Finished ${shortDayLabel(finished, today)}`;
+  if (book.status === 'reading' && started) return `Started ${shortDayLabel(started, today)}`;
+  return undefined;
 }
 
 const BOOK_STATUSES = new Set<BookStatus>(['want', 'reading', 'finished', 'abandoned']);

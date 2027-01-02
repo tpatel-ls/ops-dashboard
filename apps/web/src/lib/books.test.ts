@@ -17,7 +17,26 @@ vi.mock('./records', () => ({
   softDeleteRecord: vi.fn(),
 }));
 
-import { bookRatingStars, compareBookRecency, updateBook } from './books';
+import { bookDateLabel, bookRatingStars, compareBookRecency, updateBook } from './books';
+
+describe('bookDateLabel', () => {
+  const startedAt = new Date(2026, 11, 28, 9).toISOString();
+  const finishedAt = new Date(2027, 0, 1, 21).toISOString();
+  const today = '2027-01-02';
+
+  it('says when the book was started while reading, and finished once done', () => {
+    expect(bookDateLabel({ status: 'reading', startedAt }, today)).toBe('Started Dec 28, 2026');
+    expect(bookDateLabel({ status: 'finished', startedAt, finishedAt }, today)).toBe(
+      'Finished Jan 1',
+    );
+  });
+
+  it('says nothing without a readable date or for a book not being read', () => {
+    expect(bookDateLabel({ status: 'want', startedAt }, today)).toBeUndefined();
+    expect(bookDateLabel({ status: 'reading' }, today)).toBeUndefined();
+    expect(bookDateLabel({ status: 'finished', finishedAt: 'soon' }, today)).toBeUndefined();
+  });
+});
 
 describe('compareBookRecency', () => {
   it('orders books by creation instant and places malformed metadata last', () => {

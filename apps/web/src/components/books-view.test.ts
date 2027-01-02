@@ -124,6 +124,19 @@ describe('BookCard', () => {
     expect(screen.getByText(title).className).not.toMatch(/truncate|line-clamp/);
   });
 
+  it('shows when a finished book was finished', () => {
+    const book = {
+      id: 'b-1',
+      title: 'Dune',
+      status: 'finished',
+      finishedAt: new Date(2024, 2, 5, 12).toISOString(),
+      tags: [],
+    } as unknown as Book;
+    render(createElement(BookCard, { book, quotes: [] }));
+
+    expect(screen.getByText('Finished Mar 5, 2024')).toBeTruthy();
+  });
+
   it('names its status and rating controls after the book', () => {
     const book = {
       id: 'b-1',
