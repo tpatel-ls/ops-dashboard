@@ -64,6 +64,20 @@ describe('NotificationsFeed', () => {
     expect(screen.getByRole('button', { name: 'Mark as read: Pay rent' })).toBeTruthy();
   });
 
+  it('does not cut a notification, which cannot be opened', async () => {
+    const title = 'Captured three tasks, a journal entry, and a note from your voice memo';
+    const body = 'Call the bank about the mortgage. Book the venue. Send the invites by Friday.';
+    notifications = [
+      { id: 'n1', kind: 'capture', title, body, createdAt: '2026-11-08T09:00:00.000Z' },
+    ];
+    render(createElement(NotificationsFeed));
+    await act(async () => {});
+
+    for (const text of [title, body]) {
+      expect(screen.getByText(text).className).not.toMatch(/truncate|line-clamp/);
+    }
+  });
+
   it('names the mark-all button by the text it shows', async () => {
     notifications = [
       { id: 'n1', kind: 'reminder', title: 'Pay rent', createdAt: '2026-11-08T09:00:00.000Z' },

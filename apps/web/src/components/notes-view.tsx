@@ -200,7 +200,8 @@ export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: Re
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {note.title && (
-            <p className="truncate text-[14px] leading-snug font-medium">{note.title}</p>
+            // A note has no page of its own, so a cut title was lost.
+            <p className="text-[14px] leading-snug font-medium wrap-anywhere">{note.title}</p>
           )}
           {note.source && (
             <p className="text-subtle-foreground mt-0.5 font-mono text-[10px] tracking-[0.14em] uppercase">

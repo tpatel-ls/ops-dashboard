@@ -116,6 +116,14 @@ describe('BookCard', () => {
     ).toBe('want');
   });
 
+  it('does not cut a long title, which is shown nowhere else', () => {
+    const title = 'The Design of Everyday Things: Revised and Expanded Edition';
+    const book = { id: 'b-1', title, status: 'want', tags: [] } as unknown as Book;
+    render(createElement(BookCard, { book, quotes: [] }));
+
+    expect(screen.getByText(title).className).not.toMatch(/truncate|line-clamp/);
+  });
+
   it('names its status and rating controls after the book', () => {
     const book = {
       id: 'b-1',

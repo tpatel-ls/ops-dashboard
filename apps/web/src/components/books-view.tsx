@@ -364,7 +364,8 @@ export function BookCard({ book, quotes, removalFocus, moveFocus }: BookCardProp
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-[14px] leading-snug font-medium">{book.title}</p>
+            {/* A book has no page of its own, so a cut title was lost. */}
+            <p className="text-[14px] leading-snug font-medium wrap-anywhere">{book.title}</p>
             {book.author && (
               <p className="text-muted-foreground mt-0.5 text-[12px]">{book.author}</p>
             )}
