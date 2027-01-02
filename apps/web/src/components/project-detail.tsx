@@ -1486,6 +1486,18 @@ export function MetaSection({ project, domains }: { project: Project; domains: D
             ))}
           </select>
         </div>
+        {/* Start date. A due date before it is refused, and with no field for it
+            that refusal named a date nobody could see or move. */}
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground w-20 text-xs">Start</span>
+          <input
+            type="date"
+            aria-label="Project start date"
+            value={localDay(project.startDate) ?? ''}
+            onChange={(e) => set('startDate', e.target.value || undefined)}
+            className="input flex-1"
+          />
+        </div>
         {/* Due date */}
         <div className="flex items-center gap-2">
           <span className="text-muted-foreground w-20 text-xs">Due</span>
