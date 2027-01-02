@@ -57,6 +57,9 @@ export function WhiteboardEditor({ id }: { id: string }) {
 
   return (
     <>
+      {/* The page heading is "Whiteboard" on every board, so an open board did
+          not say which one it was. */}
+      <h2 className="mb-2 text-sm font-semibold wrap-anywhere">{board.name}</h2>
       {/* Above the canvas, not over it, so it never covers the tldraw menus. */}
       {loadFailed ? (
         <p
@@ -74,7 +77,7 @@ export function WhiteboardEditor({ id }: { id: string }) {
           Could not save the latest whiteboard changes. Your next edit will try again.
         </p>
       ) : null}
-      <div className="surface relative h-[calc(100vh-180px)] overflow-hidden">
+      <div className="surface relative h-[calc(100vh-208px)] overflow-hidden">
         <OpsCanvas
           initialDocument={board.document}
           onLoadError={() => setLoadFailed(true)}
