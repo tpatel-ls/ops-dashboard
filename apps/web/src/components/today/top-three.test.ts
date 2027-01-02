@@ -49,8 +49,8 @@ describe('TopThree', () => {
     await screen.findByText('Pay invoice');
 
     expect(screen.getAllByRole('img').map((bar) => bar.getAttribute('aria-label'))).toEqual([
-      'Priority 3',
-      'Priority 1',
+      'Critical priority',
+      'Low priority',
     ]);
   });
 

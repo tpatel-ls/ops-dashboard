@@ -44,15 +44,16 @@ afterEach(() => {
 });
 
 describe('OpenTasks', () => {
-  it('names the priority chip by its priority, not its short code', async () => {
+  it('names each priority the way the rest of the app does', async () => {
     tasks = [
       { id: 't1', title: 'Pay invoice', status: 'todo', priority: 3, tags: [] },
       { id: 't2', title: 'Draft memo', status: 'todo', priority: 0, tags: [] },
     ];
     render(createElement(OpenTasks));
 
-    expect(await screen.findByRole('img', { name: 'Priority 3' })).toBeTruthy();
-    expect(screen.queryAllByRole('img', { name: /^Priority/ })).toHaveLength(1);
+    // The chip read "P3" on the most pressing work.
+    expect((await screen.findByText(/Critical/)).textContent).toBe('Critical priority');
+    expect(screen.queryAllByText(/priority$/)).toHaveLength(1);
   });
 
   it('puts the collapse toggle inside a section heading', async () => {

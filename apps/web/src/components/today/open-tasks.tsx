@@ -16,6 +16,7 @@ import {
   taskCommitmentDay,
   taskIsOverdue,
 } from '@/lib/task-dates';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { LoadingStatus } from '@/components/loading-status';
@@ -25,13 +26,6 @@ const PRIORITY_COLOR: Record<Priority, string> = {
   1: 'var(--color-priority-low)',
   2: 'var(--color-priority-med)',
   3: 'var(--color-priority-urgent)',
-};
-
-const PRIORITY_LABEL: Record<Priority, string> = {
-  0: '',
-  1: 'P1',
-  2: 'P2',
-  3: 'P3',
 };
 
 export function OpenTasks() {
@@ -202,15 +196,12 @@ export function OpenTasks() {
                         <div className="flex items-baseline gap-2">
                           <span className="truncate text-[13px] leading-5">{task.title}</span>
                           {task.priority > 0 && (
-                            // role="img" makes the name count: on a plain span
-                            // aria-label is ignored and the chip read as "P2".
                             <span
-                              role="img"
                               className="rounded border px-1 py-0.5 font-mono text-[9px] leading-none font-semibold"
                               style={{ borderColor: priorityColor, color: priorityColor }}
-                              aria-label={`Priority ${task.priority}`}
                             >
-                              {PRIORITY_LABEL[task.priority]}
+                              {PRIORITY_LABELS[task.priority]}
+                              <span className="sr-only"> priority</span>
                             </span>
                           )}
                         </div>

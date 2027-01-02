@@ -9,6 +9,7 @@ import { useAppStore } from '@/lib/app-store';
 import { hapticSuccess } from '@/lib/haptics';
 import { DAILY_MISSION_SLOTS, dailyMissionTasks } from '@/lib/task-dates';
 import { cn } from '@ops-dashboard/ui';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus } from '@/lib/use-removal-focus';
 import { LoadingStatus } from '@/components/loading-status';
@@ -106,10 +107,10 @@ export function TopThree() {
                 )}
               >
                 {/* priority bar: the only priority cue in this list, so it is
-                    named like the "Priority N" chip in the open tasks list. */}
+                    named like the priority chip in the open tasks list. */}
                 <span
                   {...(prioritized
-                    ? { role: 'img', 'aria-label': `Priority ${task.priority}` }
+                    ? { role: 'img', 'aria-label': `${PRIORITY_LABELS[task.priority]} priority` }
                     : { 'aria-hidden': true })}
                   className="absolute inset-y-2 left-0 w-[3px] rounded-r-full"
                   style={{

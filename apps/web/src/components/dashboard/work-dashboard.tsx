@@ -16,6 +16,7 @@ import { useOrgStore } from '@/lib/org-store';
 import { setTaskStatus } from '@/lib/tasks';
 import { useToday } from '@/lib/use-today';
 import { ViewShell } from '@/components/view-shell';
+import { PRIORITY_LABELS } from '@/lib/priority-label';
 import { saveErrorMessage } from '@/lib/save-error';
 import { useRemovalFocus, type RemovalFocus } from '@/lib/use-removal-focus';
 
@@ -339,11 +340,11 @@ function AgendaTaskRow({
             'mt-3 size-2 shrink-0 rounded-full',
             task.priority === 3 ? 'bg-destructive' : 'bg-warning',
           )}
-          title={task.priority === 3 ? 'Critical priority' : 'Important priority'}
+          title={`${PRIORITY_LABELS[task.priority]} priority`}
           // A name on a plain span is ignored, so without a role the dot's
           // priority reached screen readers only as color.
           role="img"
-          aria-label={task.priority === 3 ? 'Critical priority' : 'Important priority'}
+          aria-label={`${PRIORITY_LABELS[task.priority]} priority`}
         />
       ) : null}
       {error ? (
