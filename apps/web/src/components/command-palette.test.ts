@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,13 +18,14 @@ vi.stubGlobal(
 Element.prototype.scrollIntoView = () => {};
 
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => undefined }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 const orgs = vi.hoisted(() => ({ list: [] as unknown[] | undefined }));
 vi.mock('./org-switcher', () => ({ useActiveOrgs: () => orgs.list }));
 
 const { useAppStore } = await import('@/lib/app-store');
 const { useOrgStore } = await import('@/lib/org-store');
-const { CommandPalette } = await import('./command-palette');
+const { CommandPalette, MORE_PAGES } = await import('./command-palette');
 
 afterEach(() => {
   cleanup();
@@ -107,6 +110,28 @@ describe('CommandPalette static entries', () => {
 
     expect(screen.getByText('Review today')).toBeTruthy();
     expect(screen.queryByText('Settings')).toBeNull();
+  });
+});
+
+describe('CommandPalette pages outside the sidebar', () => {
+  it('finds one by what it keeps, and opens it', () => {
+    act(() => useAppStore.getState().openPalette());
+    render(createElement(CommandPalette));
+    // Listed only once something is typed, so the opening list stays short.
+    expect(screen.queryByText('Library')).toBeNull();
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'journal' } });
+    fireEvent.click(screen.getByText('Library'));
+
+    expect(push).toHaveBeenCalledWith('/library');
+    expect(useAppStore.getState().paletteOpen).toBe(false);
+  });
+
+  it('points at pages that exist', () => {
+    for (const { href } of MORE_PAGES) {
+      const page = join(process.cwd(), 'src/app/(app)', href, 'page.tsx');
+      expect(existsSync(page), href).toBe(true);
+    }
   });
 });
 
