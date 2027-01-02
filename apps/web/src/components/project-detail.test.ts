@@ -233,6 +233,28 @@ describe('MetaSection due date', () => {
       updateProject.mockRestore();
     }
   });
+
+  it('shows a synced kind this build does not know and lets it be changed to Project', async () => {
+    const project = {
+      id: 'p-1',
+      name: 'Launch',
+      status: 'active',
+      kind: 'program',
+    } as unknown as Project;
+    const updateProject = vi.spyOn(projectsLib, 'updateProject').mockResolvedValue(null as never);
+    try {
+      render(createElement(MetaSection, { project, domains: [] }));
+      const select = screen.getByRole('combobox', { name: 'Project kind' }) as HTMLSelectElement;
+
+      expect(select.selectedOptions[0]?.textContent).toBe('program');
+      fireEvent.change(select, { target: { value: 'project' } });
+      await vi.waitFor(() =>
+        expect(updateProject).toHaveBeenCalledWith('p-1', { kind: 'project' }),
+      );
+    } finally {
+      updateProject.mockRestore();
+    }
+  });
 });
 
 describe('LogWorkSection', () => {

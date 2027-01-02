@@ -1445,6 +1445,13 @@ export function MetaSection({ project, domains }: { project: Project; domains: D
             onChange={(e) => set('kind', e.target.value as ProjectKind)}
             className="input flex-1"
           >
+            {/* As for the status above: with no option for it, an unknown kind
+                read "Project", and choosing Project fired no change. */}
+            {typeof project.kind === 'string' && !Object.hasOwn(KIND_LABELS, project.kind) ? (
+              <option value={project.kind} disabled>
+                {project.kind}
+              </option>
+            ) : null}
             {Object.entries(KIND_LABELS).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
