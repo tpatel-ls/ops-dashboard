@@ -7,22 +7,33 @@ import Fuse from 'fuse.js';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
+  BookOpen,
+  Boxes,
   Calendar,
   CalendarDays,
   CalendarRange,
   Check,
   Download,
+  Flame,
   FolderKanban,
+  Hash,
   Inbox,
   KanbanSquare,
   LayoutDashboard,
   ListTodo,
+  MonitorSmartphone,
   MoonStar,
   NotebookPen,
+  PenLine,
   PhoneCall,
   Plus,
+  Repeat,
   Search,
   Settings as SettingsIcon,
+  Sparkles,
+  Users,
+  Utensils,
+  Video,
   X,
 } from 'lucide-react';
 import { getDb, PERSONAL_COLOR, todayIso } from '@ops-dashboard/core';
@@ -64,6 +75,55 @@ const NAV = [
   },
   { id: 'nav-notepad', label: 'Notepad', href: '/notepad', icon: NotebookPen, hint: 'g n' },
   { id: 'nav-settings', label: 'Settings', href: '/settings', icon: SettingsIcon, hint: 'g s' },
+];
+
+/**
+ * Pages the sidebar leaves out to stay short. The palette left them out too,
+ * so reaching one mostly meant typing its address. They are listed once
+ * something is typed, and `terms` holds other words for what a page keeps.
+ */
+export const MORE_PAGES = [
+  {
+    id: 'nav-library',
+    label: 'Library',
+    href: '/library',
+    icon: BookOpen,
+    terms: ['journal', 'notes', 'quotes', 'books', 'reading'],
+  },
+  { id: 'nav-people', label: 'People', href: '/people', icon: Users, terms: ['contacts'] },
+  { id: 'nav-content', label: 'Content', href: '/content', icon: Video, terms: ['publishing'] },
+  { id: 'nav-routines', label: 'Routines', href: '/routines', icon: Repeat, terms: ['habits'] },
+  {
+    id: 'nav-habits',
+    label: 'Identity Calendar',
+    href: '/habits',
+    icon: Flame,
+    terms: ['habits', 'streak', 'score', 'activity'],
+  },
+  {
+    id: 'nav-food',
+    label: 'Food',
+    href: '/food',
+    icon: Utensils,
+    terms: ['meals', 'calories'],
+  },
+  {
+    id: 'nav-whiteboards',
+    label: 'Whiteboards',
+    href: '/whiteboards',
+    icon: PenLine,
+    terms: ['canvas', 'drawing'],
+  },
+  { id: 'nav-domains', label: 'Domains', href: '/domains', icon: Boxes, terms: ['areas'] },
+  { id: 'nav-tags', label: 'Tags', href: '/tags', icon: Hash, terms: [] },
+  {
+    id: 'nav-devices',
+    label: 'Devices',
+    href: '/devices',
+    icon: MonitorSmartphone,
+    terms: ['phone', 'watch', 'tablet'],
+  },
+  { id: 'nav-ask', label: 'Ask', href: '/ask', icon: Sparkles, terms: ['chat', 'assistant'] },
 ];
 
 const INSTALL_TERMS = ['Install Taskify on this device', 'download', 'app', 'device'];
@@ -160,7 +220,12 @@ export function CommandPalette() {
   const visibleLanes = lanes.filter((lane) =>
     matchesPaletteEntry(query, [`Switch to ${lane.label}`, ...CONTEXT_TERMS]),
   );
-  const visibleNav = NAV.filter((n) => matchesPaletteEntry(query, [n.label]));
+  const visibleNav = [
+    ...NAV.filter((n) => matchesPaletteEntry(query, [n.label])),
+    ...(query.trim()
+      ? MORE_PAGES.filter((n) => matchesPaletteEntry(query, [n.label, ...n.terms]))
+      : []),
+  ];
 
   const results = query && fuse ? orderTaskMatches(fuse.search(query)).slice(0, 8) : [];
 
@@ -423,7 +488,7 @@ export function CommandPalette() {
                     >
                       <Icon className="size-4" aria-hidden />
                       <span>{n.label}</span>
-                      {n.hint ? (
+                      {'hint' in n && n.hint ? (
                         <span className="text-subtle-foreground ml-auto font-mono text-[10px]">
                           {n.hint}
                         </span>
