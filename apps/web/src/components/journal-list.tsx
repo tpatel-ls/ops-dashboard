@@ -16,6 +16,8 @@ import { cn } from '@ops-dashboard/ui';
 import { excerpt } from '@/lib/excerpt';
 import { ExpandableText } from '@/components/expandable-text';
 import { LoadingStatus } from '@/components/loading-status';
+import { LibrarySearch } from '@/components/library-search';
+import { matchesLibrarySearch } from '@/lib/library-search';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
 import { useReturnFocus } from '@/lib/use-return-focus';
@@ -29,7 +31,13 @@ const MOOD_GLYPH: Record<string, { symbol: string; label: string; color: string 
   rough: { symbol: '△', label: 'Rough', color: 'text-destructive' },
 };
 
-export function JournalList() {
+interface JournalListProps {
+  query?: string;
+  /** Without it the list has no search field. */
+  onQueryChange?: (query: string) => void;
+}
+
+export function JournalList({ query = '', onQueryChange }: JournalListProps) {
   const entries = useLiveQuery(async () => {
     const db = getDb();
     const all = await db.journalEntries.toArray();
@@ -47,8 +55,25 @@ export function JournalList() {
     );
   }
 
+  const shownEntries = entries.filter((entry) =>
+    matchesLibrarySearch(query, [
+      entry.title,
+      entry.body,
+      journalDateLabel(entry.date, 'EEEE, d MMM yyyy'),
+      ...safeJournalTags(entry.tags),
+    ]),
+  );
+
   return (
-    <div ref={containerRef} tabIndex={-1}>
+    <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
+      {entries.length > 0 && onQueryChange ? (
+        <LibrarySearch
+          noun="journal entries"
+          query={query}
+          onQueryChange={onQueryChange}
+          matches={shownEntries.length}
+        />
+      ) : null}
       {entries.length === 0 ? (
         <div className="surface flex h-64 flex-col items-center justify-center gap-2 p-10 text-center">
           <div className="text-subtle-foreground font-mono text-[10px] tracking-[0.22em] uppercase">
@@ -62,7 +87,7 @@ export function JournalList() {
         </div>
       ) : (
         <ul className="flex flex-col gap-2">
-          {entries.map((entry) => (
+          {shownEntries.map((entry) => (
             <JournalCard key={entry.id} entry={entry} removalFocus={{ remember, forget }} />
           ))}
         </ul>

@@ -14,6 +14,8 @@ import { ExpandableText } from '@/components/expandable-text';
 import { saveErrorMessage } from '@/lib/save-error';
 import { parseTagInput } from '@/lib/string-list';
 import { LoadingStatus } from '@/components/loading-status';
+import { LibrarySearch } from '@/components/library-search';
+import { matchesLibrarySearch } from '@/lib/library-search';
 
 /* ─── Create Form ──────────────────────────────────────────────── */
 
@@ -295,6 +297,7 @@ export function NoteCard({
 /* ─── NotesView (main export) ──────────────────────────────────── */
 
 export function NotesView() {
+  const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const addButtonRef = useReturnFocus<HTMLButtonElement>(formOpen);
 
@@ -321,7 +324,9 @@ export function NotesView() {
   // with it. Otherwise the next flag would hide every other note again.
   if (flaggedOnly && flaggedNotes.length === 0) setFlaggedOnly(false);
   const filtering = flaggedOnly && flaggedNotes.length > 0;
-  const shownNotes = filtering ? flaggedNotes : notes;
+  const shownNotes = (filtering ? flaggedNotes : notes).filter((note) =>
+    matchesLibrarySearch(query, [note.title, note.body, note.source, ...safeNoteTags(note.tags)]),
+  );
 
   return (
     <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
@@ -330,8 +335,9 @@ export function NotesView() {
         <NoteForm
           onSaved={() => {
             setFormOpen(false);
-            // A new note is not flagged, so the filter would hide it.
+            // The review filter or a search would hide the new note.
             setFlaggedOnly(false);
+            setQuery('');
           }}
           onCancel={() => setFormOpen(false)}
         />
@@ -362,6 +368,15 @@ export function NotesView() {
           </p>
         </div>
       )}
+
+      {notes.length > 0 ? (
+        <LibrarySearch
+          noun="notes"
+          query={query}
+          onQueryChange={setQuery}
+          matches={shownNotes.length}
+        />
+      ) : null}
 
       {flaggedNotes.length > 0 ? (
         <button

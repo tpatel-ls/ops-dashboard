@@ -41,6 +41,7 @@ const TABS: TabDef[] = [
 export default function LibraryPage() {
   const [tab, setTab] = useState<Tab>('journal');
   const [addOpen, setAddOpen] = useState(false);
+  const [journalQuery, setJournalQuery] = useState('');
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   // Saving an entry closes the panel and unmounts the focused Save button, so
   // focus fell to the page. Hand it back to the New entry toggle.
@@ -162,12 +163,18 @@ export default function LibraryPage() {
               {/* Upload / add panel */}
               {addOpen && (
                 <div className="rounded-lg">
-                  <JournalUpload onSaved={() => setAddOpen(false)} />
+                  <JournalUpload
+                    onSaved={() => {
+                      setAddOpen(false);
+                      // A search left on would hide the new entry.
+                      setJournalQuery('');
+                    }}
+                  />
                 </div>
               )}
 
               {/* Entry list */}
-              <JournalList />
+              <JournalList query={journalQuery} onQueryChange={setJournalQuery} />
 
               {/* Bottom CTA when list is visible and add panel is closed */}
               {!addOpen && (
