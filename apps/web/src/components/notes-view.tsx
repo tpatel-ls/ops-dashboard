@@ -143,7 +143,16 @@ export function NoteForm({ note, onSaved, onCancel }: NoteFormProps) {
 
 /* ─── NoteCard ─────────────────────────────────────────────────── */
 
-export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: RemovalFocus }) {
+export function NoteCard({
+  note,
+  removalFocus,
+  leavesWhenUnflagged = false,
+}: {
+  note: Note;
+  removalFocus?: RemovalFocus;
+  /** The list shows only flagged notes, so unflagging takes this card out. */
+  leavesWhenUnflagged?: boolean;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [editing, setEditing] = useState(false);
   // The form replaces the card's content, the Edit button included.
@@ -156,11 +165,13 @@ export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: Re
   // button looked like it did nothing and the user had no idea why.
   const [error, setError] = useState<string | null>(null);
 
-  async function handleFlag() {
+  async function handleFlag(event: React.MouseEvent<HTMLButtonElement>) {
     setError(null);
+    if (leavesWhenUnflagged) removalFocus?.remember(event.currentTarget);
     try {
       await updateNote(note.id, { flaggedForReview: !note.flaggedForReview });
     } catch (err) {
+      if (leavesWhenUnflagged) removalFocus?.forget();
       setError(saveErrorMessage('Could not change the review flag on this note.', err));
     }
   }
@@ -223,6 +234,7 @@ export function NoteCard({ note, removalFocus }: { note: Note; removalFocus?: Re
           <button
             type="button"
             onClick={handleFlag}
+            data-removal-focus="flag"
             aria-label={`${note.flaggedForReview ? 'Unflag note for review' : 'Flag note for review'}: ${name}`}
             title={note.flaggedForReview ? 'Unflag for review' : 'Flag for review'}
             className={cn(
@@ -292,6 +304,9 @@ export function NotesView() {
     return all.filter((n) => !n.deletedAt).sort(compareNoteRecency);
   });
   const { containerRef, remember, forget } = useRemovalFocus<HTMLDivElement>(notes);
+  // A note can be flagged for review, but the flagged ones could only be found
+  // by scrolling the whole list for the badge.
+  const [flaggedOnly, setFlaggedOnly] = useState(false);
 
   if (notes === undefined) {
     return (
@@ -301,11 +316,25 @@ export function NotesView() {
     );
   }
 
+  const flaggedNotes = notes.filter((note) => note.flaggedForReview);
+  // Unflagging the last note hides the filter button, so turn the filter off
+  // with it. Otherwise the next flag would hide every other note again.
+  if (flaggedOnly && flaggedNotes.length === 0) setFlaggedOnly(false);
+  const filtering = flaggedOnly && flaggedNotes.length > 0;
+  const shownNotes = filtering ? flaggedNotes : notes;
+
   return (
     <div ref={containerRef} tabIndex={-1} className="flex flex-col gap-4">
       {/* Add button / form */}
       {formOpen ? (
-        <NoteForm onSaved={() => setFormOpen(false)} onCancel={() => setFormOpen(false)} />
+        <NoteForm
+          onSaved={() => {
+            setFormOpen(false);
+            // A new note is not flagged, so the filter would hide it.
+            setFlaggedOnly(false);
+          }}
+          onCancel={() => setFormOpen(false)}
+        />
       ) : (
         <button
           type="button"
@@ -334,11 +363,33 @@ export function NotesView() {
         </div>
       )}
 
+      {flaggedNotes.length > 0 ? (
+        <button
+          type="button"
+          aria-pressed={filtering}
+          onClick={() => setFlaggedOnly(!filtering)}
+          className={cn(
+            'inline-flex min-h-9 items-center gap-1.5 self-start rounded-full border px-3 text-xs transition-colors',
+            filtering
+              ? 'border-primary bg-primary-soft text-primary'
+              : 'border-border text-muted-foreground hover:text-foreground',
+          )}
+        >
+          <Flag className="size-3" aria-hidden />
+          For review ({flaggedNotes.length})
+        </button>
+      ) : null}
+
       {/* Notes list */}
       {notes.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {notes.map((note) => (
-            <NoteCard key={note.id} note={note} removalFocus={{ remember, forget }} />
+          {shownNotes.map((note) => (
+            <NoteCard
+              key={note.id}
+              note={note}
+              removalFocus={{ remember, forget }}
+              leavesWhenUnflagged={filtering && flaggedNotes.length > 1}
+            />
           ))}
         </ul>
       )}

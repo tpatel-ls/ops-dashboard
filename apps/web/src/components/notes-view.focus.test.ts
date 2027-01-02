@@ -31,10 +31,11 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ops-dashboard/core')>()),
   getDb: () => ({ notes: { toArray: async () => notes } }),
 }));
-const { deleteNote } = vi.hoisted(() => ({ deleteNote: vi.fn() }));
+const { deleteNote, updateNote } = vi.hoisted(() => ({ deleteNote: vi.fn(), updateNote: vi.fn() }));
 vi.mock('@/lib/notes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/notes')>()),
   deleteNote,
+  updateNote,
 }));
 
 const { NotesView } = await import('./notes-view');
@@ -43,6 +44,7 @@ afterEach(() => {
   cleanup();
   notes = [];
   deleteNote.mockReset();
+  updateNote.mockReset();
 });
 
 const note = (id: string, title: string, updatedAt: string) =>
@@ -107,5 +109,66 @@ describe('NotesView focus after a note is deleted', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Delete note: Pricing' }),
     );
+  });
+});
+
+describe('NotesView review filter', () => {
+  const flagged = (id: string, title: string, updatedAt: string) => ({
+    ...note(id, title, updatedAt),
+    flaggedForReview: true,
+  });
+  const cards = () =>
+    screen
+      .getAllByRole('button', { name: /^Delete note: / })
+      .map((button) => button.getAttribute('aria-label')!.replace('Delete note: ', ''));
+
+  async function unflag(name: string) {
+    const button = screen.getByRole('button', { name: `Unflag note for review: ${name}` });
+    button.focus();
+    await act(async () => fireEvent.click(button));
+    await act(async () => refresh());
+  }
+
+  it('lists only the flagged notes, and every note again once none is flagged', async () => {
+    notes = [
+      flagged('n-1', 'Pricing', '2026-12-03T12:00:00.000Z'),
+      note('n-2', 'Hiring', '2026-12-02T12:00:00.000Z'),
+      flagged('n-3', 'Roadmap', '2026-12-01T12:00:00.000Z'),
+    ];
+    updateNote.mockImplementation(async (id: string, patch: Partial<Note>) => {
+      notes = notes.map((n) => (n.id === id ? { ...n, ...patch } : n));
+    });
+    render(createElement(NotesView));
+
+    const filter = await screen.findByRole('button', { name: 'For review (2)' });
+    expect(cards()).toEqual(['Pricing', 'Hiring', 'Roadmap']);
+    fireEvent.click(filter);
+    expect(filter.getAttribute('aria-pressed')).toBe('true');
+    expect(cards()).toEqual(['Pricing', 'Roadmap']);
+
+    // Unflagging takes the card out, so focus moves to the next flag button.
+    await unflag('Pricing');
+    expect(cards()).toEqual(['Roadmap']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Unflag note for review: Roadmap' }),
+    );
+
+    await unflag('Roadmap');
+    expect(screen.queryByRole('button', { name: /^For review/ })).toBeNull();
+    expect(cards()).toEqual(['Pricing', 'Hiring', 'Roadmap']);
+
+    // The filter went with its button: flagging one again hides nothing.
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Flag note for review: Hiring' })),
+    );
+    await act(async () => refresh());
+    expect(cards()).toEqual(['Pricing', 'Hiring', 'Roadmap']);
+  });
+
+  it('offers no filter when nothing is flagged', async () => {
+    notes = [note('n-1', 'Pricing', '2026-12-02T12:00:00.000Z')];
+    render(createElement(NotesView));
+    await screen.findByRole('button', { name: 'Delete note: Pricing' });
+    expect(screen.queryByRole('button', { name: /^For review/ })).toBeNull();
   });
 });
