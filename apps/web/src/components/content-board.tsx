@@ -26,6 +26,8 @@ import { cn } from '@ops-dashboard/ui';
 import { knownValue } from '@/lib/known-value';
 import { linkOptions } from '@/lib/link-options';
 import { saveErrorMessage } from '@/lib/save-error';
+import { compareProjectTasks } from '@/lib/task-query';
+import { useAppStore } from '@/lib/app-store';
 import { useToday } from '@/lib/use-today';
 import { countLabel } from '@/lib/count-label';
 
@@ -361,6 +363,8 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
         />
       </div>
 
+      <LinkedTasks contentId={item.id} />
+
       {/* actions */}
       {error ? (
         <p role="alert" className="text-destructive text-xs">
@@ -401,6 +405,57 @@ export function ContentEditor({ item, domains, onClose }: EditorProps) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Tasks that name this item as their content link. The task drawer sets that
+ * link, but nothing read it back, so an item never showed the work behind it.
+ */
+function LinkedTasks({ contentId }: { contentId: string }) {
+  const openEdit = useAppStore((state) => state.openEdit);
+  const headingId = useId();
+  const tasks = useLiveQuery(async () => {
+    const all = await getDb().tasks.toArray();
+    return all
+      .filter((t) => !t.deletedAt && t.status !== 'archived' && t.contentId === contentId)
+      .sort(compareProjectTasks);
+  }, [contentId]);
+
+  if (!tasks || tasks.length === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <h3
+        id={headingId}
+        className="text-subtle-foreground font-mono text-[10px] tracking-[0.14em] uppercase"
+      >
+        Linked tasks
+      </h3>
+      <ul aria-labelledby={headingId} className="flex flex-col gap-1">
+        {tasks.map((task) => (
+          <li key={task.id}>
+            <button
+              type="button"
+              onClick={() => openEdit(task.id)}
+              className="bg-bg-sunken hover:bg-accent flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs"
+            >
+              <span
+                className={cn(
+                  'min-w-0 flex-1 wrap-anywhere',
+                  task.status === 'done' && 'text-muted-foreground line-through',
+                )}
+              >
+                {task.title}
+              </span>
+              {task.status === 'done' ? (
+                <span className="text-subtle-foreground shrink-0 text-[10px]">done</span>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

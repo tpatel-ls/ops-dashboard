@@ -3,9 +3,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Content, Domain } from '@ops-dashboard/core';
+import type { Content, Domain, Task } from '@ops-dashboard/core';
 
 let liveContent: Partial<Content>[] = [];
+let liveTasks: Partial<Task>[] = [];
 vi.mock('dexie-react-hooks', async () => {
   const { useEffect, useState } = await import('react');
   return {
@@ -24,15 +25,46 @@ vi.mock('@ops-dashboard/core', async (importOriginal) => ({
   getDb: () => ({
     content: { toArray: async () => liveContent },
     domains: { toArray: async () => [] },
+    tasks: { toArray: async () => liveTasks },
   }),
 }));
 
 const { ContentBoard, ContentCard, ContentEditor } = await import('./content-board');
+const { useAppStore } = await import('@/lib/app-store');
 const contentLib = await import('@/lib/content');
 
 afterEach(() => {
   cleanup();
   liveContent = [];
+  liveTasks = [];
+});
+
+describe('ContentEditor linked tasks', () => {
+  it('lists the tasks that point at the item and opens one', async () => {
+    liveTasks = [
+      { id: 't1', title: 'Record intro', status: 'done', contentId: 'c-1' },
+      { id: 't2', title: 'Edit audio', status: 'todo', contentId: 'c-1' },
+      { id: 't3', title: 'Pay rent', status: 'todo' },
+      { id: 't4', title: 'Old cut', status: 'todo', contentId: 'c-1', deletedAt: '2026-12-01' },
+    ];
+    const item = {
+      id: 'c-1',
+      title: 'Pilot episode',
+      type: 'video',
+      status: 'idea',
+      checklist: [],
+    } as unknown as Content;
+    render(createElement(ContentEditor, { item, domains: [], onClose: () => {} }));
+
+    const list = await screen.findByRole('list', { name: 'Linked tasks' });
+    expect(Array.from(list.children).map((row) => row.textContent)).toEqual([
+      'Edit audio',
+      'Record introdone',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit audio' }));
+    expect(useAppStore.getState().editTaskId).toBe('t2');
+    useAppStore.getState().closeEdit();
+  });
 });
 
 describe('ContentEditor domain picker', () => {
